@@ -864,25 +864,24 @@ function SkillColumn({ heading, skills, lang }: { heading: string; skills: Skill
               <div role="meter" aria-label={name} aria-valuemin={1} aria-valuemax={5} aria-valuenow={skill.rating}
                 aria-valuetext={isFa ? `${number.format(skill.rating)} از ۵` : `${skill.rating} out of 5`}
                 className="mx-3 mt-3 text-xs">
-                <div aria-hidden="true" className="grid grid-cols-3 text-foreground/65">
-                  <span>{isFa ? "کم" : "Low"}</span>
-                  <span className="text-center">{isFa ? "متوسط" : "Medium"}</span>
-                  <span className="text-end">{isFa ? "زیاد" : "High"}</span>
+                <div aria-hidden="true" className="flex justify-between text-foreground/65">
+                  <span>{isFa ? "مبتدی" : "Beginner"}</span>
+                  <span>{isFa ? "متخصص" : "Expert"}</span>
                 </div>
-                <div aria-hidden="true" className="relative mt-2 h-12">
+                <div aria-hidden="true" className="relative mt-2 h-6">
                   <span className="absolute inset-x-0 top-3 h-px bg-foreground/20" />
                   <span className="absolute start-0 top-3 h-px bg-secondary" style={{ width: position }} />
                   {[1, 2, 3, 4, 5].map(tick => (
-                    <span key={tick} style={{ insetInlineStart: `${(tick - 1) * 25}%` }}
-                      className="absolute top-3 flex -translate-x-1/2 flex-col items-center rtl:translate-x-1/2">
-                      <span className={`absolute w-px -translate-y-1/2 ${tick % 2 ? "h-4" : "h-2"} ${tick <= skill.rating ? "bg-secondary" : "bg-foreground/35"}`} />
-                      <span className="mt-4 tabular-nums text-foreground/70">{number.format(tick)}</span>
-                    </span>
+                    <span
+                      key={tick}
+                      style={{ insetInlineStart: `${(tick - 1) * 25}%` }}
+                      className={`absolute top-3 w-px -translate-y-1/2 ${tick % 2 ? "h-4" : "h-2"} ${tick <= skill.rating ? "bg-secondary" : "bg-foreground/35"}`}
+                    />
                   ))}
-                  <span style={{ insetInlineStart: position }}
-                    className="absolute top-3 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-secondary rtl:translate-x-1/2">
-                    <span className="size-1.5 bg-background" />
-                  </span>
+                  <span
+                    style={{ insetInlineStart: position }}
+                    className="absolute top-3 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-secondary rtl:translate-x-1/2"
+                  />
                 </div>
               </div>
             </li>
