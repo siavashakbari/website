@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
+import { aboutSkills } from "../src/lib/about-skills.ts";
 import { test } from "node:test";
 
 // Each VM has its own browser memory and storage; only the fake server is shared.
@@ -88,6 +89,34 @@ test("landing and shared menu edits survive publication and a fresh visitor load
   assert.deepEqual(JSON.parse(JSON.stringify(publicSite.readSiteContent())), JSON.parse(JSON.stringify(draft)));
   assert.equal(publicSite.siteField("landing", "nav-home", "fa").text, "خانه من");
   assert.equal(server.revision, 8);
+});
+
+test("About skill names, half-point ratings, additions and removals persist for fresh visitors", async () => {
+  const server = { revision: 0, content: {} };
+  const editor = await browser(server);
+  const site = await editor.siteContent();
+  await editor.api.refreshPublishedContent();
+  const draft = structuredClone(site.SITE_SEED);
+  const name = { en: "Edited", fa: "ویرایش" };
+  draft.about.fields.push({ id: "skill.software.1", value: name, label: "Rhino", section: "Software skills" });
+  const skills = aboutSkills(draft.about);
+  const rhino = skills.find(s => s.id === "skill.software.1");
+  assert.deepEqual(rhino.name, name);
+  assert.equal(rhino.rating, 4.5);
+  const added = { ...rhino, id: "new", rating: 2.5, group: "creative" };
+  for (const invalid of [0, 3.2, 6]) {
+    draft.about.skills = [{ ...added, rating: invalid }];
+    assert.throws(() => site.publishSiteContent(draft));
+  }
+  for (const entries of [[...skills, added], [{ ...added, rating: 5 }], []]) {
+    draft.about.skills = entries;
+    site.publishSiteContent(draft);
+    await editor.api.waitForPublishedContentSave();
+    const visitor = await browser(server);
+    await visitor.api.refreshPublishedContent();
+    const fresh = (await visitor.siteContent()).readSiteContent();
+    assert.deepEqual(aboutSkills(fresh.about), entries);
+  }
 });
 
 test("About milestones survive a server save, year change, and removal of the last entry", async () => {

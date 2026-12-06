@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLocale } from "@/lib/use-locale";
 import { aboutMilestones, type CategoryKey, type Milestone } from "@/lib/about-milestones";
+import { aboutSkills, type Skill } from "@/lib/about-skills";
 import { currentLocale, localizedText } from "@/lib/locale";
 import { readPublishedSiteContent, siteField, siteLocalized, type SiteField } from "@/lib/site-content";
 import {
@@ -67,7 +68,6 @@ export const Route = createFileRoute("/about")({
 type Lang = "en" | "fa";
 type Localized = { en: string; fa: string };
 
-type Skill = { name: Localized; levelOutOf10: number };
 
 const CATEGORY: Record<CategoryKey, Localized> = {
   Education: { en: "Education", fa: "تحصیلات" },
@@ -157,22 +157,6 @@ const ZEEE_PRODUCTS_PHOTOS: GalleryPhoto[] = [
 
 const milestoneGalleries = { NOZAD_JOB: NOZAD_JOB_PHOTOS, CARPET_LOVERS: CARPET_LOVERS_PHOTOS, ZEEE_PRODUCTS: ZEEE_PRODUCTS_PHOTOS };
 
-const CREATIVE_SKILLS: Skill[] = [
-  { name: { en: "Photography", fa: "عکاسی" }, levelOutOf10: 10 },
-  { name: { en: "Videography", fa: "فیلم‌برداری" }, levelOutOf10: 8 },
-  { name: { en: "Graphic Design", fa: "طراحی گرافیک" }, levelOutOf10: 8 },
-  { name: { en: "Art Direction", fa: "کارگردانی هنری" }, levelOutOf10: 7 },
-  { name: { en: "Product Design", fa: "طراحی محصول" }, levelOutOf10: 7 },
-];
-
-const SOFTWARE_SKILLS: Skill[] = [
-  { name: { en: "Photoshop", fa: "فتوشاپ" }, levelOutOf10: 10 },
-  { name: { en: "Rhino 3D", fa: "راینو ۳ بعدی" }, levelOutOf10: 9 },
-  { name: { en: "After Effects", fa: "افتر افکت" }, levelOutOf10: 8 },
-  { name: { en: "DaVinci Resolve", fa: "داوینچی ریزالو" }, levelOutOf10: 8 },
-  { name: { en: "Illustrator", fa: "ایلاستریتور" }, levelOutOf10: 8 },
-  { name: { en: "Cinema 4D + Octane", fa: "سینما ۴دی + اکتن" }, levelOutOf10: 7 },
-];
 
 const editableAboutIds = new WeakMap<Localized, string>();
 const ABOUT_EDITORIAL_FIELDS: SiteField[] = [];
@@ -184,10 +168,6 @@ for (const [category, value] of Object.entries(CATEGORY))
   registerAboutField(`category.${category}`, "Timeline categories", category, value);
 for (const option of FILTER_OPTIONS)
   registerAboutField(`filter.${option.key}`, "Timeline filters", option.key, option.label);
-for (const [index, skill] of CREATIVE_SKILLS.entries())
-  registerAboutField(`skill.creative.${index}`, "Creative skills", skill.name.en, skill.name);
-for (const [index, skill] of SOFTWARE_SKILLS.entries())
-  registerAboutField(`skill.software.${index}`, "Software skills", skill.name.en, skill.name);
 
 export function getAboutEditorialSeedFields(): SiteField[] {
   return ABOUT_EDITORIAL_FIELDS;
@@ -200,10 +180,6 @@ function t(copy: Localized, lang: Lang) {
   return id ? siteLocalized("about", id, copy, lang).text : localizedText(copy.en, copy.fa, lang).text;
 }
 
-/** Convert 0–10 score to 0–5 for the circle meter. */
-function toFiveScale(levelOutOf10: number) {
-  return Math.min(5, Math.max(0, levelOutOf10 / 2));
-}
 
 function AboutPage() {
   const reduceMotion = useReducedMotion();
@@ -822,6 +798,7 @@ function TimelineEntry({
 }
 
 function SkillsSection({ reduceMotion, lang }: { reduceMotion: boolean; lang: Lang }) {
+  const skills = aboutSkills(readPublishedSiteContent()?.about);
   const isFa = lang === "fa";
 
   return (
@@ -856,14 +833,12 @@ function SkillsSection({ reduceMotion, lang }: { reduceMotion: boolean; lang: La
         <div className="mt-16 grid gap-16 md:mt-24 md:grid-cols-2 md:gap-24">
           <SkillColumn
             heading={siteField("about", "creative", lang).text}
-            skills={CREATIVE_SKILLS}
-            reduceMotion={reduceMotion}
+            skills={skills.filter(skill => skill.group === "creative")}
             lang={lang}
           />
           <SkillColumn
             heading={siteField("about", "software", lang).text}
-            skills={SOFTWARE_SKILLS}
-            reduceMotion={reduceMotion}
+            skills={skills.filter(skill => skill.group === "software")}
             lang={lang}
           />
         </div>
@@ -872,56 +847,43 @@ function SkillsSection({ reduceMotion, lang }: { reduceMotion: boolean; lang: La
   );
 }
 
-function SkillColumn({
-  heading,
-  skills,
-  reduceMotion,
-  lang,
-}: {
-  heading: string;
-  skills: Skill[];
-  reduceMotion: boolean;
-  lang: Lang;
-}) {
+function SkillColumn({ heading, skills, lang }: { heading: string; skills: Skill[]; lang: Lang }) {
   const isFa = lang === "fa";
-
+  const number = new Intl.NumberFormat(lang);
+  if (!skills.length) return null;
   return (
-    <div>
-      <p
-        className={`text-[0.65rem] font-medium text-foreground/40 ${
-          isFa ? "font-farsi tracking-normal" : "uppercase tracking-[0.3em]"
-        }`}
-      >
-        {heading}
-      </p>
-      <ul className="mt-8 flex flex-col gap-8">
-        {skills.map((skill, i) => {
-          const score = toFiveScale(skill.levelOutOf10);
-          const fillPct = (score / 5) * 100;
+    <div className={isFa ? "font-farsi" : "font-display"}>
+      <h3 className={`text-xs font-medium text-foreground/60 ${isFa ? "" : "uppercase tracking-[0.3em]"}`}>{heading}</h3>
+      <ul className="mt-8 space-y-9">
+        {skills.map(skill => {
+          const name = t(skill.name, lang);
+          const position = `${(skill.rating - 1) * 25}%`;
           return (
-            <li key={skill.name.en}>
-              <p
-                className={`font-medium tracking-tight text-foreground md:text-xl ${
-                  isFa ? "font-farsi text-base md:text-lg" : "font-display text-lg"
-                }`}
-              >
-                {t(skill.name, lang)}
-              </p>
-              <div
-                className="relative mt-3 h-3 w-full overflow-hidden rounded-full border border-secondary/45 bg-background/40"
-                aria-label={`${score} out of 5`}
-              >
-                <motion.span
-                  initial={reduceMotion ? { width: `${fillPct}%` } : { width: 0 }}
-                  whileInView={{ width: `${fillPct}%` }}
-                  viewport={{ once: true, amount: 0.4, margin: "0px 0px -5% 0px" }}
-                  transition={{
-                    duration: 0.7,
-                    delay: Math.min(i * 0.08, 0.4),
-                    ease: easeOut,
-                  }}
-                  className="absolute inset-y-0 start-0 rounded-full bg-secondary shadow-[0_0_10px_color-mix(in_oklab,var(--secondary)_40%,transparent)]"
-                />
+            <li key={skill.id}>
+              <p className="text-lg font-medium tracking-tight text-foreground md:text-xl">{name}</p>
+              <div role="meter" aria-label={name} aria-valuemin={1} aria-valuemax={5} aria-valuenow={skill.rating}
+                aria-valuetext={isFa ? `${number.format(skill.rating)} از ۵` : `${skill.rating} out of 5`}
+                className="mx-3 mt-3 text-xs">
+                <div aria-hidden="true" className="grid grid-cols-3 text-foreground/65">
+                  <span>{isFa ? "کم" : "Low"}</span>
+                  <span className="text-center">{isFa ? "متوسط" : "Medium"}</span>
+                  <span className="text-end">{isFa ? "زیاد" : "High"}</span>
+                </div>
+                <div aria-hidden="true" className="relative mt-2 h-12">
+                  <span className="absolute inset-x-0 top-3 h-px bg-foreground/20" />
+                  <span className="absolute start-0 top-3 h-px bg-secondary" style={{ width: position }} />
+                  {[1, 2, 3, 4, 5].map(tick => (
+                    <span key={tick} style={{ insetInlineStart: `${(tick - 1) * 25}%` }}
+                      className="absolute top-3 flex -translate-x-1/2 flex-col items-center rtl:translate-x-1/2">
+                      <span className={`absolute w-px -translate-y-1/2 ${tick % 2 ? "h-4" : "h-2"} ${tick <= skill.rating ? "bg-secondary" : "bg-foreground/35"}`} />
+                      <span className="mt-4 tabular-nums text-foreground/70">{number.format(tick)}</span>
+                    </span>
+                  ))}
+                  <span style={{ insetInlineStart: position }}
+                    className="absolute top-3 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-secondary rtl:translate-x-1/2">
+                    <span className="size-1.5 bg-background" />
+                  </span>
+                </div>
               </div>
             </li>
           );

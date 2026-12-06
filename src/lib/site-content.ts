@@ -3,6 +3,7 @@ import { localizedText, type Locale } from "./locale";
 import { SITE_DESCRIPTION, SITE_TITLE_DEFAULT } from "./seo";
 
 import { validateMilestones, type Milestone } from "./about-milestones";
+import { validateSkills, type Skill } from "./about-skills";
 
 export const SITE_CONTENT_KEY = "siavash_site_content_v1";
 export type SitePageId = "landing" | "about" | "contact" | "notFound";
@@ -37,7 +38,7 @@ export interface SiteContent {
   appearance?: Partial<Record<(typeof appearanceSettings)[number]["id"], number>>;
   version: 1;
   landing: SitePageContent;
-  about: SitePageContent & { milestones?: Milestone[] };
+  about: SitePageContent & { milestones?: Milestone[]; skills?: Skill[] };
   contact: SitePageContent;
   /** Optional for snapshots published before the 404 editor was added. */
   notFound?: SitePageContent;
@@ -354,6 +355,8 @@ export function validateSiteContent(value: unknown): asserts value is SiteConten
     throw new Error("Invalid site content version.");
   const milestones = (value as SiteContent).about?.milestones;
   if (milestones !== undefined) validateMilestones(milestones);
+  const skills = (value as SiteContent).about?.skills;
+  if (skills !== undefined) validateSkills(skills);
   const appearance = (value as SiteContent).appearance;
   if (appearance !== undefined) {
     if (!appearance || typeof appearance !== "object" || Array.isArray(appearance))

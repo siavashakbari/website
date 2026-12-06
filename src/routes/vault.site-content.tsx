@@ -12,6 +12,8 @@ import { waitForPublishedContentSave } from "@/lib/published-store";
 import { uploadToCloudStorage } from "@/lib/cloud-storage";
 import { aboutMilestones, sortMilestones } from "@/lib/about-milestones";
 import { AboutMilestonesEditor } from "@/components/vault/AboutMilestonesEditor";
+import { AboutSkillsEditor } from "@/components/vault/AboutSkillsEditor";
+import { aboutSkills } from "@/lib/about-skills";
 import { getAboutEditorialSeedFields } from "./about";
 
 export const Route = createFileRoute("/vault/site-content")({ component: SiteContentEditor });
@@ -44,8 +46,9 @@ function editableDraft(): EditableSiteContent {
     about: {
       ...seed.about,
       milestones: aboutMilestones(seed.about),
+      skills: aboutSkills(seed.about),
       fields: [
-        ...seed.about.fields.filter(field => !field.id.startsWith("milestone.")),
+        ...seed.about.fields.filter(field => !field.id.startsWith("milestone.") && !/^skill\.(creative|software)\.\d+$/.test(field.id)),
         ...getAboutEditorialSeedFields().filter((field) => !existing.has(field.id)),
       ],
     },
@@ -165,7 +168,7 @@ function SiteContentEditor() {
         ))}
       </div>
       <form onSubmit={(event) => void save(event)} className="space-y-7">
-        {Array.from(new Set(page.fields.map(field => pageId === "about" ? field.section : ""))).map(section => (
+        {Array.from(new Set(pageId === "about" ? [...page.fields.map(field => field.section), "Skills"] : [""])).map(section => (
           <section key={section} className={section ? "space-y-4 rounded-xl border border-white/25 p-4 sm:p-6" : "space-y-7"}>
             {section && <h2 className="text-xl font-semibold">{section}</h2>}
             {page.fields.filter(field => !section || field.section === section).map((field) => (
@@ -200,6 +203,10 @@ function SiteContentEditor() {
             )}
           </fieldset>
             ))}
+            {pageId === "about" && section === "Skills" && <AboutSkillsEditor skills={draft.about.skills!} onChange={skills => {
+              setDraft(current => ({ ...current, about: { ...current.about, skills } }));
+              setMessage("");
+            }} />}
           </section>
         ))}
         {pageId === "about" && <AboutMilestonesEditor entries={draft.about.milestones!} onChange={milestones => {
