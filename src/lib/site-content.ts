@@ -2,6 +2,8 @@ import { contentStorage, isContentReady, queueContentSave } from "./published-st
 import { localizedText, type Locale } from "./locale";
 import { SITE_DESCRIPTION, SITE_TITLE_DEFAULT } from "./seo";
 
+import { validateMilestones, type Milestone } from "./about-milestones";
+
 export const SITE_CONTENT_KEY = "siavash_site_content_v1";
 export type SitePageId = "landing" | "about" | "contact" | "notFound";
 export type Localized = { en: string; fa: string };
@@ -35,7 +37,7 @@ export interface SiteContent {
   appearance?: Partial<Record<(typeof appearanceSettings)[number]["id"], number>>;
   version: 1;
   landing: SitePageContent;
-  about: SitePageContent;
+  about: SitePageContent & { milestones?: Milestone[] };
   contact: SitePageContent;
   /** Optional for snapshots published before the 404 editor was added. */
   notFound?: SitePageContent;
@@ -350,6 +352,8 @@ function isLocalized(value: unknown): value is Localized {
 export function validateSiteContent(value: unknown): asserts value is SiteContent {
   if (!value || typeof value !== "object" || (value as SiteContent).version !== 1)
     throw new Error("Invalid site content version.");
+  const milestones = (value as SiteContent).about?.milestones;
+  if (milestones !== undefined) validateMilestones(milestones);
   const appearance = (value as SiteContent).appearance;
   if (appearance !== undefined) {
     if (!appearance || typeof appearance !== "object" || Array.isArray(appearance))
@@ -397,7 +401,7 @@ export function validateSiteContent(value: unknown): asserts value is SiteConten
 
 let previousSiteContent: { raw: string; value: SiteContent } | undefined;
 
-function readPublishedSiteContent(): SiteContent | null {
+export function readPublishedSiteContent(): SiteContent | null {
   if (!isContentReady()) return null;
   const raw = contentStorage.getItem(SITE_CONTENT_KEY);
   if (!raw) return null; // Older snapshots retain their original hardcoded renderer until explicit migration.

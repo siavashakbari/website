@@ -1,3 +1,30 @@
+/* The line and each marker cross the same point in the viewport. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (view-timeline-inset: 65% 35%) {
+    .career-timeline {
+      view-timeline: --career block;
+      view-timeline-inset: 65% 35%;
+    }
+    .career-spine {
+      animation: career-fill auto linear both;
+      animation-timeline: --career;
+    }
+    [data-timeline-marker] {
+      view-timeline: --marker block;
+      view-timeline-inset: 65% 35%;
+    }
+    .career-marker-fill {
+      animation: career-fill auto linear both;
+      animation-timeline: --marker;
+    }
+    .career-marker-light {
+      animation: career-light auto linear both;
+      animation-timeline: --marker;
+    }
+    @keyframes career-fill { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+    @keyframes career-light { from { opacity: 0; } to { opacity: 1; } }
+  }
+}
 .about-work {
   --work-title-weight: 500;
   overflow: clip;

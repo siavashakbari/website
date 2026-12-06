@@ -127,9 +127,9 @@
     "semantic_hash": "a8b74b713083743b319dcc01071f7a4c"
   },
   "scripts/test-published-sync.mjs": {
-    "mtime": 1796544437.4242716,
-    "seen": 1796545092.8365216,
-    "ast_hash": "62a8b31e2bfe18da55aca43d0068cc3f",
+    "mtime": 1796546299.0332088,
+    "seen": 1796546309.4277143,
+    "ast_hash": "6af90d262827412835dea58012d1df4e",
     "semantic_hash": ""
   },
   "scripts/test-telegram-delivery.mjs": {
@@ -543,9 +543,9 @@
     "semantic_hash": "52eaa1fc2adff0b8af1d7b07f74df153"
   },
   "src/lib/site-content.ts": {
-    "mtime": 1796544319.1583786,
-    "seen": 1796545092.8402903,
-    "ast_hash": "f89881bebfcd58292c45b6822667edf5",
+    "mtime": 1796546134.8118007,
+    "seen": 1796546249.4852474,
+    "ast_hash": "6a79cd877426edc2c5f86a05909ebaec",
     "semantic_hash": ""
   },
   "src/lib/studio-store.ts": {
@@ -663,9 +663,9 @@
     "semantic_hash": ""
   },
   "src/routes/about.tsx": {
-    "mtime": 1796545337.7426364,
-    "seen": 1796545423.0408027,
-    "ast_hash": "086ffc069e2afdb45abb9f9d829d7cd5",
+    "mtime": 1796546221.1476047,
+    "seen": 1796546249.486344,
+    "ast_hash": "05e7cf07ca8b3ed47ae65d3f04cbc0f6",
     "semantic_hash": ""
   },
   "src/routes/admin.blog.tsx": {
@@ -819,9 +819,9 @@
     "semantic_hash": ""
   },
   "src/routes/vault.site-content.tsx": {
-    "mtime": 1795543514.3785565,
-    "seen": 1795543824.8589127,
-    "ast_hash": "b1e608b9e933b57ceb7474663e98b391",
+    "mtime": 1796546189.4435508,
+    "seen": 1796546249.48785,
+    "ast_hash": "26deccdb8d22ccd26ff977b87d640194",
     "semantic_hash": ""
   },
   "src/routes/vault.tsx": {
@@ -978,6 +978,24 @@
     "mtime": 1796545281.8290048,
     "seen": 1796545423.0345387,
     "ast_hash": "ad7ca955d29d950ed19fcc31cc937d9c",
+    "semantic_hash": ""
+  },
+  "scripts/test-about-milestones.mjs": {
+    "mtime": 1796546232.2865286,
+    "seen": 1796546249.4805965,
+    "ast_hash": "d6fefca037835af14b4c1f17980fb152",
+    "semantic_hash": ""
+  },
+  "src/components/vault/AboutMilestonesEditor.tsx": {
+    "mtime": 1796546158.6361377,
+    "seen": 1796546249.4831603,
+    "ast_hash": "d784517d836c54ed385c1bf4e45f25fe",
+    "semantic_hash": ""
+  },
+  "src/lib/about-milestones.ts": {
+    "mtime": 1796546081.7146063,
+    "seen": 1796546249.483804,
+    "ast_hash": "7d5d7f6d755363bf098ea1b8dc7f5355",
     "semantic_hash": ""
   },
   "package-lock.json": {

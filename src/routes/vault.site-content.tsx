@@ -10,6 +10,8 @@ import {
 } from "@/lib/site-content";
 import { waitForPublishedContentSave } from "@/lib/published-store";
 import { uploadToCloudStorage } from "@/lib/cloud-storage";
+import { aboutMilestones, sortMilestones } from "@/lib/about-milestones";
+import { AboutMilestonesEditor } from "@/components/vault/AboutMilestonesEditor";
 import { getAboutEditorialSeedFields } from "./about";
 
 export const Route = createFileRoute("/vault/site-content")({ component: SiteContentEditor });
@@ -41,8 +43,9 @@ function editableDraft(): EditableSiteContent {
     },
     about: {
       ...seed.about,
+      milestones: aboutMilestones(seed.about),
       fields: [
-        ...seed.about.fields,
+        ...seed.about.fields.filter(field => !field.id.startsWith("milestone.")),
         ...getAboutEditorialSeedFields().filter((field) => !existing.has(field.id)),
       ],
     },
@@ -117,10 +120,12 @@ function SiteContentEditor() {
     setSaving(true);
     setMessage("");
     try {
-      publishSiteContent(draft);
+      const saved = { ...draft, about: { ...draft.about, milestones: sortMilestones(draft.about.milestones!) } };
+      publishSiteContent(saved);
       await waitForPublishedContentSave();
       const reloaded = readSiteContent();
       setOriginal(reloaded);
+      setDraft(current => current === draft ? saved : current);
       setMessage("Saved to server.");
     } catch (error) {
       setMessage(`Not saved: ${error instanceof Error ? error.message : String(error)}`);
@@ -160,13 +165,16 @@ function SiteContentEditor() {
         ))}
       </div>
       <form onSubmit={(event) => void save(event)} className="space-y-7">
-        {page.fields.map((field) => (
+        {Array.from(new Set(page.fields.map(field => pageId === "about" ? field.section : ""))).map(section => (
+          <section key={section} className={section ? "space-y-4 rounded-xl border border-white/25 p-4 sm:p-6" : "space-y-7"}>
+            {section && <h2 className="text-xl font-semibold">{section}</h2>}
+            {page.fields.filter(field => !section || field.section === section).map((field) => (
           <fieldset
             key={field.id}
             className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
           >
             <legend className="px-1 text-sm font-medium text-[#2CE3C0]">
-              {field.section} · {field.label}
+              {section ? field.label : `${field.section} · ${field.label}`}
             </legend>
             <div className="grid gap-4 sm:grid-cols-2">
               {(["en", "fa"] as const).map((lang) => (
@@ -191,7 +199,13 @@ function SiteContentEditor() {
               </p>
             )}
           </fieldset>
+            ))}
+          </section>
         ))}
+        {pageId === "about" && <AboutMilestonesEditor entries={draft.about.milestones!} onChange={milestones => {
+          setDraft(current => ({ ...current, about: { ...current.about, milestones } }));
+          setMessage("");
+        }} />}
         {pageId === "landing" && (
           <div className="space-y-3 rounded-xl border border-white/10 p-4">
             <label className="block text-sm text-neutral-300">

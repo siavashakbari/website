@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLocale } from "@/lib/use-locale";
-import { currentLocale } from "@/lib/locale";
-import { siteField, siteLocalized, type SiteField } from "@/lib/site-content";
+import { aboutMilestones, type CategoryKey, type Milestone } from "@/lib/about-milestones";
+import { currentLocale, localizedText } from "@/lib/locale";
+import { readPublishedSiteContent, siteField, siteLocalized, type SiteField } from "@/lib/site-content";
 import {
   useEffect,
   useRef,
@@ -10,7 +11,6 @@ import {
 } from "react";
 import {
   motion,
-  useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
@@ -66,22 +66,6 @@ export const Route = createFileRoute("/about")({
 
 type Lang = "en" | "fa";
 type Localized = { en: string; fa: string };
-type CategoryKey = "Education" | "Job" | "Freelance";
-
-type Milestone = {
-  year: string;
-  category: CategoryKey;
-  title: Localized;
-  /** Job / role — shown separately from the description */
-  role?: Localized;
-  /** Date span label */
-  period?: Localized;
-  /** Duration in years — drives capsule length (ignored if Present) */
-  lengthYears: number;
-  description: Localized;
-  /** Image stack for jobs with portfolio assets */
-  photos?: GalleryPhoto[];
-};
 
 type Skill = { name: Localized; levelOutOf10: number };
 
@@ -171,184 +155,7 @@ const ZEEE_PRODUCTS_PHOTOS: GalleryPhoto[] = [
   { id: "zeeeproducts-3", src: zeeeProduct3, alt: "ZEEEProducts — product photography" },
 ];
 
-const CAREER_MILESTONES: Milestone[] = [
-  {
-    year: "2013",
-    category: "Freelance",
-    title: { en: "Photo Editor", fa: "ادیتور تصویر" },
-    period: { en: "2013 — Present", fa: "۲۰۱۳ — اکنون" },
-    lengthYears: 13,
-    description: {
-      en: "Designing posters for my favorite football club at the age of 13 marked the beginning of my journey into the world of design.",
-      fa: "طراحی پوستر برای تیم فوتبال موردعلاقه‌ام در ۱۳ سالگی، آغاز مسیر من در دنیای طراحی بود.",
-    },
-  },
-  {
-    year: "2017",
-    category: "Freelance",
-    title: { en: "Photographer", fa: "عکاس" },
-    period: { en: "2017 — Present", fa: "۲۰۱۷ — اکنون" },
-    lengthYears: 9,
-    description: {
-      en: "Specialized in fashion, product, industrial, and portrait photography.",
-      fa: "تخصص در عکاسی فشن، محصول، صنعتی و پرتره.",
-    },
-  },
-  {
-    year: "2019",
-    category: "Education",
-    title: { en: "High School Diploma", fa: "دیپلم دبیرستان" },
-    role: { en: "Mathematics — Ejei High School", fa: "ریاضی — دبیرستان اژه‌ای" },
-    lengthYears: 0,
-    description: {
-      en: "Completed high school at Ejei High School with a mathematics diploma.",
-      fa: "اتمام دبیرستان اژه‌ای با دیپلم ریاضی.",
-    },
-  },
-  {
-    year: "2019",
-    category: "Freelance",
-    title: { en: "Graphic Designer", fa: "طراح گرافیک" },
-    period: { en: "2019 — Present", fa: "۲۰۱۹ — اکنون" },
-    lengthYears: 7,
-    description: {
-      en: "Working in visual identity, branding, poster design, book covers, and motion graphics.",
-      fa: "کار در هویت بصری، برندینگ، پوستر، جلد کتاب و موشن‌گرافیک.",
-    },
-  },
-  {
-    year: "2019",
-    category: "Education",
-    title: { en: "Photography Certificate", fa: "گواهینامه عکاسی" },
-    role: {
-      en: "Technical and Vocational Training Organization (TVTO), Iran",
-      fa: "سازمان آموزش فنی و حرفه‌ای",
-    },
-    lengthYears: 1,
-    description: {
-      en: "Completed professional digital photography courses.",
-      fa: "گذراندن دوره‌های حرفه‌ای عکاسی دیجیتال.",
-    },
-  },
-  {
-    year: "2019–2023",
-    category: "Education",
-    title: { en: "Bachelor of Architecture", fa: "کارشناسی معماری" },
-    period: { en: "2019 — 2023", fa: "۲۰۱۹ — ۲۰۲۳" },
-    lengthYears: 4,
-    description: {
-      en: "Studied architecture while expanding into branding, photography, and three-dimensional design.",
-      fa: "تحصیل در زمینه‌ی معماری همراه با گسترش فعالیت در برندینگ، عکاسی و طراحی سه‌بعدی.",
-    },
-  },
-  {
-    year: "2020",
-    category: "Job",
-    title: { en: "Howwin Media", fa: "هاووین مدیا" },
-    role: { en: "Intern & Assistant", fa: "کارآموز و دستیار" },
-    period: {
-      en: "Summer 2020 — Winter 2021",
-      fa: "تابستان ۱۴۰۰ — زمستان ۱۴۰۰",
-    },
-    lengthYears: 1.5,
-    description: {
-      en: "Worked on commercial productions and gained practical experience in photography and content creation.",
-      fa: "همکاری در تولیدات تجاری و کسب تجربه عملی در عکاسی و تولید محتوا.",
-    },
-  },
-  {
-    year: "2021",
-    category: "Job",
-    title: { en: "Carpet Lovers Club", fa: "دوستداران فرش" },
-    role: { en: "Visual Content Manager", fa: "مدیر محتوای بصری" },
-    period: {
-      en: "Winter 2021 — Autumn 2022",
-      fa: "زمستان ۱۴۰۰ — پاییز ۱۴۰۱",
-    },
-    lengthYears: 2,
-    description: {
-      en: "Led photography and visual content production for marketing campaigns.",
-      fa: "هدایت عکاسی و تولید محتوای بصری برای کمپین‌های بازاریابی.",
-    },
-    photos: CARPET_LOVERS_PHOTOS,
-  },
-  {
-    year: "2022",
-    category: "Freelance",
-    title: { en: "Video Director & Editor", fa: "کارگردان و تدوین‌گر ویدیو" },
-    period: { en: "2022 — Present", fa: "۲۰۲۲ — اکنون" },
-    lengthYears: 4,
-    description: {
-      en: "Expanded into directing, filming, and editing commercial video productions.",
-      fa: "گسترش کار به کارگردانی، تصویربرداری و تدوین تولیدات ویدیویی تجاری.",
-    },
-  },
-  {
-    year: "2023",
-    category: "Job",
-    title: { en: "Nozad Publications", fa: "انتشارات نوزاد" },
-    role: { en: "Art Director", fa: "کارگردان هنری" },
-    period: {
-      en: "Spring 2023 — Winter 2025",
-      fa: "بهار ۱۴۰۲ — زمستان ۱۴۰۳",
-    },
-    lengthYears: 2,
-    description: {
-      en: "Responsible for creative direction, publication design, and visual identity.",
-      fa: "مسئول کارگردانی خلاق، طراحی نشر و هویت بصری.",
-    },
-    photos: NOZAD_JOB_PHOTOS,
-  },
-  {
-    year: "2023",
-    category: "Job",
-    title: { en: "ZEEEProducts", fa: "محصولات زی" },
-    role: {
-      en: "Co-Founder & Art Director",
-      fa: "هم‌بنیان‌گذار و کارگردان هنری",
-    },
-    period: {
-      en: "Autumn 2023 — Winter 2025",
-      fa: "پاییز ۱۴۰۲ — زمستان ۱۴۰۳",
-    },
-    lengthYears: 1.5,
-    description: {
-      en: "Co-founded the brand while leading branding, product visuals, and creative direction.",
-      fa: "هم‌بنیان‌گذاری برند همراه با هدایت برندینگ، ویژوال محصول و کارگردانی خلاق.",
-    },
-    photos: ZEEE_PRODUCTS_PHOTOS,
-  },
-  {
-    year: "2025",
-    category: "Job",
-    title: { en: "AZURA", fa: "آژورا" },
-    role: { en: "Visual Content Manager", fa: "مدیر محتوای بصری" },
-    period: {
-      en: "Spring 2025 — Summer 2026",
-      fa: "بهار ۱۴۰۴ — تابستان ۱۴۰۵",
-    },
-    lengthYears: 1.25,
-    description: {
-      en: "Responsible for product photography, campaign visuals, social media content, and creative strategy.",
-      fa: "مسئول عکاسی محصول، ویژوال کمپین، محتوای شبکه‌های اجتماعی و استراتژی خلاق.",
-    },
-  },
-  {
-    year: "2025",
-    category: "Job",
-    title: { en: "Reverse Studio", fa: "استودیو معماری ریورس" },
-    role: { en: "Architecture Studio", fa: "استودیو معماری" },
-    period: {
-      en: "Summer 2025 — Summer 2026",
-      fa: "تابستان ۱۴۰۴ — تابستان ۱۴۰۵",
-    },
-    lengthYears: 1,
-    description: {
-      en: "Architecture studio practice spanning design, spatial thinking, and visual presentation.",
-      fa: "فعالیت در استودیو معماری با تمرکز بر طراحی، تفکر فضایی و ارائه بصری.",
-    },
-  },
-];
+const milestoneGalleries = { NOZAD_JOB: NOZAD_JOB_PHOTOS, CARPET_LOVERS: CARPET_LOVERS_PHOTOS, ZEEE_PRODUCTS: ZEEE_PRODUCTS_PHOTOS };
 
 const CREATIVE_SKILLS: Skill[] = [
   { name: { en: "Photography", fa: "عکاسی" }, levelOutOf10: 10 },
@@ -377,27 +184,6 @@ for (const [category, value] of Object.entries(CATEGORY))
   registerAboutField(`category.${category}`, "Timeline categories", category, value);
 for (const option of FILTER_OPTIONS)
   registerAboutField(`filter.${option.key}`, "Timeline filters", option.key, option.label);
-const seenMilestoneIds = new Map<string, number>();
-for (const milestone of CAREER_MILESTONES) {
-  const stem = `${milestone.year}-${milestone.category}-${milestone.title.en}`
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  const count = seenMilestoneIds.get(stem) || 0;
-  seenMilestoneIds.set(stem, count + 1);
-  const id = `milestone.${stem}${count ? `-${count + 1}` : ""}`;
-  registerAboutField(`${id}.title`, "Timeline", `${milestone.year} — Title`, milestone.title);
-  if (milestone.role)
-    registerAboutField(`${id}.role`, "Timeline", `${milestone.year} — Role`, milestone.role);
-  if (milestone.period)
-    registerAboutField(`${id}.period`, "Timeline", `${milestone.year} — Period`, milestone.period);
-  registerAboutField(
-    `${id}.description`,
-    "Timeline",
-    `${milestone.year} — Description`,
-    milestone.description,
-  );
-}
 for (const [index, skill] of CREATIVE_SKILLS.entries())
   registerAboutField(`skill.creative.${index}`, "Creative skills", skill.name.en, skill.name);
 for (const [index, skill] of SOFTWARE_SKILLS.entries())
@@ -411,7 +197,7 @@ const easeOut = [0.22, 1, 0.36, 1] as const;
 
 function t(copy: Localized, lang: Lang) {
   const id = editableAboutIds.get(copy);
-  return id ? siteLocalized("about", id, copy, lang).text : copy[lang];
+  return id ? siteLocalized("about", id, copy, lang).text : localizedText(copy.en, copy.fa, lang).text;
 }
 
 /** Convert 0–10 score to 0–5 for the circle meter. */
@@ -439,7 +225,7 @@ function AboutPage() {
           onFiltersChange={setFilters}
         />
       </div>
-      <Timeline reduceMotion={!!reduceMotion} lang={lang} filters={filters} />
+      <Timeline lang={lang} filters={filters} />
       <SelectedWork lang={lang} />
       <SkillsSection reduceMotion={!!reduceMotion} lang={lang} />
       <BackToTop />
@@ -861,82 +647,14 @@ function TimelineFilters({
 }
 
 function Timeline({
-  reduceMotion,
   lang,
   filters,
 }: {
-  reduceMotion: boolean;
   lang: Lang;
   filters: Set<CategoryKey>;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const filterKey = CATEGORY_FILTERS.filter((k) => filters.has(k)).join(",");
-  const milestones = CAREER_MILESTONES.filter((m) => filters.has(m.category));
+  const milestones = aboutMilestones(readPublishedSiteContent()?.about).filter(m => filters.has(m.category));
   const isFa = lang === "fa";
-
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start 0.75", "end 0.6"],
-  });
-  // One shared progress for the spine tip AND capsule fills (no second spring on markers)
-  const lineProgress = useSpring(scrollYProgress, {
-    stiffness: 120,
-    damping: 32,
-    mass: 0.25,
-  });
-  const spineHeight = useMotionValue(0);
-  const tipOffset = useTransform(() => spineHeight.get() * lineProgress.get());
-  const tipOpacity = useTransform(lineProgress, [0, 0.06, 0.94, 1], [0, 1, 1, 0]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || reduceMotion) return;
-    const elements = [...el.querySelectorAll<HTMLElement>("[data-timeline-marker]")];
-    let markers: { element: HTMLElement; start: number; length: number; fill: number }[] = [];
-
-    const paint = (progress: number) => {
-      const tip = progress * spineHeight.get();
-      for (const marker of markers) {
-        const fill = Math.max(0, Math.min(1, (tip - marker.start) / marker.length));
-        if (fill === marker.fill) continue;
-        marker.fill = fill;
-        marker.element.style.setProperty("--timeline-fill", String(fill));
-      }
-    };
-    const measure = () => {
-      const { top, height } = el.getBoundingClientRect();
-      markers = elements.map((element) => {
-        const rect = element.getBoundingClientRect();
-        const capsule = element.dataset.timelineMarker === "capsule";
-        return {
-          element,
-          start: rect.top - top + (capsule ? 0 : rect.height / 2),
-          length: capsule ? Math.max(1, rect.height) : 1,
-          fill: -1,
-        };
-      });
-      spineHeight.set(height);
-      paint(lineProgress.get());
-    };
-    const sizes = new ResizeObserver(measure);
-    const visibility = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) {
-        sizes.disconnect();
-        markers = [];
-        return;
-      }
-      sizes.observe(el);
-      for (const element of elements) if (element.parentElement) sizes.observe(element.parentElement);
-    }, { rootMargin: "240px 0px" });
-    visibility.observe(el);
-    const unsubscribe = lineProgress.on("change", paint);
-    return () => {
-      unsubscribe();
-      visibility.disconnect();
-      sizes.disconnect();
-      for (const element of elements) element.style.removeProperty("--timeline-fill");
-    };
-  }, [lang, filterKey, reduceMotion, lineProgress, spineHeight]);
 
   return (
     <section
@@ -944,37 +662,19 @@ function Timeline({
       aria-label={t(COPY.timelineAria, lang)}
       dir="ltr"
     >
-      <div
-        ref={ref}
-        className="relative data-[reduced-motion=true]:[--timeline-fill:1]"
-        data-reduced-motion={reduceMotion || undefined}
-      >
+      <div className="career-timeline relative">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-y-0 left-[7px] z-[1] w-10 -translate-x-1/2 md:left-1/2"
         >
           <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-secondary/20" />
-          <motion.div
-            className="absolute inset-y-0 left-1/2 w-px origin-top -translate-x-1/2 bg-secondary"
-            style={{ scaleY: reduceMotion ? 1 : lineProgress }}
-          />
-          {!reduceMotion && <motion.div
-            className="absolute top-0 left-1/2 z-[3] -translate-x-1/2 -translate-y-full"
-            style={{
-              y: tipOffset,
-              opacity: tipOpacity,
-            }}
-          >
-            <span className="absolute bottom-0 left-1/2 h-24 w-[5px] -translate-x-1/2 bg-[linear-gradient(to_top,color-mix(in_oklab,var(--secondary)_55%,transparent),transparent)] blur-[5px]" />
-            <span className="absolute bottom-0 left-1/2 h-16 w-[2px] -translate-x-1/2 bg-[linear-gradient(to_top,var(--secondary),transparent)] blur-[1.5px]" />
-            <span className="absolute bottom-0 left-1/2 h-10 w-px -translate-x-1/2 bg-[linear-gradient(to_top,var(--secondary),transparent)]" />
-          </motion.div>}
+          <div className="career-spine absolute inset-y-0 left-1/2 w-px origin-top -translate-x-1/2 bg-secondary" />
         </div>
 
         <ol className="relative z-[2] flex flex-col gap-16 py-3 md:gap-24">
           {milestones.map((m, i) => (
             <TimelineEntry
-              key={`${m.year}-${m.title.en}`}
+              key={m.id}
               milestone={m}
               flip={i % 2 === 1}
               lang={lang}
@@ -1006,7 +706,7 @@ function TimelineEntry({
     : "md:order-1 md:pr-12 md:justify-end";
   const cardAlign = flip ? "md:order-1 md:pr-12 md:text-right" : "md:order-2 md:pl-12 md:text-left";
 
-  const showGallery = !!milestone.photos?.length;
+  const photos = milestone.gallery && milestoneGalleries[milestone.gallery];
   const CategoryIcon = CATEGORY_ICON[milestone.category];
 
   return (
@@ -1022,14 +722,12 @@ function TimelineEntry({
           <span className="absolute inset-0 overflow-hidden rounded-full border border-secondary/45 bg-background/40">
             {/* Fill tracks the spine tip exactly (clip grows top → bottom) */}
             <span
-              className="absolute inset-0 origin-top rounded-full bg-secondary"
-              style={{ transform: "scaleY(var(--timeline-fill, 0))" }}
+              className="career-marker-fill absolute inset-0 origin-top rounded-full bg-secondary"
             />
           </span>
           <span
-            className="pointer-events-none absolute inset-0 rounded-full"
+            className="career-marker-light pointer-events-none absolute inset-0 rounded-full"
             style={{
-              opacity: "var(--timeline-fill, 0)",
               boxShadow: "0 0 10px color-mix(in oklab, var(--secondary) 40%, transparent)",
             }}
           />
@@ -1041,11 +739,10 @@ function TimelineEntry({
           className="absolute left-[7px] top-3 z-[4] h-[9px] w-[9px] -translate-x-1/2 md:left-1/2"
         >
           <span
-            className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-secondary/25 blur-[3px]"
-            style={{ opacity: "var(--timeline-fill, 0)" }}
+            className="career-marker-light absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-secondary/25 blur-[3px]"
           />
           <span className="absolute inset-0 rounded-full border border-secondary/45 bg-background" />
-          <span className="absolute inset-0 rounded-full bg-secondary" style={{ opacity: "var(--timeline-fill, 0)" }} />
+          <span className="career-marker-light absolute inset-0 rounded-full bg-secondary" />
         </span>
       )}
 
@@ -1054,14 +751,14 @@ function TimelineEntry({
           className={`hidden items-center gap-3 md:flex ${yearAlign}`}
         >
           {/* Gallery sits between year and spine */}
-          {!flip && showGallery && (
-            <ExpandableGallery photos={milestone.photos!} compact expandable={false} />
+          {!flip && photos && (
+            <ExpandableGallery photos={photos} compact expandable={false} />
           )}
           <p className="font-display text-[clamp(2.88rem,6.72vw,5.76rem)] font-bold leading-none tracking-tight text-foreground/[0.14]">
             {milestone.year}
           </p>
-          {flip && showGallery && (
-            <ExpandableGallery photos={milestone.photos!} compact expandable={false} />
+          {flip && photos && (
+            <ExpandableGallery photos={photos} compact expandable={false} />
           )}
         </div>
 
@@ -1073,8 +770,8 @@ function TimelineEntry({
             <p className="font-display text-[2.16rem] font-bold leading-none tracking-tight text-foreground/[0.16]">
               {milestone.year}
             </p>
-            {showGallery && (
-              <ExpandableGallery photos={milestone.photos!} compact expandable={false} />
+            {photos && (
+              <ExpandableGallery photos={photos} compact expandable={false} />
             )}
           </div>
 

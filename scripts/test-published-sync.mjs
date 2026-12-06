@@ -90,6 +90,25 @@ test("landing and shared menu edits survive publication and a fresh visitor load
   assert.equal(server.revision, 8);
 });
 
+test("About milestones survive a server save, year change, and removal of the last entry", async () => {
+  const server = { revision: 0, content: {} };
+  const editor = await browser(server);
+  await editor.api.refreshPublishedContent();
+  const site = await editor.siteContent();
+  const draft = structuredClone(site.SITE_SEED);
+  const milestone = { id: "first", year: "2021", title: { en: "First", fa: "اول" },
+    description: { en: "Description", fa: "توضیح" }, category: "Job", lengthYears: 1 };
+  for (const entries of [[milestone], [{ ...milestone, year: "2010" }], []]) {
+    draft.about.milestones = entries;
+    site.publishSiteContent(draft);
+    await editor.api.waitForPublishedContentSave();
+    const visitor = await browser(server);
+    await visitor.api.refreshPublishedContent();
+    const published = (await visitor.siteContent()).readSiteContent();
+    assert.deepEqual(JSON.parse(JSON.stringify(published.about.milestones)), entries);
+  }
+});
+
 test("blog covers and ordered bilingual blocks publish outside the media library", async () => {
   const server = { revision: 0, content: { siavash_vault_media_v2: "[]" } };
   const key = "siavash_studio_custom_blogs";
