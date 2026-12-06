@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useResolvedMediaSrc } from "@/lib/local-media-db";
-import { resolveKnownAssetStem } from "@/lib/inventory-assets";
+import { resolveVideoPoster, useResolvedMediaSrc } from "@/lib/local-media-db";
 import { useLocale } from "@/lib/use-locale";
 
 type CoverTileProps = {
@@ -64,11 +63,7 @@ export function CoverTile({
   const hasValidImage = Boolean(
     resolvedImage && !imgFailed && !(image && image.startsWith("blob:")),
   );
-  const videoPoster =
-    resolveKnownAssetStem(image || "") === "video-echo-prime-01" ||
-    (image || "").includes("video-echo-prime-01.mp4")
-      ? "/video-echo-prime-poster.webp"
-      : undefined;
+  const videoPoster = isVideo ? resolveVideoPoster(undefined, image) : undefined;
   const roundedClass = doubleRadius ? "rounded-[6px]" : "rounded-[3px]";
 
   return (

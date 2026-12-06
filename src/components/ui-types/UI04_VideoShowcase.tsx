@@ -1,11 +1,11 @@
-import { useState, useEffect, type CSSProperties } from "react";
+import { useState, useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Play } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { VideoPlayer } from "@/components/ui/video-player";
 import { metaFromSrc } from "@/lib/adaptive-image";
-import { useResolvedMediaSrc } from "@/lib/local-media-db";
-import { getVaultMedia } from "@/lib/vault-store";
+import { resolveVideoPoster, useResolvedMediaSrc } from "@/lib/local-media-db";
+import { getVaultMedia, type VaultMediaItem } from "@/lib/vault-store";
 import { localizedText } from "@/lib/locale";
 import { useLocale } from "@/lib/use-locale";
 
@@ -36,10 +36,9 @@ export function UI04_VideoShowcase({
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [videoRatio, setVideoRatio] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
+  const mediaById = new Map(getVaultMedia().map((media) => [media.id, media]));
   const activeVideo = items.find((item) => item.id === activeVideoId) || null;
-  const vaultMedia = activeVideo
-    ? getVaultMedia().find((item) => item.id === activeVideo.id)
-    : undefined;
+  const vaultMedia = activeVideo ? mediaById.get(activeVideo.id) : undefined;
   const activeTitle = localizedText(
     vaultMedia?.title || activeVideo?.title,
     vaultMedia?.titleFa,
@@ -101,8 +100,14 @@ export function UI04_VideoShowcase({
   return (
     <div className="w-full px-[13px] sm:px-[20px]">
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((item) => (
-          <VideoShowcaseCard key={item.id} item={item} onSelect={handleSelectVideo} />
+        {items.map((item, index) => (
+          <VideoShowcaseCard
+            key={item.id}
+            item={item}
+            media={mediaById.get(item.id)}
+            eager={index === 0}
+            onSelect={handleSelectVideo}
+          />
         ))}
       </div>
 
@@ -216,42 +221,115 @@ export function UI04_VideoShowcase({
 
 function VideoShowcaseCard({
   item,
+  media,
+  eager,
   onSelect,
 }: {
   item: VideoShowcaseItem;
+  media?: VaultMediaItem;
+  eager: boolean;
   onSelect: (item: VideoShowcaseItem) => void;
 }) {
   const locale = useLocale();
-  const vaultMedia = getVaultMedia().find((media) => media.id === item.id);
-  const title = localizedText(vaultMedia?.title || item.title, vaultMedia?.titleFa, locale);
-  const resolvedSrc = useResolvedMediaSrc(item.src);
+  const reducedMotion = useReducedMotion();
+  const cardRef = useRef<HTMLButtonElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [inView, setInView] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [failedPoster, setFailedPoster] = useState<string>();
+  const title = localizedText(media?.title || item.title, media?.titleFa, locale);
+  const posterSrc = resolveVideoPoster(media?.thumbSrc, media?.imgSrc || item.src);
+  const poster = posterSrc !== failedPoster ? posterSrc : undefined;
+  const shouldLoadPreview = hovered || (!poster && inView);
+  const resolvedSrc = useResolvedMediaSrc(shouldLoadPreview ? item.src : undefined);
+  const previewSrc =
+    !poster && resolvedSrc && !resolvedSrc.includes("#") ? `${resolvedSrc}#t=0.001` : resolvedSrc;
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (poster || inView || !card) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setInView(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, [poster, inView]);
+
+  useEffect(() => {
+    if (hovered && previewSrc) void videoRef.current?.play().catch(() => {});
+  }, [hovered, previewSrc]);
 
   // Grid cards are ALWAYS 9:16 vertical, regardless of the source video's
   // dimensions. The theater modal on click reads the natural ratio.
   return (
-    <div
+    <button
+      ref={cardRef}
+      type="button"
       onClick={() => onSelect(item)}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse" && !reducedMotion) setHovered(true);
+      }}
+      onPointerLeave={() => {
+        if (!hovered) return;
+        const video = videoRef.current;
+        video?.pause();
+        if (!poster && video?.readyState) video.currentTime = 0;
+        setHovered(false);
+        setPlaying(false);
+      }}
       style={{ aspectRatio: "9 / 16" }}
-      className="group relative cursor-pointer overflow-hidden rounded-[20px] bg-[#141414] transition-all duration-300 hover:scale-[1.015] hover:shadow-2xl border border-white/5 flex items-center justify-center"
+      className="group relative cursor-pointer overflow-hidden rounded-[20px] bg-[#141414] text-start transition-all duration-300 hover:scale-[1.015] hover:shadow-2xl border border-white/5 focus-visible:outline-2 focus-visible:outline-secondary"
     >
-      <video
-        src={resolvedSrc || undefined}
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-        onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
-        onMouseLeave={(e) => {
-          e.currentTarget.pause();
-          e.currentTarget.currentTime = 0;
-        }}
-      />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 opacity-40 transition-opacity duration-300 group-hover:opacity-20" />
-      <div className="pointer-events-none absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md border border-white/10 transition-transform duration-300 group-hover:scale-110">
+      {shouldLoadPreview && previewSrc && (
+        <video
+          ref={videoRef}
+          src={previewSrc}
+          width={270}
+          height={480}
+          muted
+          loop={hovered}
+          playsInline
+          autoPlay={!poster && !reducedMotion}
+          preload="auto"
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+          onPlaying={() => setPlaying(hovered)}
+          onTimeUpdate={(event) => {
+            // Mobile browsers can ignore preload. Stop muted inline playback after a frame.
+            if (!poster && !hovered && event.currentTarget.currentTime > 0.001) {
+              event.currentTarget.pause();
+            }
+          }}
+        />
+      )}
+      {poster && (
+        <img
+          src={poster}
+          alt=""
+          width={270}
+          height={480}
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
+          onError={() => setFailedPoster(poster)}
+          className={`absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${hovered && playing ? "invisible" : ""}`}
+        />
+      )}
+      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 opacity-40 transition-opacity duration-300 group-hover:opacity-20" />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md border border-white/10 transition-transform duration-300 group-hover:scale-110"
+      >
         <Play className="h-4 w-4 fill-white translate-x-[1px]" />
-      </div>
-      <div className="pointer-events-none absolute bottom-4 left-4 right-4">
+      </span>
+      <span className="pointer-events-none absolute bottom-4 left-4 right-4">
         {item.category && (
           <span className="text-[11px] font-mono uppercase tracking-wider text-[#2CE3C0] block">
             {item.category}
@@ -264,7 +342,7 @@ function VideoShowcaseCard({
         >
           {title.text}
         </span>
-      </div>
-    </div>
+      </span>
+    </button>
   );
 }

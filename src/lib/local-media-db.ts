@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { resolveInventoryImage } from "@/lib/inventory-assets";
+import { resolveInventoryImage, resolveKnownAssetStem } from "@/lib/inventory-assets";
 
 const DB_NAME = "siavash_vault_media_blobs";
 const DB_VERSION = 1;
@@ -104,12 +104,25 @@ export async function deleteMediaBlob(idbUrl: string): Promise<void> {
   }
 }
 
-export function resolveVideoPoster(thumbSrc?: string): string | undefined {
-  if (!thumbSrc || isIndexedDbMediaUrl(thumbSrc) || thumbSrc.startsWith("blob:")) return undefined;
-  if (/\.(mp4|webm|mov)(\?|#|$)|^data:video\//i.test(thumbSrc)) return undefined;
-  const resolved = resolveInventoryImage(thumbSrc) || thumbSrc;
-  if (!resolved || resolved.startsWith("src/")) return undefined;
-  return resolved;
+export function resolveVideoPoster(thumbSrc?: string, videoSrc?: string): string | undefined {
+  if (
+    thumbSrc &&
+    thumbSrc !== videoSrc &&
+    !isIndexedDbMediaUrl(thumbSrc) &&
+    !thumbSrc.startsWith("blob:") &&
+    !/\.(mp4|webm|mov)(\?|#|$)|^data:video\//i.test(thumbSrc)
+  ) {
+    const resolved = resolveInventoryImage(thumbSrc);
+    if (resolved && !resolved.startsWith("src/")) return resolved;
+  }
+
+  if (!videoSrc) return undefined;
+  const stem =
+    resolveKnownAssetStem(videoSrc) ||
+    videoSrc.split(/[?#]/, 1)[0].split("/").pop()?.replace(/\.mp4$/i, "");
+  if (stem === "video-echo-prime-01") return "/video-echo-prime-poster.webp";
+  if (stem === "video-echo-prime-02" || stem === "video-echo-prime-03") return `/${stem}-poster.webp`;
+  return undefined;
 }
 
 export function resolveImmediateMediaSrc(src?: string): string {

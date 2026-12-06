@@ -1,17 +1,17 @@
-# Graph Report - Creative Showcase Studio  (2026-11-25)
+# Graph Report - Creative Showcase Studio  (2026-12-06)
 
 ## Corpus Check
-- 152 files · ~219,974 words
+- 152 files · ~220,356 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 21 file(s) not represented in the graph (top: .ttf 9, (none) 4, .woff2 3)
 
 ## Summary
-- 1507 nodes · 3590 edges · 66 communities (57 shown, 9 thin omitted)
+- 1507 nodes · 3593 edges · 70 communities (60 shown, 10 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 34 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `fa4fb366`
+- Built from commit: `cee6e2b9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,9 +20,9 @@
 - $discipline.$specialty.index.tsx
 - DedicatedPhotoView.tsx
 - published-store.ts
-- vercel-blob-content.server.ts
+- blobCredentials
 - visual-identity-assets.ts
-- contact.tsx
+- site-content.ts
 - routeTree.gen.ts
 - about.tsx
 - media-sizing.ts
@@ -35,7 +35,7 @@
 - studio-store.ts
 - compilerOptions
 - components.json
-- site-content.ts
+- locale.ts
 - test-all-routes-live.mjs
 - __root.tsx
 - ping
@@ -54,7 +54,7 @@
 - react
 - admin.tsx
 - grow-to-band.mjs
-- useLocale
+- @tanstack/react-router
 - localizedText
 - scripts
 - compress-images.mjs
@@ -62,7 +62,7 @@
 - admin.inventory.tsx
 - migrate-bilingual-content.mjs
 - BinaryBannerCanvas.tsx
-- vault.pages.tsx
+- vault.media.tsx
 - expandable-gallery.tsx
 - test-vault-ssr-first-render.mjs
 - AboutPage
@@ -74,13 +74,17 @@
 - admin.projects.tsx
 - vault.index.tsx
 - photo-inventory.ts
-- $discipline.$specialty.$project.index.tsx
+- vercel-blob-content.server.ts
 - vault.blog.tsx
 - FileRoutesByPath
-- local-media-db.ts
+- inventory-assets.ts
 - vault.site-content.tsx
 - taxonomy.ts
 - blog-posts.ts
+- getVaultPages
+- start.ts
+- cloud-storage.ts
+- Register
 
 ## God Nodes (most connected - your core abstractions)
 1. `useLocale()` - 54 edges
@@ -90,9 +94,9 @@
 5. `normalizeProjectSlug()` - 38 edges
 6. `getVaultPages()` - 36 edges
 7. `FileRoutesByPath` - 35 edges
-8. `getVaultMedia()` - 33 edges
+8. `withLocale()` - 33 edges
 9. `currentLocale()` - 33 edges
-10. `withLocale()` - 33 edges
+10. `getVaultMedia()` - 32 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `FileRoutesById` --references--> `Route`  [EXTRACTED]
@@ -109,39 +113,39 @@
 ## Import Cycles
 - None detected.
 
-## Communities (66 total, 9 thin omitted)
+## Communities (70 total, 10 thin omitted)
 
 ### Community 1 - "eslint.config.js"
 Cohesion: 0.15
 Nodes (12): @eslint/js@^9.32.0, eslint-plugin-prettier@^5.2.6, eslint-plugin-react-hooks@^5.2.0, eslint-plugin-react-refresh@^0.4.20, globals@^15.15.0, typescript-eslint@^8.56.1, @eslint/js, eslint-plugin-prettier (+4 more)
 
 ### Community 2 - "$discipline.$specialty.index.tsx"
-Cohesion: 0.14
-Nodes (33): UITypeCode, resolveInventoryImage(), getPublishedArray(), isContentReady(), getDeletedProjectIds(), getStudioProjects(), buildMediaLiveDetailUrl(), getGalleryMediaForRoute() (+25 more)
+Cohesion: 0.10
+Nodes (26): NotFoundPage(), UI_TYPE_LIST, UI_TYPE_REGISTRY, UITypeCode, UITypeDefinition, projects, getMediaByCode(), VaultPageItem (+18 more)
 
 ### Community 3 - "DedicatedPhotoView.tsx"
-Cohesion: 0.20
-Nodes (31): buildLivePhotoViewState(), computeClientPhotoState(), computeInitialPhotoState(), DedicatedPhotoView(), extFromSrc(), formatSlugLabel(), isVideoAsset(), looksLikeMediaCode() (+23 more)
+Cohesion: 0.15
+Nodes (44): buildLivePhotoViewState(), computeClientPhotoState(), computeInitialPhotoState(), DedicatedPhotoView(), extFromSrc(), formatSlugLabel(), isVideoAsset(), looksLikeMediaCode() (+36 more)
 
 ### Community 4 - "published-store.ts"
-Cohesion: 0.14
-Nodes (26): LiquidWaveSpinner(), LiquidWaveSpinnerProps, sizeClasses, PublishStatus(), announceContent(), content, CONTENT_STATUS_EVENT, contentStorage (+18 more)
+Cohesion: 0.16
+Nodes (24): LiquidWaveSpinner(), LiquidWaveSpinnerProps, sizeClasses, PublishStatus(), announceContent(), content, CONTENT_STATUS_EVENT, discardPendingContentSave() (+16 more)
 
-### Community 5 - "vercel-blob-content.server.ts"
-Cohesion: 0.06
-Nodes (59): @supabase/supabase-js@^2.117.2, @tanstack/react-start@^1.169.4, @supabase/supabase-js, @tanstack/react-start, @vercel/blob, blobCredentials(), consumeLastCapturedError(), renderErrorPage() (+51 more)
+### Community 5 - "blobCredentials"
+Cohesion: 0.17
+Nodes (17): @supabase/supabase-js@^2.117.2, @supabase/supabase-js, @vercel/blob, blobCredentials(), ManagedMedia, managedMediaFromUrl(), requireVaultAdmin(), readVercelPrivateContent() (+9 more)
 
 ### Community 6 - "visual-identity-assets.ts"
 Cohesion: 0.03
 Nodes (5): COUPLED_LOGO_PAIRS, CoupledOption, CoupledPair, MOODBOARD_GRID_IMAGES, MoodboardItem
 
-### Community 7 - "contact.tsx"
-Cohesion: 0.35
-Nodes (11): ContactForm(), ContactFormValues, TOPICS, CustomDatePicker(), readSiteContent(), SITE_SEED, siteField(), BehanceIcon() (+3 more)
+### Community 7 - "site-content.ts"
+Cohesion: 0.12
+Nodes (28): motion, ContactForm(), ContactFormValues, TOPICS, CustomDatePicker(), CustomDatePickerProps, MONTH_NAMES, WEEK_DAYS (+20 more)
 
 ### Community 8 - "routeTree.gen.ts"
 Cohesion: 0.04
-Nodes (47): Route, Route, AboutRoute, AdminBlogRoute, AdminIndexRoute, AdminInventoryRoute, AdminInvoicesRoute, AdminProjectsRoute (+39 more)
+Nodes (48): Route, Route, AboutRoute, AdminBlogRoute, AdminIndexRoute, AdminInventoryRoute, AdminInvoicesRoute, AdminProjectsRoute (+40 more)
 
 ### Community 9 - "about.tsx"
 Cohesion: 0.06
@@ -165,11 +169,11 @@ Nodes (22): arrayStr, buildDynamicCode(), cleanSegment(), __dirname, endMatch, e
 
 ### Community 14 - "dependencies"
 Cohesion: 0.09
-Nodes (22): dependencies, html-to-image@^1.11.13, jspdf@^4.2.1, lucide-react@^0.575.0, motion@^12.42.2, mp4box@^2.5.0, @radix-ui/react-dropdown-menu@^2.1.16, react@^19.2.0 (+14 more)
+Nodes (22): dependencies, clsx@^2.1.1, html-to-image@^1.11.13, lucide-react@^0.575.0, motion@^12.42.2, mp4box@^2.5.0, @radix-ui/react-dropdown-menu@^2.1.16, react@^19.2.0 (+14 more)
 
 ### Community 15 - "vault-store.ts"
-Cohesion: 0.16
-Nodes (34): deleteMediaBlob(), isIndexedDbMediaUrl(), addDeletedKeys(), buildAssignedRoute(), buildDynamicMediaCode(), cleanSegment(), computeVaultDiagnostics(), deleteVaultMedia() (+26 more)
+Cohesion: 0.17
+Nodes (31): addDeletedKeys(), buildAssignedRoute(), buildDynamicMediaCode(), cleanSegment(), computeVaultDiagnostics(), deleteVaultMedia(), deleteVaultPage(), ensureMediaItemDynamicFields() (+23 more)
 
 ### Community 16 - "audit-cross-system.mjs"
 Cohesion: 0.11
@@ -177,7 +181,7 @@ Nodes (18): cleanSegment(), __dirname, endMatch, invContent, invItems, issues, n
 
 ### Community 17 - "studio-store.ts"
 Cohesion: 0.11
-Nodes (22): Project, CustomTaxonomyState, DEFAULT_TAXONOMY_DISCIPLINES, DEFAULT_TAXONOMY_SPECIALTIES, defaultProjectToStudioItem(), deleteCustomPhotoAsset(), extractAssetFilename(), getCustomPhotoAssets() (+14 more)
+Nodes (23): Project, contentStorage, CustomTaxonomyState, DEFAULT_TAXONOMY_DISCIPLINES, DEFAULT_TAXONOMY_SPECIALTIES, defaultProjectToStudioItem(), deleteCustomPhotoAsset(), extractAssetFilename() (+15 more)
 
 ### Community 18 - "compilerOptions"
 Cohesion: 0.10
@@ -187,17 +191,17 @@ Nodes (19): compilerOptions, allowImportingTsExtensions, jsx, lib, module, modul
 Cohesion: 0.11
 Nodes (18): aliases, components, hooks, lib, ui, utils, iconLibrary, registries (+10 more)
 
-### Community 20 - "site-content.ts"
-Cohesion: 0.13
-Nodes (17): OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH, PageSeoInput, SITE_DESCRIPTION, SITE_TITLE_DEFAULT, appearanceSettings, isLocalized() (+9 more)
+### Community 20 - "locale.ts"
+Cohesion: 0.16
+Nodes (20): consumeLastCapturedError(), renderErrorPage(), DEFAULT_LOCALE, isNonPublicPath(), localeFromPath(), LocaleState, requestLocales, stripLocale() (+12 more)
 
 ### Community 21 - "test-all-routes-live.mjs"
 Cohesion: 0.17
 Nodes (13): cleanSegment(), __dirname, fetchWithTimeout(), __filename, getFreePort(), main(), normalizeProjectSlug(), parseTestRoutes() (+5 more)
 
 ### Community 22 - "__root.tsx"
-Cohesion: 0.14
-Nodes (13): LanguageSwitch(), nearestEdge(), SITE_NAME, TWITTER_HANDLE, CloseIcon(), computeVisibleNavItems(), Header(), isDisciplinePath() (+5 more)
+Cohesion: 0.16
+Nodes (14): LanguageSwitch(), nearestEdge(), useLocale(), CloseIcon(), computeVisibleNavItems(), ErrorComponent(), Header(), isDisciplinePath() (+6 more)
 
 ### Community 23 - "ping"
 Cohesion: 0.12
@@ -208,8 +212,8 @@ Cohesion: 0.13
 Nodes (15): devDependencies, eslint@^9.32.0, eslint-config-prettier@^10.1.1, prettier@^3.7.3, @types/node@^22.16.5, @types/react@^19.2.0, @types/react-dom@^19.2.0, typescript@^5.8.3 (+7 more)
 
 ### Community 25 - "vite.config.ts"
-Cohesion: 0.13
-Nodes (13): @tailwindcss/vite@^4.2.1, vite-tsconfig-paths@^6.0.2, nitro@3.0.260603-beta, vite@^8.0.16, @vitejs/plugin-react@^5.2.0, nitro, @tailwindcss/vite, vite (+5 more)
+Cohesion: 0.12
+Nodes (15): @tailwindcss/vite@^4.2.1, @tanstack/react-start@^1.169.4, vite-tsconfig-paths@^6.0.2, nitro@3.0.260603-beta, vite@^8.0.16, @vitejs/plugin-react@^5.2.0, nitro, @tailwindcss/vite (+7 more)
 
 ### Community 26 - "vault.tsx"
 Cohesion: 0.36
@@ -217,7 +221,7 @@ Nodes (5): Logo(), supabase, Route, VaultLayout(), VaultSession
 
 ### Community 27 - "package.json"
 Cohesion: 0.15
-Nodes (12): clsx@^2.1.1, mp4-muxer@^5.2.2, react-dom@^19.2.0, @tanstack/react-query@^5.101.1, name, private, sideEffects, type (+4 more)
+Nodes (12): jspdf@^4.2.1, mp4-muxer@^5.2.2, tailwindcss@^4.2.1, tw-animate-css@^1.3.4, name, private, sideEffects, type (+4 more)
 
 ### Community 28 - "ref_node_fs"
 Cohesion: 0.17
@@ -251,13 +255,13 @@ Nodes (47): AdaptiveThumb(), AdaptiveThumbProps, GalleryLoadContext, GalleryLoad
 Cohesion: 0.22
 Nodes (7): all, EXTS, files, ROOTS, TARGET, under, walk()
 
-### Community 39 - "useLocale"
-Cohesion: 0.15
-Nodes (21): @tanstack/react-router, CoverTile(), CoverTileProps, coverTileImage(), DisciplinesMarquee(), NotFoundPage(), InteractiveHoverButton, InteractiveHoverButtonProps (+13 more)
+### Community 39 - "@tanstack/react-router"
+Cohesion: 0.22
+Nodes (10): @tanstack/react-router, CoverTile(), CoverTileProps, coverTileImage(), DisciplinesMarquee(), HiddenPageNotice(), HiddenPageNoticeProps, EqualCardItem (+2 more)
 
 ### Community 40 - "localizedText"
-Cohesion: 0.22
-Nodes (12): DisciplineCircleMap(), ROOTS, PageHeader(), PageHeaderProps, DISCIPLINES, detectedScript(), LocaleState, localizedText() (+4 more)
+Cohesion: 0.20
+Nodes (11): DisciplineCircleMap(), ROOTS, PageHeader(), PageHeaderProps, UI04_VideoShowcase(), UI04_VideoShowcaseProps, VideoShowcaseCard(), VideoShowcaseItem (+3 more)
 
 ### Community 41 - "scripts"
 Cohesion: 0.25
@@ -269,19 +273,19 @@ Nodes (5): EXTS, files, oversized, ROOTS, walk()
 
 ### Community 43 - "vault.invoices.tsx"
 Cohesion: 0.16
-Nodes (19): SIGNATURE_DATA_URL, exportInvoiceToPDF(), loadPrivateVaultContent(), savePrivateVaultContent(), deleteInvoice(), getSavedInvoices(), saveInvoice(), requireVaultToken() (+11 more)
+Nodes (19): SIGNATURE_DATA_URL, exportInvoiceToPDF(), loadPrivateVaultContent(), savePrivateVaultContent(), isVercelContentBackend, deleteInvoice(), getSavedInvoices(), saveInvoice() (+11 more)
 
 ### Community 45 - "migrate-bilingual-content.mjs"
 Cohesion: 0.73
 Nodes (4): ifMissing(), isPersian(), migrateBilingualSnapshot(), normalizePairs()
 
 ### Community 46 - "BinaryBannerCanvas.tsx"
-Cohesion: 0.29
-Nodes (8): BinaryBannerCanvas(), Cell, drawShape(), GRID_SHADES, smooth(), Index(), portraitSrc(), splitStat()
+Cohesion: 0.38
+Nodes (5): BinaryBannerCanvas(), Cell, drawShape(), GRID_SHADES, smooth()
 
-### Community 47 - "vault.pages.tsx"
-Cohesion: 0.16
-Nodes (22): UI_TYPE_LIST, UI_TYPE_REGISTRY, UITypeDefinition, KeyValuePair, PairedBoxesEditor(), PairedBoxesEditorProps, parsePairs(), serializedPairs() (+14 more)
+### Community 47 - "vault.media.tsx"
+Cohesion: 0.12
+Nodes (35): DedicatedPhotoLoaderData, KeyValuePair, PairedBoxesEditor(), PairedBoxesEditorProps, parsePairs(), serializedPairs(), publishInlineMedia(), deleteMediaBlob() (+27 more)
 
 ### Community 48 - "expandable-gallery.tsx"
 Cohesion: 0.24
@@ -304,58 +308,70 @@ Cohesion: 0.70
 Nodes (5): SelectedWork(), WorkImage(), WorkLink(), WorkMetadata(), WorkOrbit()
 
 ### Community 53 - "react"
-Cohesion: 0.26
-Nodes (12): lucide-react, motion, react, BackToTop(), CustomDatePickerProps, MONTH_NAMES, WEEK_DAYS, Locale (+4 more)
+Cohesion: 0.49
+Nodes (7): lucide-react, react, BackToTop(), getBlogPostBySlug(), getMergedBlogPosts(), BlogIndexPage(), BlogPostDetailPage()
 
 ### Community 58 - "photo-inventory.ts"
-Cohesion: 0.10
+Cohesion: 0.11
 Nodes (22): codeMap, computeItemSeoSlug(), CustomCreditField, getPhotoByCode(), getPhotoBySeoSlug(), getPhotoByStem(), PHOTO_INVENTORY, PhotoInventoryItem (+14 more)
 
-### Community 59 - "$discipline.$specialty.$project.index.tsx"
-Cohesion: 0.14
-Nodes (21): DedicatedPhotoLoaderData, PublishedPageLoading(), projectBackButtonClass, projectBackButtonMobileClass, projects, subscribeToStudioStore(), FLAT_FIELDS, VaultMediaItem (+13 more)
+### Community 59 - "vercel-blob-content.server.ts"
+Cohesion: 0.21
+Nodes (16): collections, notifyIndexNow(), preparePublishedSeo(), RecordData, records(), commitSnapshot(), PUBLIC_CONTENT_KEYS, validateSnapshot() (+8 more)
 
 ### Community 60 - "vault.blog.tsx"
-Cohesion: 0.21
-Nodes (17): BlogBlocksEditor(), BlogAuthor, BlogCategory, blogMediaUrls(), uploadBlogMedia(), pending(), queueMediaCleanup(), retryPendingMediaCleanup() (+9 more)
+Cohesion: 0.30
+Nodes (12): BlogBlocksEditor(), blogMediaUrls(), pending(), queueMediaCleanup(), retryPendingMediaCleanup(), runMediaCleanup(), deleteStudioBlogPost(), getStudioBlogPosts() (+4 more)
 
 ### Community 61 - "FileRoutesByPath"
-Cohesion: 0.23
-Nodes (18): dedicatedPhotoHead(), currentLocale(), absoluteUrl(), getSiteUrl(), jsonLdScript(), pageHead(), siteJsonLd(), Route (+10 more)
+Cohesion: 0.14
+Nodes (27): dedicatedPhotoHead(), currentLocale(), absoluteUrl(), getSiteUrl(), jsonLdScript(), OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH (+19 more)
 
-### Community 62 - "local-media-db.ts"
-Cohesion: 0.15
-Nodes (16): assetEntries, AssetEntry, assetModules, byFileLower, byStem, matchAssetEntry(), resolveKnownAssetFile(), getMediaObjectUrl() (+8 more)
+### Community 62 - "inventory-assets.ts"
+Cohesion: 0.28
+Nodes (8): assetEntries, AssetEntry, assetModules, byFileLower, byStem, matchAssetEntry(), resolveKnownAssetFile(), resolveKnownAssetStem()
 
 ### Community 63 - "vault.site-content.tsx"
-Cohesion: 0.18
-Nodes (15): CloudUploadResult, getSupabaseConfig(), isCloudStorageConfigured(), sanitizeFileName(), uploadToCloudStorage(), waitForPublishedContentSave(), publishSiteContent(), SiteContent (+7 more)
+Cohesion: 0.23
+Nodes (11): waitForPublishedContentSave(), appearanceSettings, publishSiteContent(), SiteContent, SitePageId, getAboutEditorialSeedFields(), editableDraft(), EditableSiteContent (+3 more)
 
 ### Community 64 - "taxonomy.ts"
 Cohesion: 0.21
 Nodes (13): DISCIPLINE_4_MAP, DISCIPLINE_ALIASES, generate4PartPhotoCode(), getDiscipline4Code(), getProject4Code(), getSpecialty4Code(), KNOWN_DISCIPLINES, KNOWN_SPECIALTIES (+5 more)
 
 ### Community 65 - "blog-posts.ts"
-Cohesion: 0.20
-Nodes (6): BLOG_CATEGORIES, BLOG_POSTS, BlogCategoryMeta, BlogPost, BlogSection, DEFAULT_AUTHOR
+Cohesion: 0.17
+Nodes (10): BLOG_CATEGORIES, BLOG_POSTS, BlogAuthor, BlogCategory, BlogCategoryMeta, BlogPost, BlogSection, DEFAULT_AUTHOR (+2 more)
+
+### Community 66 - "getVaultPages"
+Cohesion: 0.35
+Nodes (15): resolveInventoryImage(), getPublishedArray(), getCanonicalProjectSlug(), getDeletedProjectIds(), getStudioProjects(), isProjectDeleted(), getGalleryMediaForRoute(), getVaultPages() (+7 more)
+
+### Community 67 - "start.ts"
+Cohesion: 0.27
+Nodes (9): withRequestLocale(), ContentSnapshot, loadRequestPublishedSnapshot(), PublishedSnapshot, requestSnapshots, withRequestPublishedSnapshot(), BlobContentSnapshot, errorMiddleware (+1 more)
+
+### Community 68 - "cloud-storage.ts"
+Cohesion: 0.43
+Nodes (6): uploadBlogMedia(), CloudUploadResult, getSupabaseConfig(), isCloudStorageConfigured(), sanitizeFileName(), uploadToCloudStorage()
 
 ## Knowledge Gaps
-- **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **10 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `react` to `$discipline.$specialty.index.tsx`, `DedicatedPhotoView.tsx`, `published-store.ts`, `contact.tsx`, `about.tsx`, `dependencies`, `vault-store.ts`, `__root.tsx`, `vault.tsx`, `package.json`, `brand-discovery.tsx`, `react`, `useLocale`, `localizedText`, `vault.invoices.tsx`, `BinaryBannerCanvas.tsx`, `vault.pages.tsx`, `expandable-gallery.tsx`, `$discipline.$specialty.$project.index.tsx`, `vault.blog.tsx`, `local-media-db.ts`, `vault.site-content.tsx`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+- **Why does `react` connect `react` to `$discipline.$specialty.index.tsx`, `DedicatedPhotoView.tsx`, `published-store.ts`, `site-content.ts`, `about.tsx`, `dependencies`, `__root.tsx`, `vault.tsx`, `package.json`, `brand-discovery.tsx`, `react`, `@tanstack/react-router`, `localizedText`, `vault.invoices.tsx`, `BinaryBannerCanvas.tsx`, `vault.media.tsx`, `expandable-gallery.tsx`, `photo-inventory.ts`, `vault.blog.tsx`, `FileRoutesByPath`, `vault.site-content.tsx`?**
+  _High betweenness centrality (0.091) - this node is a cross-community bridge._
 - **Should `projects.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.006711409395973154 - nodes in this community are weakly interconnected._
-- **Why does `@tanstack/react-start` connect `vercel-blob-content.server.ts` to `vite.config.ts`, `package.json`, `site-content.ts`, `FileRoutesByPath`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+- **Why does `@tanstack/react-router` connect `@tanstack/react-router` to `$discipline.$specialty.index.tsx`, `DedicatedPhotoView.tsx`, `blobCredentials`, `site-content.ts`, `about.tsx`, `dependencies`, `locale.ts`, `__root.tsx`, `vault.tsx`, `package.json`, `admin.blog.tsx`, `api.contact.ts`, `brand-discovery.tsx`, `admin.index.tsx`, `react`, `admin.tsx`, `vault.invoices.tsx`, `admin.inventory.tsx`, `vault.media.tsx`, `react`, `admin.invoices.tsx`, `admin.projects.tsx`, `vault.index.tsx`, `photo-inventory.ts`, `vercel-blob-content.server.ts`, `vault.blog.tsx`, `FileRoutesByPath`, `vault.site-content.tsx`?**
+  _High betweenness centrality (0.065) - this node is a cross-community bridge._
 - **Should `$discipline.$specialty.index.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.14146341463414633 - nodes in this community are weakly interconnected._
-- **Why does `@tanstack/react-router` connect `useLocale` to `$discipline.$specialty.index.tsx`, `DedicatedPhotoView.tsx`, `vercel-blob-content.server.ts`, `contact.tsx`, `about.tsx`, `dependencies`, `vault-store.ts`, `site-content.ts`, `__root.tsx`, `vault.tsx`, `package.json`, `admin.blog.tsx`, `api.contact.ts`, `brand-discovery.tsx`, `admin.index.tsx`, `react`, `admin.tsx`, `vault.invoices.tsx`, `admin.inventory.tsx`, `BinaryBannerCanvas.tsx`, `vault.pages.tsx`, `react`, `admin.invoices.tsx`, `admin.projects.tsx`, `vault.index.tsx`, `$discipline.$specialty.$project.index.tsx`, `vault.blog.tsx`, `FileRoutesByPath`, `vault.site-content.tsx`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
-- **Should `published-store.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.135632183908046 - nodes in this community are weakly interconnected._
-- **Should `vercel-blob-content.server.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.05660945498343872 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10420168067226891 - nodes in this community are weakly interconnected._
+- **Why does `@tanstack/react-start` connect `vite.config.ts` to `start.ts`, `blobCredentials`, `locale.ts`, `package.json`, `FileRoutesByPath`?**
+  _High betweenness centrality (0.056) - this node is a cross-community bridge._
+- **Should `DedicatedPhotoView.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.14801110083256244 - nodes in this community are weakly interconnected._
+- **Should `visual-identity-assets.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.03389830508474576 - nodes in this community are weakly interconnected._

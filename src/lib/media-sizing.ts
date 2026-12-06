@@ -459,7 +459,7 @@ async function processVideoFile(
     thumbSizeKb: number;
   }>((resolve, reject) => {
     const video = document.createElement("video");
-    video.preload = "metadata";
+    video.preload = "auto";
     video.muted = true;
     video.playsInline = true;
 

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 type Cell = {
   x: number;
@@ -48,7 +48,7 @@ function drawShape(ctx: CanvasRenderingContext2D, type: number, size: number) {
 export function BinaryBannerCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const canvas = canvasRef.current;
     const stage = canvas?.parentElement;
     const frameElement = stage?.parentElement;
@@ -64,6 +64,9 @@ export function BinaryBannerCanvas() {
     let height = 0;
     let cells: Cell[] = [];
     let frame = 0;
+    let edgeFrame = 0;
+    let edgePointer: PointerEvent;
+    let edgeStrength = 0;
     let lastFrame = 0;
     let visible = true;
     const fontFamily = getComputedStyle(canvas).fontFamily;
@@ -102,25 +105,25 @@ export function BinaryBannerCanvas() {
     };
 
     const draw = (now: number) => {
-      ctx.clearRect(0, 0, width, height);
       if (!pointer.active) return;
+      const { left, top } = stage.getBoundingClientRect();
+      const pointerX = pointer.x - left;
+      const pointerY = pointer.y - top;
+      ctx.clearRect(0, 0, width, height);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.font = `500 ${width < 600 ? 6 : 7}px ${fontFamily}`;
 
       const time = reducedMotion ? 0 : now;
       for (const cell of cells) {
+        const dx = pointerX - cell.x;
+        const dy = pointerY - cell.y;
+        const distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared >= DIGIT_RADIUS * DIGIT_RADIUS) continue;
+        const distance = Math.sqrt(distanceSquared);
+        const digitScale = 1 - smooth(0, DIGIT_RADIUS, distance);
         const flip = Math.sin(time * 0.0032 + cell.phase * 1.7) > 0.88;
         const digit = flip ? 1 - cell.base : cell.base;
-        const dx = pointer.x - cell.x;
-        const dy = pointer.y - cell.y;
-        const distanceSquared = dx * dx + dy * dy;
-        const digitScale =
-          distanceSquared < DIGIT_RADIUS * DIGIT_RADIUS
-            ? 1 - smooth(0, DIGIT_RADIUS, Math.sqrt(distanceSquared))
-            : 0;
-        const distance =
-          distanceSquared < SHAPE_RADIUS * SHAPE_RADIUS ? Math.sqrt(distanceSquared) : Infinity;
         const influence = !reducedMotion ? 1 - smooth(18, SHAPE_RADIUS, distance) : 0;
 
         if (digitScale > 0.01 && influence < 0.995) {
@@ -152,45 +155,52 @@ export function BinaryBannerCanvas() {
     };
 
     const tick = (now: number) => {
-      if (!visible) return;
-      if (now - lastFrame >= 33) {
+      frame = 0;
+      if (!visible || !pointer.active) return;
+      if (reducedMotion || now - lastFrame >= 33) {
         draw(now);
         lastFrame = now;
       }
-      frame = requestAnimationFrame(tick);
+      if (!reducedMotion) frame = requestAnimationFrame(tick);
     };
     const start = () => {
-      if (reducedMotion || !hoverEnabled.matches || !pointer.active || frame) return;
+      if (!visible || !hoverEnabled.matches || !pointer.active || frame) return;
       frame = requestAnimationFrame(tick);
     };
     const move = (event: PointerEvent) => {
-      if (!hoverEnabled.matches) return;
-      const rect = stage.getBoundingClientRect();
-      pointer.x = event.clientX - rect.left;
-      pointer.y = event.clientY - rect.top;
+      if (!hoverEnabled.matches || event.pointerType !== "mouse") return;
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
       pointer.active = true;
-      if (reducedMotion) draw(0);
-      else start();
+      start();
+    };
+    const paintEdge = () => {
+      edgeFrame = 0;
+      const { left, bottom, width } = stage.getBoundingClientRect();
+      const x = edgePointer.clientX - left;
+      const edgeX = Math.max(0, Math.min(width, x));
+      const strength = 1 - smooth(0, 250, Math.hypot(x - edgeX, edgePointer.clientY - bottom));
+      if (strength) frameElement.style.setProperty("--edge-x", `${edgeX}px`);
+      if (strength !== edgeStrength) frameElement.style.setProperty("--edge-strength", String(strength));
+      edgeStrength = strength;
     };
     const moveEdge = (event: PointerEvent) => {
-      if (!hoverEnabled.matches) return;
-      const { left, bottom, width } = stage.getBoundingClientRect();
-      const x = event.clientX - left;
-      const edgeX = Math.max(0, Math.min(width, x));
-      const distance = Math.hypot(x - edgeX, event.clientY - bottom);
-      frameElement.style.setProperty("--edge-x", `${edgeX}px`);
-      frameElement.style.setProperty(
-        "--edge-strength",
-        String(1 - smooth(0, 250, distance)),
-      );
+      if (!visible || !hoverEnabled.matches || event.pointerType !== "mouse") return;
+      edgePointer = event;
+      if (!edgeFrame) edgeFrame = requestAnimationFrame(paintEdge);
     };
     const leave = () => {
       pointer.active = false;
       cancelAnimationFrame(frame);
       frame = 0;
-      draw(0);
+      ctx.clearRect(0, 0, width, height);
     };
-    const clearEdge = () => frameElement.style.setProperty("--edge-strength", "0");
+    const clearEdge = () => {
+      cancelAnimationFrame(edgeFrame);
+      edgeFrame = 0;
+      if (edgeStrength) frameElement.style.removeProperty("--edge-strength");
+      edgeStrength = 0;
+    };
     const onHoverChange = () => {
       if (!hoverEnabled.matches) {
         leave();
@@ -202,8 +212,8 @@ export function BinaryBannerCanvas() {
       visible = entry.isIntersecting;
       if (visible) start();
       else {
-        cancelAnimationFrame(frame);
-        frame = 0;
+        leave();
+        clearEdge();
       }
     });
     resizeObserver.observe(stage);
@@ -222,6 +232,7 @@ export function BinaryBannerCanvas() {
 
     return () => {
       cancelAnimationFrame(frame);
+      clearEdge();
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
       stage.removeEventListener("pointermove", move);

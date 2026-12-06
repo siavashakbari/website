@@ -14,7 +14,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, House } from "lucide-react";
 import { appearanceSettings, readSiteContent, siteField } from "@/lib/site-content";
 import type { CSSProperties } from "react";
@@ -189,49 +189,59 @@ export const Route = createRootRouteWithContext<{
 
 function RootShell({ children }: { children: ReactNode }) {
   const locale = useLocale();
-  const cursorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const cursor = cursorRef.current;
-    if (!cursor) return;
-
     const root = document.documentElement;
-    const finePointer = window.matchMedia("(any-pointer: fine) and (forced-colors: none)");
-    const pills = () => document.querySelectorAll<HTMLElement>(".home-hero-cta, .top-nav-link");
+    const finePointer = window.matchMedia("(any-hover: hover) and (any-pointer: fine) and (forced-colors: none)");
+    let frame = 0;
+    let pointer: PointerEvent;
+    let litPills = new Set<HTMLElement>();
     const placeLight = (element: HTMLElement, x: number, y: number) => {
       element.style.setProperty("--pointer-light-x", `${x}px`);
       element.style.setProperty("--pointer-light-y", `${y}px`);
     };
     const clear = () => {
-      cursor.hidden = true;
-      root.classList.remove("site-cursor-active");
-      for (const pill of pills()) pill.style.removeProperty("--pointer-glow-strength");
+      cancelAnimationFrame(frame);
+      frame = 0;
+      for (const pill of litPills) pill.style.removeProperty("--pointer-glow-strength");
+      litPills.clear();
+    };
+    const paintGlows = () => {
+      frame = 0;
+      const { target, clientX, clientY } = pointer;
+      const menuControl =
+        target instanceof Element ? target.closest<HTMLElement>(".menu-hover-glow") : null;
+      const menuRect = menuControl?.getBoundingClientRect();
+      const glows = [];
+      for (const pill of document.querySelectorAll<HTMLElement>(".home-hero-cta, .top-nav-link")) {
+        const rect = pill.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        const distance = Math.hypot(Math.max(0, -x, x - rect.width), Math.max(0, -y, y - rect.height));
+        if (distance < 70) glows.push({ pill, x, y, strength: 1 - distance / 70 });
+      }
+
+      if (menuControl && menuRect) {
+        placeLight(menuControl, clientX - menuRect.left, clientY - menuRect.top);
+      }
+      const nextLitPills = new Set<HTMLElement>();
+      for (const { pill, x, y, strength } of glows) {
+        placeLight(pill, x, y);
+        pill.style.setProperty("--pointer-glow-strength", String(strength));
+        litPills.delete(pill);
+        nextLitPills.add(pill);
+      }
+      for (const pill of litPills) pill.style.removeProperty("--pointer-glow-strength");
+      litPills = nextLitPills;
     };
     const move = (event: PointerEvent) => {
       if (!finePointer.matches || event.pointerType !== "mouse") {
-        if (!cursor.hidden) clear();
+        clear();
         return;
       }
-
-      cursor.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(-50%, -50%)`;
-      if (cursor.hidden) {
-        cursor.hidden = false;
-        root.classList.add("site-cursor-active");
-      }
-      const menuControl =
-        event.target instanceof Element ? event.target.closest<HTMLElement>(".menu-hover-glow") : null;
-      if (menuControl) {
-        const rect = menuControl.getBoundingClientRect();
-        placeLight(menuControl, event.clientX - rect.left, event.clientY - rect.top);
-      }
-      for (const pill of pills()) {
-        const rect = pill.getBoundingClientRect();
-        const x = event.clientX - rect.left;
-        const y = event.clientY - rect.top;
-        const distance = Math.hypot(Math.max(0, -x, x - rect.width), Math.max(0, -y, y - rect.height));
-        placeLight(pill, x, y);
-        pill.style.setProperty("--pointer-glow-strength", String(Math.max(0, 1 - distance / 70)));
-      }
+      pointer = event;
+      if (!frame) frame = requestAnimationFrame(paintGlows);
     };
 
     window.addEventListener("pointermove", move, { passive: true });
@@ -256,7 +266,6 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
-        <div ref={cursorRef} className="site-cursor" aria-hidden="true" hidden />
         <Scripts />
       </body>
     </html>
