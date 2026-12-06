@@ -14,11 +14,14 @@ export const Route = createFileRoute("/api/blob-upload")({
             body: await request.json() as HandleUploadPresignedBody,
             getSignedToken: async (pathname) => {
               await requireVaultAdmin(request);
-              if (!/^(?:images|blog-images)\/[a-zA-Z0-9._-]+$/.test(pathname)) {
-                throw new Error("Invalid image path.");
+              if (!/^(?:blog-)?(?:images|videos)\/[a-zA-Z0-9._-]+$/.test(pathname)) {
+                throw new Error("Invalid media path.");
               }
-              const allowedContentTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
-              const maximumSizeInBytes = 30 * 1024 * 1024;
+              const video = /^(?:blog-)?videos\//.test(pathname);
+              const allowedContentTypes = video
+                ? ["video/mp4", "video/webm", "video/quicktime"]
+                : ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+              const maximumSizeInBytes = (video ? 500 : 30) * 1024 * 1024;
               const token = await issueSignedToken({
                 ...blobCredentials(request),
                 pathname,
@@ -35,8 +38,8 @@ export const Route = createFileRoute("/api/blob-upload")({
           });
           return Response.json(result, { headers: { "cache-control": "no-store" } });
         } catch (error) {
-          console.error("Vercel image upload failed:", error);
-          return Response.json({ error: "Image upload failed or Vault session expired." }, { status: 400 });
+          console.error("Vercel media upload failed:", error);
+          return Response.json({ error: "Media upload failed or Vault session expired." }, { status: 400 });
         }
       },
     },

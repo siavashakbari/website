@@ -395,26 +395,35 @@ export function validateSiteContent(value: unknown): asserts value is SiteConten
   }
 }
 
-export function readSiteContent(): SiteContent | null {
+let previousSiteContent: { raw: string; value: SiteContent } | undefined;
+
+function readPublishedSiteContent(): SiteContent | null {
   if (!isContentReady()) return null;
   const raw = contentStorage.getItem(SITE_CONTENT_KEY);
   if (!raw) return null; // Older snapshots retain their original hardcoded renderer until explicit migration.
+  if (previousSiteContent?.raw === raw) return previousSiteContent.value;
   const value: unknown = JSON.parse(raw);
   validateSiteContent(value);
   const savedLinks = value.landing.links;
   value.landing.links = [...savedLinks, ...SITE_SEED.landing.links.filter(link => !savedLinks.some(saved => saved.id === link.id))];
-  if (value.landingCopyRevision === 2) return value;
-  value.landingCopyRevision = 2;
-  for (const field of value.landing.fields) {
-    const previous = previousLandingCopy.get(field.id);
-    if (!previous) continue;
-    const current = SITE_SEED.landing.fields.find(({ id }) => id === field.id);
-    if (!current) continue;
-    if (previous.en.includes(field.value.en)) field.value.en = current.value.en;
-    if (previous.fa.includes(field.value.fa)) field.value.fa = current.value.fa;
-    if (field.label === "Accessible heading") field.label = current.label;
+  if (value.landingCopyRevision !== 2) {
+    value.landingCopyRevision = 2;
+    for (const field of value.landing.fields) {
+      const previous = previousLandingCopy.get(field.id);
+      if (!previous) continue;
+      const current = SITE_SEED.landing.fields.find(({ id }) => id === field.id);
+      if (!current) continue;
+      if (previous.en.includes(field.value.en)) field.value.en = current.value.en;
+      if (previous.fa.includes(field.value.fa)) field.value.fa = current.value.fa;
+      if (field.label === "Accessible heading") field.label = current.label;
+    }
   }
+  previousSiteContent = { raw, value };
   return value;
+}
+
+export function readSiteContent(): SiteContent | null {
+  return structuredClone(readPublishedSiteContent());
 }
 
 // Carry the landing redesign into older published snapshots while preserving edited copy.
@@ -446,7 +455,7 @@ export function siteField(
   locale: Locale,
 ): { text: string; lang: Locale; missing: boolean } {
   const value =
-    readSiteContent()?.[page]?.fields.find((field) => field.id === id)?.value ||
+    readPublishedSiteContent()?.[page]?.fields.find((field) => field.id === id)?.value ||
     SITE_SEED[page]?.fields.find((field) => field.id === id)?.value;
   return localizedText(value?.en, value?.fa, locale);
 }
@@ -458,6 +467,6 @@ export function siteLocalized(
   locale: Locale,
 ): { text: string; lang: Locale; missing: boolean } {
   const value =
-    readSiteContent()?.[page]?.fields.find((field) => field.id === id)?.value || original;
+    readPublishedSiteContent()?.[page]?.fields.find((field) => field.id === id)?.value || original;
   return localizedText(value.en, value.fa, locale);
 }

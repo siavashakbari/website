@@ -4,7 +4,7 @@
  * Decodes ANY browser-supported input video, re-encodes to the studio web
  * standard, and muxes a faststart MP4 with correct duration metadata:
  *
- *   - Video: H.264 High, max 1080p (1920x1080 / 1080x1920), 3.2 Mbps, 30fps cap
+ *   - Video: H.264 High, max 720p, 1.5 Mbps, 30fps cap
  *   - Audio: AAC 128 kbps (re-encoded via Web Audio decode + AudioEncoder)
  *   - Any duration — encoding runs faster than real-time (no MediaRecorder cap)
  */
@@ -25,7 +25,7 @@ export interface WebCodecsTranscodeResult {
   durationSec: number;
 }
 
-const TARGET_VIDEO_BITRATE = 3_200_000;
+const TARGET_VIDEO_BITRATE = 1_500_000;
 const TARGET_AUDIO_BITRATE = 128_000;
 const TARGET_FPS = 30;
 
@@ -42,8 +42,8 @@ function studioDimensions(w: number, h: number): { width: number; height: number
   const safeW = Math.max(2, Math.round(w || 1920));
   const safeH = Math.max(2, Math.round(h || 1080));
   const isPortrait = safeH > safeW;
-  const maxW = isPortrait ? 1080 : 1920;
-  const maxH = isPortrait ? 1920 : 1080;
+  const maxW = isPortrait ? 720 : 1280;
+  const maxH = isPortrait ? 1280 : 720;
   const scale = Math.min(1, maxW / safeW, maxH / safeH);
   return {
     width: Math.max(2, Math.round((safeW * scale) / 2) * 2),

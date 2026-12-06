@@ -12,6 +12,7 @@ async function browser(server, initialStorage = {}) {
     Event,
     EventTarget,
     queueMicrotask,
+    structuredClone,
     setTimeout,
     clearTimeout,
     window: Object.assign(new EventTarget(), { location: { pathname: "/en" }, setTimeout, clearTimeout }),
@@ -22,7 +23,7 @@ async function browser(server, initialStorage = {}) {
       removeItem: (key) => storage.delete(key),
     },
     async fetch(path, options = {}) {
-      assert.equal(path, "/api/content");
+      assert.ok(path === "/api/content" || path === "/api/content?fresh=1");
       if (options.method === "POST") {
         const { expected_revision, next_content } = JSON.parse(options.body);
         if (server.fail) return Response.json({ error: "offline" }, { status: 503 });
@@ -30,6 +31,9 @@ async function browser(server, initialStorage = {}) {
           return Response.json({ error: "Newer changes exist" }, { status: 409 });
         server.content = structuredClone(next_content);
         return Response.json({ revision: ++server.revision });
+      }
+      if (options.headers?.["if-none-match"] === `"revision-${server.revision}"`) {
+        return new Response(null, { status: 304 });
       }
       return Response.json(structuredClone(server));
     },
@@ -143,7 +147,7 @@ test("media metadata survives independent browser loads; visitors do not publish
   assert.equal(mobile.storage.get(key), '[{"id":"stale-browser"}]');
 });
 
-test("offline saves remain recoverable after reload and are not shown as saved", async () => {
+test("offline saves can be retried in the open tab without writing browser storage", async () => {
   const server = { revision: 0, content: {}, fail: true };
   const editor = await browser(server);
   await editor.api.refreshPublishedContent();
@@ -152,17 +156,10 @@ test("offline saves remain recoverable after reload and are not shown as saved",
   await editor.api.flushContentSave();
   assert.match(editor.api.getContentStatus(), /Not saved: offline/);
   assert.equal(server.revision, 0);
-  const reopened = await browser(server, Object.fromEntries(editor.storage));
-  await reopened.api.refreshPublishedContent();
-  assert.equal(reopened.api.hasPendingRecovery(), true);
-  assert.match(
-    JSON.parse(reopened.storage.get("siavash_pending_public_content_v1")).content
-      .siavash_vault_pages_v2,
-    /vishnu/,
-  );
+  assert.equal(editor.storage.size, 0);
   server.fail = false;
-  await reopened.api.retryContentSave();
-  assert.equal(reopened.api.getContentStatus(), "Saved to server");
+  await editor.api.retryContentSave();
+  assert.equal(editor.api.getContentStatus(), "Saved to server");
   assert.match(server.content.siavash_vault_pages_v2, /vishnu/);
 });
 
@@ -180,14 +177,26 @@ test("stale editor cannot overwrite changes from another browser", async () => {
   await second.api.flushContentSave();
   assert.match(second.api.getContentStatus(), /Not saved: Newer/);
   assert.match(server.content.siavash_vault_pages_v2, /newer/);
-  const reopened = await browser(server, Object.fromEntries(second.storage));
-  await reopened.api.refreshPublishedContent();
-  await reopened.api.retryContentSave();
-  assert.match(reopened.api.getContentStatus(), /Not saved: Newer/);
+  await second.api.retryContentSave();
+  assert.match(second.api.getContentStatus(), /Not saved: Newer/);
   assert.match(server.content.siavash_vault_pages_v2, /newer/);
-  await reopened.api.discardPendingContentSave();
-  assert.equal(reopened.api.hasPendingRecovery(), false);
-  assert.match(reopened.api.contentStorage.getItem("siavash_vault_pages_v2"), /newer/);
+  await second.api.discardPendingContentSave();
+  assert.equal(second.api.hasPendingRecovery(), false);
+  assert.match(second.api.contentStorage.getItem("siavash_vault_pages_v2"), /newer/);
+});
+
+test("previously saved offline drafts can still publish once and then leave browser storage", async () => {
+  const key = "siavash_pending_public_content_v1";
+  const server = { revision: 3, content: {} };
+  const editor = await browser(server, {
+    [key]: JSON.stringify({ revision: 3, content: { siavash_vault_pages_v2: '[{"name":"legacy"}]' } }),
+  });
+  await editor.api.refreshPublishedContent();
+  assert.equal(editor.api.hasPendingRecovery(), true);
+  await editor.api.retryContentSave();
+  assert.equal(server.revision, 4);
+  assert.equal(editor.storage.has(key), false);
+  assert.match(server.content.siavash_vault_pages_v2, /legacy/);
 });
 
 test("read-time normalization does not cause a server write", async () => {

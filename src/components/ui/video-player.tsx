@@ -49,6 +49,7 @@ const CustomSlider = ({
 
 export interface VideoPlayerProps {
   src: string;
+  poster?: string;
   title?: string;
   className?: string;
   autoPlay?: boolean;
@@ -59,6 +60,7 @@ export interface VideoPlayerProps {
 
 export const VideoPlayer = ({
   src,
+  poster,
   title,
   className,
   autoPlay = true,
@@ -67,7 +69,7 @@ export const VideoPlayer = ({
   onRatioChange,
 }: VideoPlayerProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState(autoPlay);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -95,7 +97,7 @@ export const VideoPlayer = ({
     e?.stopPropagation();
     if (videoRef.current) {
       if (videoRef.current.paused) {
-        videoRef.current.play();
+        void videoRef.current.play().catch(() => {});
       } else {
         videoRef.current.pause();
       }
@@ -109,13 +111,8 @@ export const VideoPlayer = ({
       if (videoWidth && videoHeight) {
         onRatioChange?.(videoWidth / videoHeight);
       }
-      // Faststart MP4s usually report a real duration immediately; if this one
-      // reports Infinity/NaN we force a duration scan via the seek hack in
-      // handleDurationChange.
       if (isFinite(dur) && dur > 0) {
         setDuration(dur);
-      } else {
-        requestDurationScan();
       }
     }
   };
@@ -126,31 +123,6 @@ export const VideoPlayer = ({
     const dur = v.duration;
     if (isFinite(dur) && dur > 0) {
       setDuration(dur);
-      if (durationScanRef.current) {
-        // The seek hack asked the browser to scan; return to the start.
-        durationScanRef.current = false;
-        try {
-          v.currentTime = 0;
-        } catch {
-          /* ignore */
-        }
-      }
-    }
-  };
-
-  // Forces Chrome/Safari/Firefox to scan the WHOLE MP4 so it can report the
-  // true duration (some files report Infinity until every byte is read).
-  const durationScanRef = useRef(false);
-  const requestedScanRef = useRef(false);
-  const requestDurationScan = () => {
-    const v = videoRef.current;
-    if (!v || requestedScanRef.current) return;
-    requestedScanRef.current = true;
-    durationScanRef.current = true;
-    try {
-      v.currentTime = Number.MAX_SAFE_INTEGER;
-    } catch {
-      /* browser may clamp — durationchange will still fire */
     }
   };
 
@@ -180,7 +152,7 @@ export const VideoPlayer = ({
 
   const skipTime = (seconds: number) => {
     if (videoRef.current) {
-      const curDur = videoRef.current.duration || 0;
+      const curDur = Number.isFinite(videoRef.current.duration) ? videoRef.current.duration : Infinity;
       const newTime = Math.min(
         Math.max(videoRef.current.currentTime + seconds, 0),
         curDur
@@ -229,6 +201,8 @@ export const VideoPlayer = ({
         onLoadedMetadata={handleLoadedMetadata}
         onDurationChange={handleDurationChange}
         src={src}
+        poster={poster}
+        preload={autoPlay ? "auto" : "metadata"}
         autoPlay={autoPlay}
         loop={loop}
         playsInline

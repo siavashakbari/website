@@ -1,6 +1,7 @@
 import {
   CONTENT_STATUS_EVENT,
   getPublishedHydrationSnapshot,
+  isContentReady,
   refreshPublishedContent,
   seedPublishedContent,
   startPublishedContentSync,
@@ -95,8 +96,10 @@ export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
   locale: import("@/lib/locale").LocaleState;
 }>()({
-  beforeLoad: async () => {
-    if (typeof window !== "undefined") await refreshPublishedContent();
+  beforeLoad: ({ preload }) => {
+    if (typeof window !== "undefined" && !preload && !isContentReady()) {
+      return refreshPublishedContent();
+    }
   },
   loader: () => getPublishedHydrationSnapshot(),
   head: () => {

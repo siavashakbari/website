@@ -150,6 +150,7 @@ export function UI04_VideoShowcase({
                     {resolvedActiveSrc && (
                       <VideoPlayer
                         src={resolvedActiveSrc}
+                        poster={resolveVideoPoster(vaultMedia?.thumbSrc, vaultMedia?.imgSrc || activeVideo.src)}
                         title={activeTitle.text}
                         autoPlay
                         loop

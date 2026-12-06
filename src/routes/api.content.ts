@@ -14,7 +14,12 @@ export const Route = createFileRoute("/api/content")({
         try {
           const fresh = new URL(request.url).searchParams.has("fresh");
           if (fresh) await requireVaultAdmin(request);
-          return json(await readVercelPublishedContent(fresh));
+          const snapshot = await readVercelPublishedContent(fresh);
+          const etag = `"revision-${snapshot.revision}"`;
+          if (request.headers.get("if-none-match") === etag) {
+            return new Response(null, { status: 304, headers: { ...headers, etag } });
+          }
+          return Response.json(snapshot, { headers: { ...headers, etag } });
         } catch (error) {
           console.error("Published content read failed:", error);
           return json({ error: "Published content is unavailable." }, 503);

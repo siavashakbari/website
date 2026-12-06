@@ -15,10 +15,7 @@ import "@/styles/invoice-sandbox.css";
 import { Logo } from "@/components/Logo";
 import { SIGNATURE_DATA_URL } from "@/assets/signature-data";
 import type { InvoiceData, InvoiceItem, BankInfo } from "@/types/invoice";
-import { INITIAL_INVOICE_DATA, PRESET_BANK_CARDS } from "@/types/invoice";
-import { getSavedInvoices, saveInvoice } from "@/lib/studio-store";
-import { exportInvoiceToPDF } from "@/lib/invoice-pdf-export";
-import { isVercelContentBackend } from "@/lib/published-store";
+import { INITIAL_INVOICE_DATA } from "@/types/invoice";
 import { loadPrivateVaultContent, savePrivateVaultContent } from "@/lib/private-vault-client";
 import type { PrivateVaultData } from "@/lib/vercel-private-content.server";
 
@@ -47,63 +44,27 @@ function AdminInvoicesView() {
   const [defaultSuccess, setDefaultSuccess] = useState(false);
   const [cardSaveSuccess, setCardSaveSuccess] = useState(false);
   const [privateRevision, setPrivateRevision] = useState<number | null>(null);
-  const [privateReady, setPrivateReady] = useState(!isVercelContentBackend);
+  const [privateReady, setPrivateReady] = useState(false);
   const [privateBusy, setPrivateBusy] = useState(false);
   const [privateError, setPrivateError] = useState("");
   const [privateMessage, setPrivateMessage] = useState("");
   const canvasRef = useRef<HTMLDivElement>(null);
 
   // Bank cards presets
-  const [savedCards, setSavedCards] = useState<BankInfo[]>(() => {
-    if (isVercelContentBackend) return [];
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem(STORAGE_BANK_CARDS_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) {
-        console.error("Error reading saved cards:", e);
-      }
-    }
-    return PRESET_BANK_CARDS;
-  });
+  const [savedCards, setSavedCards] = useState<BankInfo[]>([]);
 
   useEffect(() => {
-    if (isVercelContentBackend) {
-      void loadPrivateVaultContent().then((snapshot) => {
-        if (snapshot) {
-          setPrivateRevision(snapshot.revision);
-          setInvoices(snapshot.data.invoices);
-          setSavedCards(snapshot.data.savedCards);
-          setDefaultPreset(snapshot.data.defaultPreset);
-          setCurrentInvoice(snapshot.data.defaultPreset || snapshot.data.invoices[0] || INITIAL_INVOICE_DATA);
-        }
-        setPrivateReady(true);
-      }).catch((error) => {
-        setPrivateError(error instanceof Error ? error.message : "Could not load private Vault data.");
-        setPrivateReady(true);
-      });
-      return;
-    }
-    let defaultData: InvoiceData | null = null;
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem(STORAGE_DEFAULT_PRESET_KEY);
-        if (raw) {
-          defaultData = JSON.parse(raw);
-        }
-      } catch (e) {
-        console.error("Error reading default invoice preset:", e);
+    void loadPrivateVaultContent().then((snapshot) => {
+      setPrivateRevision(snapshot?.revision ?? -1);
+      if (snapshot) {
+        setInvoices(snapshot.data.invoices);
+        setSavedCards(snapshot.data.savedCards);
+        setDefaultPreset(snapshot.data.defaultPreset);
+        setCurrentInvoice(snapshot.data.defaultPreset || snapshot.data.invoices[0] || INITIAL_INVOICE_DATA);
       }
-    }
-
-    const list = getSavedInvoices();
-    setInvoices(list);
-    if (defaultData) {
-      setDefaultPreset(defaultData);
-      setCurrentInvoice(defaultData);
-    } else if (list.length > 0) {
-      setCurrentInvoice(list[0]);
-    }
+    }).catch((error) => {
+      setPrivateError(error instanceof Error ? error.message : "Could not load private Vault data.");
+    }).finally(() => setPrivateReady(true));
   }, []);
 
   const savePrivate = async (data: PrivateVaultData, onSuccess: () => void) => {
@@ -152,6 +113,9 @@ function AdminInvoicesView() {
       setSavedCards(data.savedCards);
       setDefaultPreset(data.defaultPreset);
       setCurrentInvoice(data.defaultPreset || data.invoices[0] || INITIAL_INVOICE_DATA);
+      for (const key of [STORAGE_INVOICES_KEY, STORAGE_BANK_CARDS_KEY, STORAGE_DEFAULT_PRESET_KEY]) {
+        localStorage.removeItem(key);
+      }
       setPrivateMessage(`Checked ${localInvoices.length} invoice${localInvoices.length === 1 ? "" : "s"} and ${localCards.length} card preset${localCards.length === 1 ? "" : "s"} from this browser. Your Vercel Vault is up to date.`);
     } catch (error) {
       setPrivateError(error instanceof Error ? error.message : "Could not import this browser's private data.");
@@ -209,25 +173,14 @@ function AdminInvoicesView() {
   };
 
   const handleSetAsDefault = () => {
-    if (isVercelContentBackend) {
-      void savePrivate({
-        invoices: [currentInvoice, ...invoices.filter((invoice) => invoice.id !== currentInvoice.id)],
-        savedCards,
-        defaultPreset: currentInvoice,
-      }, () => {
-        setDefaultSuccess(true);
-        setTimeout(() => setDefaultSuccess(false), 1500);
-      });
-      return;
-    }
-    if (typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_DEFAULT_PRESET_KEY, JSON.stringify(currentInvoice));
-    }
-    saveInvoice(currentInvoice);
-    const updated = getSavedInvoices();
-    setInvoices(updated);
-    setDefaultSuccess(true);
-    setTimeout(() => setDefaultSuccess(false), 1500);
+    void savePrivate({
+      invoices: [currentInvoice, ...invoices.filter((invoice) => invoice.id !== currentInvoice.id)],
+      savedCards,
+      defaultPreset: currentInvoice,
+    }, () => {
+      setDefaultSuccess(true);
+      setTimeout(() => setDefaultSuccess(false), 1500);
+    });
   };
 
   const handleNewInvoice = () => {
@@ -267,19 +220,10 @@ function AdminInvoicesView() {
       id: `card-${Date.now()}`,
     };
     const updated = [...savedCards, newCard];
-    if (isVercelContentBackend) {
-      void savePrivate({ invoices, savedCards: updated, defaultPreset }, () => {
-        setCardSaveSuccess(true);
-        setTimeout(() => setCardSaveSuccess(false), 1200);
-      });
-      return;
-    }
-    setSavedCards(updated);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(STORAGE_BANK_CARDS_KEY, JSON.stringify(updated));
-    }
-    setCardSaveSuccess(true);
-    setTimeout(() => setCardSaveSuccess(false), 1200);
+    void savePrivate({ invoices, savedCards: updated, defaultPreset }, () => {
+      setCardSaveSuccess(true);
+      setTimeout(() => setCardSaveSuccess(false), 1200);
+    });
   };
 
   const handleExportPDF = async () => {
@@ -289,6 +233,7 @@ function AdminInvoicesView() {
     }
     setIsExporting(true);
     try {
+      const { exportInvoiceToPDF } = await import("@/lib/invoice-pdf-export");
       await exportInvoiceToPDF(currentInvoice, canvasRef.current);
     } catch (err) {
       console.error("PDF export error:", err);
@@ -302,13 +247,13 @@ function AdminInvoicesView() {
     window.print();
   };
 
-  if (isVercelContentBackend && !privateReady) {
+  if (!privateReady) {
     return <div className="p-6 text-xs text-neutral-300">Loading private Vault data...</div>;
   }
 
   return (
     <div className="space-y-6">
-      {isVercelContentBackend && (
+      {(
         <div className="rounded-xl border border-white/10 bg-[#121212] p-4 text-xs text-neutral-300">
           {!privateReady ? "Loading private Vault data..." : privateRevision === null ? (
             <div className="space-y-3">
@@ -360,7 +305,7 @@ function AdminInvoicesView() {
 
           <button
             onClick={handleSetAsDefault}
-            disabled={isVercelContentBackend && (privateBusy || privateRevision === null)}
+            disabled={privateBusy || privateRevision === null}
             title="Save current invoice data as your default template for future sessions"
             className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
           >
@@ -622,7 +567,7 @@ function AdminInvoicesView() {
                 <button
                   type="button"
                   onClick={handleSaveCurrentCardAsPreset}
-                  disabled={isVercelContentBackend && (privateBusy || privateRevision === null)}
+                  disabled={privateBusy || privateRevision === null}
                   className="text-[#2CE3C0] hover:underline cursor-pointer flex items-center gap-1"
                 >
                   {cardSaveSuccess ? (

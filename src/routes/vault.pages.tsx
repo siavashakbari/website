@@ -14,7 +14,6 @@ import {
   Check,
   Search,
   Lock,
-  RotateCcw,
   Play,
 } from "lucide-react";
 import {
@@ -23,8 +22,6 @@ import {
   saveVaultPage,
   deleteVaultPage,
   getVaultMedia,
-  getDeletedVaultCounts,
-  restoreDeletedVaultPages,
   subscribeToVaultStore,
   type VaultPageItem,
 } from "@/lib/vault-store";
@@ -44,7 +41,6 @@ export const Route = createFileRoute("/vault/pages")({
 
 function VaultPagesView() {
   const [pages, setPages] = useState<VaultPageItem[]>([]);
-  const [deletedCounts, setDeletedCounts] = useState({ pages: 0, media: 0 });
   const [searchQuery, setSearchQuery] = useState("");
   const [collapsedSet, setCollapsedSet] = useState<Set<string>>(new Set());
   const [showAddModal, setShowAddModal] = useState(false);
@@ -73,7 +69,6 @@ function VaultPagesView() {
 
   const refreshPages = () => {
     setPages(getVaultPages());
-    setDeletedCounts(getDeletedVaultCounts());
   };
 
   useEffect(() => {
@@ -334,25 +329,6 @@ function VaultPagesView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {deletedCounts.pages > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    `Restore ${deletedCounts.pages} deleted/moved built-in page route key(s) back to Vault & website?`,
-                  )
-                ) {
-                  restoreDeletedVaultPages();
-                }
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-mono hover:bg-amber-500/25 transition-colors cursor-pointer"
-              title="Restore deleted built-in pages"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Restore Built-in Pages ({deletedCounts.pages})</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={expandAll}

@@ -18,8 +18,6 @@
  *    - Standard web formats: MP4 / WebM
  */
 
-import { isWebCodecsSupported, transcodeToStudioSpec } from "@/lib/webcodecs-transcoder";
-
 export interface SizedMediaResult {
   fullUrl: string;
   thumbUrl: string;
@@ -32,13 +30,12 @@ export interface SizedMediaResult {
   isVideo: boolean;
   blob?: Blob;
   rawExt?: string;
-  storedInIndexedDb?: boolean;
 }
 
 export interface ProcessMediaOptions {
   /** Progress callback `(percent 0..100, statusMessage)` during optimization/compression */
   onProgress?: (percent: number, message: string) => void;
-  /** Compress oversized short videos (<= 60s) to studio 1080p / 3.2 Mbps spec in browser */
+  /** Compress oversized videos to the studio's web playback size. */
   compressOversizedVideo?: boolean;
 }
 
@@ -158,20 +155,20 @@ function getVideoExt(file: File): string {
   return ".mp4";
 }
 
-const STUDIO_VIDEO_TARGET_BITRATE = 3_200_000; // matches scripts/transcode-video.mjs 3200k
+const STUDIO_VIDEO_TARGET_BITRATE = 1_500_000;
 const STUDIO_AUDIO_BITRATE = 128_000; // matches scripts/transcode-video.mjs 128k
-const STUDIO_MB_PER_30S = 12; // matches scripts/transcode-video.mjs (durationSec / 30) * 12 MB
+const STUDIO_MB_PER_30S = 6;
 const MAX_BROWSER_COMPRESS_DURATION_SEC = 60;
 
 /**
- * Computes studio-capped output dimensions (max 1920x1080 landscape or 1080x1920 portrait, no upscale).
+ * Caps the playback version at 720p without upscaling.
  */
 function computeStudioVideoDimensions(origW: number, origH: number): { width: number; height: number } {
   const safeW = Math.max(2, origW || 1920);
   const safeH = Math.max(2, origH || 1080);
   const isPortrait = safeH > safeW;
-  const maxW = isPortrait ? 1080 : 1920;
-  const maxH = isPortrait ? 1920 : 1080;
+  const maxW = isPortrait ? 720 : 1280;
+  const maxH = isPortrait ? 1280 : 720;
   const scale = Math.min(1, maxW / safeW, maxH / safeH);
   // Keep even pixel dimensions for hardware/codec compatibility
   const width = Math.max(2, Math.round((safeW * scale) / 2) * 2);
@@ -183,18 +180,18 @@ function pickRecorderMimeType(withAudio: boolean): { mimeType: string; ext: stri
   if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
     return null;
   }
-  // Prefer VP8 / H.264 first so CPU/software encoders stay real-time without stalling on VP9 1080p
+  // Prefer H.264 for playback across browsers, with VP8 as the lightweight fallback.
   const candidates: Array<{ mimeType: string; ext: string }> = withAudio
     ? [
-        { mimeType: "video/webm;codecs=vp8,opus", ext: ".webm" },
         { mimeType: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", ext: ".mp4" },
+        { mimeType: "video/webm;codecs=vp8,opus", ext: ".webm" },
         { mimeType: "video/webm;codecs=vp9,opus", ext: ".webm" },
         { mimeType: "video/webm", ext: ".webm" },
         { mimeType: "video/mp4", ext: ".mp4" },
       ]
     : [
-        { mimeType: "video/webm;codecs=vp8", ext: ".webm" },
         { mimeType: "video/mp4;codecs=avc1.42E01E", ext: ".mp4" },
+        { mimeType: "video/webm;codecs=vp8", ext: ".webm" },
         { mimeType: "video/webm;codecs=vp9", ext: ".webm" },
         { mimeType: "video/webm", ext: ".webm" },
         { mimeType: "video/mp4", ext: ".mp4" },
@@ -207,7 +204,7 @@ function pickRecorderMimeType(withAudio: boolean): { mimeType: string; ext: stri
 
 /**
  * Compresses oversized short videos in the browser using the studio target spec
- * (max 1080p, 3.2 Mbps video + 128 kbps audio), replacing the huge file when smaller.
+ * (max 720p, 1.5 Mbps video + 128 kbps audio), keeping the smaller result.
  */
 async function compressVideoToStudioSpec(
   fileUrl: string,
@@ -383,7 +380,7 @@ async function compressVideoToStudioSpec(
             const pct = Math.min(96, Math.max(8, Math.round((recVideo.currentTime / durationSec) * 90) + 5));
             onProgress?.(
               pct,
-              `Compressing video to studio spec (${width}x${height}, 3.2 Mbps)... ${Math.min(100, Math.round((recVideo.currentTime / durationSec) * 100))}%`,
+              `Compressing video for web playback (${width}x${height})... ${Math.min(100, Math.round((recVideo.currentTime / durationSec) * 100))}%`,
             );
           }
           rafId = requestAnimationFrame(drawLoop);
@@ -435,7 +432,7 @@ async function compressVideoToStudioSpec(
 
 /**
  * Extracts a video poster/thumbnail and compresses the clip to studio spec
- * (1080p max, 3.2 Mbps target bitrate) before returning Blob/DataURL + thumbnail.
+ * before returning the playback blob and thumbnail.
  *
  * Primary path: WebCodecs re-encode — works for ANY duration and runs faster
  * than real-time. Fallback: canvas/MediaRecorder capture (<= 60s clips only).
@@ -580,6 +577,7 @@ async function processVideoFile(
     );
 
     // Primary: WebCodecs re-encode (any duration, faster than real-time)
+    const { isWebCodecsSupported, transcodeToStudioSpec } = await import("@/lib/webcodecs-transcoder");
     if (isWebCodecsSupported()) {
       try {
         const compressed = await transcodeToStudioSpec(file, { onProgress });
@@ -622,32 +620,6 @@ async function processVideoFile(
 
   const finalSizeKb = Math.round(activeBlob.size / 1024);
 
-  // Only inline tiny videos (<= 1.5MB) into localStorage; larger videos go into IndexedDB
-  if (activeBlob.size <= 1.5 * 1024 * 1024) {
-    const dataUrl = await new Promise<string | null>((res) => {
-      const reader = new FileReader();
-      reader.onload = (e) => res((e.target?.result as string) || null);
-      reader.onerror = () => res(null);
-      reader.readAsDataURL(activeBlob);
-    });
-    if (dataUrl) {
-      URL.revokeObjectURL(activeUrl);
-      onProgress?.(100, "Video ready");
-      return {
-        fullUrl: dataUrl,
-        thumbUrl: probe.thumbUrl,
-        width: outW,
-        height: outH,
-        fullSizeKb: finalSizeKb,
-        thumbSizeKb: probe.thumbSizeKb,
-        compressedFromKb,
-        durationSec: probe.durationSec || undefined,
-        isVideo: true,
-        rawExt: activeExt,
-      };
-    }
-  }
-
   onProgress?.(100, "Video ready");
   return {
     fullUrl: activeUrl,
@@ -661,6 +633,5 @@ async function processVideoFile(
     isVideo: true,
     blob: activeBlob,
     rawExt: activeExt,
-    storedInIndexedDb: true,
   };
 }

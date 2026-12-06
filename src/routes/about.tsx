@@ -4,11 +4,9 @@ import { currentLocale } from "@/lib/locale";
 import { siteField, siteLocalized, type SiteField } from "@/lib/site-content";
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
-  type RefObject,
 } from "react";
 import {
   motion,
@@ -19,7 +17,6 @@ import {
   useSpring,
   useTransform,
   type MotionStyle,
-  type MotionValue,
 } from "motion/react";
 import {
   Briefcase,
@@ -34,7 +31,7 @@ import { pageHead } from "@/lib/seo";
 import { BackToTop } from "@/components/BackToTop";
 import { ExpandableGallery, type GalleryPhoto } from "@/components/ui/expandable-gallery";
 import { resolveImmediateMediaSrc, resolveVideoPoster } from "@/lib/local-media-db";
-import { refreshPublishedContent } from "@/lib/published-store";
+import { vercelMediaPath } from "@/lib/managed-media";
 import {
   filenameKeyFromSrc,
   FLAT_FIELDS,
@@ -434,13 +431,12 @@ function AboutPage() {
       lang={lang}
       dir={isFa ? "rtl" : "ltr"}
     >
-      <Hero reduceMotion={!!reduceMotion} lang={lang} />
+      <Hero lang={lang} />
       <div className="mx-auto w-full max-w-6xl px-6 pb-8 md:px-10">
         <TimelineFilters
           lang={lang}
           filters={filters}
           onFiltersChange={setFilters}
-          reduceMotion={!!reduceMotion}
         />
       </div>
       <Timeline reduceMotion={!!reduceMotion} lang={lang} filters={filters} />
@@ -451,29 +447,21 @@ function AboutPage() {
   );
 }
 
-function Hero({ reduceMotion, lang }: { reduceMotion: boolean; lang: Lang }) {
+function Hero({ lang }: { lang: Lang }) {
   const isFa = lang === "fa";
 
   return (
     <section className="mx-auto flex min-h-[calc(100svh-3.5rem)] w-full max-w-6xl flex-col justify-center px-6 py-20 md:px-10">
-      <motion.p
-        key={`eyebrow-${lang}`}
-        initial={reduceMotion ? false : { opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: easeOut }}
+      <p
         className={`text-xs font-medium text-foreground/50 ${
           isFa ? "font-farsi tracking-normal" : "uppercase tracking-[0.32em]"
         }`}
       >
         {siteField("about", "journey", lang).text}
-      </motion.p>
+      </p>
 
       <div className="mt-8 flex items-center justify-between gap-6 md:gap-10">
-        <motion.h1
-          key={`title-${lang}`}
-          initial={reduceMotion ? false : { opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.75, delay: 0.1, ease: easeOut }}
+        <h1
           className={`min-w-0 flex-1 font-bold leading-[0.95] tracking-tight ${
             isFa
               ? "font-farsi text-[clamp(2.4rem,8vw,5.5rem)]"
@@ -483,40 +471,31 @@ function Hero({ reduceMotion, lang }: { reduceMotion: boolean; lang: Lang }) {
           {siteField("about", "heroTitle", lang).text}
           <br />
           <span className="text-secondary">{siteField("about", "heroAccent", lang).text}</span>
-        </motion.h1>
+        </h1>
       </div>
 
-      <motion.p
-        key={`body-${lang}`}
-        initial={reduceMotion ? false : { opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, delay: 0.22, ease: easeOut }}
+      <p
         className={`mt-10 max-w-lg text-base leading-relaxed text-foreground/60 md:text-lg ${
           isFa ? "font-farsi" : ""
         }`}
       >
         {siteField("about", "heroBody", lang).text}
-      </motion.p>
+      </p>
 
-      <motion.div
-        key={`period-${lang}`}
-        initial={reduceMotion ? false : { opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.9, delay: 0.55 }}
+      <div
         className={`mt-20 flex items-center gap-4 text-[0.65rem] text-foreground/35 ${
           isFa ? "font-farsi tracking-normal" : "uppercase tracking-[0.28em]"
         }`}
       >
         <span className="h-px w-12 bg-foreground/30" />
         {siteField("about", "period", lang).text}
-      </motion.div>
+      </div>
     </section>
   );
 }
 
 function portfolioMediaKey(src?: string) {
-  const proxyQuery = src?.match(/^(?:https?:\/\/[^/]+)?\/api\/blob-media\?([^#]*)/i)?.[1];
-  const pathname = proxyQuery && new URLSearchParams(proxyQuery).get("pathname");
+  const pathname = vercelMediaPath(src);
   return pathname ? "/api/blob-media:" + pathname : filenameKeyFromSrc(src);
 }
 
@@ -591,11 +570,9 @@ function readPortfolioWork() {
 function WorkImage({
   source,
   fallback,
-  loading = "lazy",
 }: {
   source?: string;
   fallback?: string;
-  loading?: "lazy" | "eager";
 }) {
   const [failed, setFailed] = useState<string>();
   const activeSource = failed === source ? fallback : source;
@@ -608,14 +585,14 @@ function WorkImage({
         src={src}
         poster={resolveVideoPoster(fallback)}
         onError={onError}
-        preload="metadata"
+        preload="none"
         muted
         playsInline
         aria-hidden="true"
       />
     );
   }
-  return <img src={src} alt="" onError={onError} loading={loading} decoding="async" />;
+  return <img src={src} alt="" onError={onError} loading="lazy" decoding="async" />;
 }
 
 type PortfolioWork = ReturnType<typeof readPortfolioWork>[number];
@@ -713,7 +690,7 @@ function WorkOrbit({
               data-active={project.route === active.route || undefined}
               style={{ "--work-index": firstVisible + offset } as CSSProperties}
             >
-              <WorkImage source={project.cover} fallback={project.coverFallback} loading="eager" />
+              <WorkImage source={project.cover} fallback={project.coverFallback} />
             </div>
           ))}
         </motion.div>
@@ -765,22 +742,7 @@ function WorkOrbit({
 function SelectedWork({ lang }: { lang: Lang }) {
   const [projects, setProjects] = useState(readPortfolioWork);
   useEffect(() => {
-    const update = () => setProjects(readPortfolioWork());
-    const refresh = () => {
-      if (document.visibilityState === "visible") void refreshPublishedContent();
-    };
-    const unsubscribe = subscribeToVaultStore(update);
-    update();
-    refresh();
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    const timer = window.setInterval(refresh, 60_000);
-    return () => {
-      unsubscribe();
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
+    return subscribeToVaultStore(() => setProjects(readPortfolioWork()));
   }, []);
 
   if (!projects.length) return null;
@@ -823,12 +785,10 @@ function TimelineFilters({
   lang,
   filters,
   onFiltersChange,
-  reduceMotion,
 }: {
   lang: Lang;
   filters: Set<CategoryKey>;
   onFiltersChange: (filters: Set<CategoryKey>) => void;
-  reduceMotion: boolean;
 }) {
   const isFa = lang === "fa";
   const allSelected = CATEGORY_FILTERS.every((key) => filters.has(key));
@@ -845,13 +805,9 @@ function TimelineFilters({
   };
 
   return (
-    <motion.div
-      key={`filters-${lang}`}
+    <div
       role="group"
       aria-label={t(COPY.filterAria, lang)}
-      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.55, delay: 0.65, ease: easeOut }}
       className="mt-10 flex flex-wrap items-center gap-2.5"
       dir={isFa ? "rtl" : "ltr"}
     >
@@ -900,24 +856,8 @@ function TimelineFilters({
           </button>
         );
       })}
-    </motion.div>
+    </div>
   );
-}
-
-/** Tip Y in the same space as CSS `top: progress%` on the spine. */
-function tipYFromProgress(container: HTMLElement, progress: number): number {
-  const box = container.getBoundingClientRect();
-  return box.top + progress * box.height;
-}
-
-function fillFromTip(tipY: number, marker: HTMLElement, elongated: boolean): number {
-  const rect = marker.getBoundingClientRect();
-  if (!elongated) {
-    return tipY >= (rect.top + rect.bottom) / 2 ? 1 : 0;
-  }
-  if (tipY <= rect.top) return 0;
-  if (tipY >= rect.bottom) return 1;
-  return (tipY - rect.top) / (rect.bottom - rect.top);
 }
 
 function Timeline({
@@ -944,52 +884,59 @@ function Timeline({
     damping: 32,
     mass: 0.25,
   });
-  const tipTop = useTransform(lineProgress, (p) => `${p * 100}%`);
+  const spineHeight = useMotionValue(0);
+  const tipOffset = useTransform(() => spineHeight.get() * lineProgress.get());
   const tipOpacity = useTransform(lineProgress, [0, 0.06, 0.94, 1], [0, 1, 1, 0]);
-  const spineRef = useRef<HTMLDivElement>(null);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = ref.current;
-    const spine = spineRef.current;
-    if (!el || !spine) return;
-    let maskRaf = 0;
+    if (!el || reduceMotion) return;
+    const elements = [...el.querySelectorAll<HTMLElement>("[data-timeline-marker]")];
+    let markers: { element: HTMLElement; start: number; length: number; fill: number }[] = [];
 
-    const updateSpineMask = () => {
-      const box = el.getBoundingClientRect();
-      const viewportHeight = window.innerHeight;
-      const height = box.height;
-      if (!height || box.bottom <= 0 || box.top >= viewportHeight) return;
-      const viewTop = -box.top;
-      const viewBottom = viewportHeight - box.top;
-      const fadePx = Math.min(140, viewportHeight * 0.14);
-      const pct = (y: number) => `${Math.min(100, Math.max(0, (y / height) * 100)).toFixed(2)}%`;
-      const mask = `linear-gradient(to bottom, transparent ${pct(viewTop)}, black ${pct(viewTop + fadePx)}, black ${pct(viewBottom - fadePx)}, transparent ${pct(viewBottom)})`;
-      spine.style.maskImage = mask;
-      spine.style.webkitMaskImage = mask;
+    const paint = (progress: number) => {
+      const tip = progress * spineHeight.get();
+      for (const marker of markers) {
+        const fill = Math.max(0, Math.min(1, (tip - marker.start) / marker.length));
+        if (fill === marker.fill) continue;
+        marker.fill = fill;
+        marker.element.style.setProperty("--timeline-fill", String(fill));
+      }
     };
-
-    const onScroll = () => {
-      if (maskRaf) return;
-      maskRaf = requestAnimationFrame(() => {
-        maskRaf = 0;
-        updateSpineMask();
+    const measure = () => {
+      const { top, height } = el.getBoundingClientRect();
+      markers = elements.map((element) => {
+        const rect = element.getBoundingClientRect();
+        const capsule = element.dataset.timelineMarker === "capsule";
+        return {
+          element,
+          start: rect.top - top + (capsule ? 0 : rect.height / 2),
+          length: capsule ? Math.max(1, rect.height) : 1,
+          fill: -1,
+        };
       });
+      spineHeight.set(height);
+      paint(lineProgress.get());
     };
-
-    updateSpineMask();
-    const raf = requestAnimationFrame(updateSpineMask);
-    const ro = new ResizeObserver(updateSpineMask);
-    ro.observe(el);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", updateSpineMask);
+    const sizes = new ResizeObserver(measure);
+    const visibility = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) {
+        sizes.disconnect();
+        markers = [];
+        return;
+      }
+      sizes.observe(el);
+      for (const element of elements) if (element.parentElement) sizes.observe(element.parentElement);
+    }, { rootMargin: "240px 0px" });
+    visibility.observe(el);
+    const unsubscribe = lineProgress.on("change", paint);
     return () => {
-      cancelAnimationFrame(raf);
-      if (maskRaf) cancelAnimationFrame(maskRaf);
-      ro.disconnect();
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", updateSpineMask);
+      unsubscribe();
+      visibility.disconnect();
+      sizes.disconnect();
+      for (const element of elements) element.style.removeProperty("--timeline-fill");
     };
-  }, [lang, filterKey, filters]);
+  }, [lang, filterKey, reduceMotion, lineProgress, spineHeight]);
 
   return (
     <section
@@ -997,9 +944,12 @@ function Timeline({
       aria-label={t(COPY.timelineAria, lang)}
       dir="ltr"
     >
-      <div ref={ref} className="relative">
+      <div
+        ref={ref}
+        className="relative data-[reduced-motion=true]:[--timeline-fill:1]"
+        data-reduced-motion={reduceMotion || undefined}
+      >
         <div
-          ref={spineRef}
           aria-hidden
           className="pointer-events-none absolute inset-y-0 left-[7px] z-[1] w-10 -translate-x-1/2 md:left-1/2"
         >
@@ -1008,17 +958,17 @@ function Timeline({
             className="absolute inset-y-0 left-1/2 w-px origin-top -translate-x-1/2 bg-secondary"
             style={{ scaleY: reduceMotion ? 1 : lineProgress }}
           />
-          <motion.div
-            className="absolute left-1/2 z-[3] -translate-x-1/2 -translate-y-full"
+          {!reduceMotion && <motion.div
+            className="absolute top-0 left-1/2 z-[3] -translate-x-1/2 -translate-y-full"
             style={{
-              top: reduceMotion ? "100%" : tipTop,
-              opacity: reduceMotion ? 1 : tipOpacity,
+              y: tipOffset,
+              opacity: tipOpacity,
             }}
           >
             <span className="absolute bottom-0 left-1/2 h-24 w-[5px] -translate-x-1/2 bg-[linear-gradient(to_top,color-mix(in_oklab,var(--secondary)_55%,transparent),transparent)] blur-[5px]" />
             <span className="absolute bottom-0 left-1/2 h-16 w-[2px] -translate-x-1/2 bg-[linear-gradient(to_top,var(--secondary),transparent)] blur-[1.5px]" />
             <span className="absolute bottom-0 left-1/2 h-10 w-px -translate-x-1/2 bg-[linear-gradient(to_top,var(--secondary),transparent)]" />
-          </motion.div>
+          </motion.div>}
         </div>
 
         <ol className="relative z-[2] flex flex-col gap-16 py-3 md:gap-24">
@@ -1027,9 +977,6 @@ function Timeline({
               key={`${m.year}-${m.title.en}`}
               milestone={m}
               flip={i % 2 === 1}
-              reduceMotion={reduceMotion}
-              lineProgress={lineProgress}
-              containerRef={ref}
               lang={lang}
               isFa={isFa}
             />
@@ -1043,57 +990,16 @@ function Timeline({
 function TimelineEntry({
   milestone,
   flip,
-  reduceMotion,
-  lineProgress,
-  containerRef,
   lang,
   isFa,
 }: {
   milestone: Milestone;
   flip: boolean;
-  reduceMotion: boolean;
-  lineProgress: MotionValue<number>;
-  containerRef: RefObject<HTMLDivElement | null>;
   lang: Lang;
   isFa: boolean;
 }) {
-  const slideX = reduceMotion ? 0 : flip ? 28 : -28;
   const useCapsule = hasDurationCapsule(milestone);
   const capsuleH = useCapsule ? durationCapsuleHeight(milestone.lengthYears) : 0;
-  const markerRef = useRef<HTMLElement | null>(null);
-
-  // Live tip→marker geometry every spring frame (avoids stale precomputed ranges)
-  const fill = useMotionValue(reduceMotion ? 1 : 0);
-
-  useLayoutEffect(() => {
-    if (reduceMotion) {
-      fill.set(1);
-      return;
-    }
-
-    const sync = (p: number) => {
-      const container = containerRef.current;
-      const marker = markerRef.current;
-      if (!container || !marker) return;
-      fill.set(fillFromTip(tipYFromProgress(container, p), marker, useCapsule));
-    };
-
-    sync(lineProgress.get());
-    return lineProgress.on("change", sync);
-  }, [lineProgress, containerRef, fill, reduceMotion, useCapsule]);
-
-  const fillClip = useTransform(fill, (v) => `inset(0 0 ${(1 - v) * 100}% 0)`);
-  const glowOpacity = useTransform(fill, (v) => Math.min(1, v * 4));
-  const circleFill = useTransform(
-    fill,
-    [0, 1],
-    ["color-mix(in oklab, var(--background) 100%, transparent)", "var(--secondary)"],
-  );
-  const circleBorder = useTransform(
-    fill,
-    [0, 1],
-    ["color-mix(in oklab, var(--secondary) 45%, transparent)", "var(--secondary)"],
-  );
 
   const yearAlign = flip
     ? "md:order-2 md:pl-12 md:justify-start"
@@ -1107,7 +1013,7 @@ function TimelineEntry({
     <li className="relative" style={{ paddingBottom: capsuleH > 38 ? capsuleH - 22 : undefined }}>
       {useCapsule ? (
         <span
-          ref={markerRef}
+          data-timeline-marker="capsule"
           aria-hidden
           className="absolute left-[7px] top-3 z-[4] w-[11px] -translate-x-1/2 md:left-1/2"
           style={{ height: capsuleH }}
@@ -1115,45 +1021,36 @@ function TimelineEntry({
           {/* Hollow stadium outline */}
           <span className="absolute inset-0 overflow-hidden rounded-full border border-secondary/45 bg-background/40">
             {/* Fill tracks the spine tip exactly (clip grows top → bottom) */}
-            <motion.span
-              className="absolute inset-0 rounded-full bg-secondary"
-              style={{ clipPath: fillClip }}
+            <span
+              className="absolute inset-0 origin-top rounded-full bg-secondary"
+              style={{ transform: "scaleY(var(--timeline-fill, 0))" }}
             />
           </span>
-          <motion.span
+          <span
             className="pointer-events-none absolute inset-0 rounded-full"
             style={{
-              opacity: glowOpacity,
+              opacity: "var(--timeline-fill, 0)",
               boxShadow: "0 0 10px color-mix(in oklab, var(--secondary) 40%, transparent)",
             }}
           />
         </span>
       ) : (
         <span
-          ref={markerRef}
+          data-timeline-marker="dot"
           aria-hidden
           className="absolute left-[7px] top-3 z-[4] h-[9px] w-[9px] -translate-x-1/2 md:left-1/2"
         >
-          <motion.span
+          <span
             className="absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-secondary/25 blur-[3px]"
-            style={{ opacity: glowOpacity }}
+            style={{ opacity: "var(--timeline-fill, 0)" }}
           />
-          <motion.span
-            className="absolute inset-0 rounded-full border"
-            style={{
-              backgroundColor: circleFill,
-              borderColor: circleBorder,
-            }}
-          />
+          <span className="absolute inset-0 rounded-full border border-secondary/45 bg-background" />
+          <span className="absolute inset-0 rounded-full bg-secondary" style={{ opacity: "var(--timeline-fill, 0)" }} />
         </span>
       )}
 
       <div className="grid gap-0 md:grid-cols-2">
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-12%" }}
-          transition={{ duration: 0.6, ease: easeOut }}
+        <div
           className={`hidden items-center gap-3 md:flex ${yearAlign}`}
         >
           {/* Gallery sits between year and spine */}
@@ -1166,13 +1063,9 @@ function TimelineEntry({
           {flip && showGallery && (
             <ExpandableGallery photos={milestone.photos!} compact expandable={false} />
           )}
-        </motion.div>
+        </div>
 
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, x: slideX, y: 16 }}
-          whileInView={{ opacity: 1, x: 0, y: 0 }}
-          viewport={{ once: true, margin: "-12%" }}
-          transition={{ duration: 0.65, ease: easeOut }}
+        <div
           className={`pl-8 md:pl-0 ${cardAlign}`}
           dir={isFa ? "rtl" : "ltr"}
         >
@@ -1225,7 +1118,7 @@ function TimelineEntry({
           >
             {t(milestone.description, lang)}
           </p>
-        </motion.div>
+        </div>
       </div>
     </li>
   );

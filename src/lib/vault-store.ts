@@ -10,6 +10,7 @@ import { PHOTO_INVENTORY } from "@/data/photo-inventory";
 import { projects as DEFAULT_PROJECTS } from "@/data/projects";
 import { resolveInventoryImage, resolveKnownAssetFile } from "@/lib/inventory-assets";
 import { deleteMediaBlob, isIndexedDbMediaUrl, listMediaBlobKeys } from "@/lib/local-media-db";
+import { extFromMediaSrc, vercelMediaPath } from "@/lib/managed-media";
 import type { UITypeCode } from "@/components/ui-types";
 import type { KeyValuePair } from "@/components/vault/PairedBoxesEditor";
 import {
@@ -96,17 +97,6 @@ function normalizeRouteStr(route?: string): string {
   return clean || "/";
 }
 
-function extFromMediaSrc(imgSrc?: string): string {
-  const clean = (imgSrc || "").split(/[?#]/)[0].toLowerCase();
-  if (clean.endsWith(".png") || clean.startsWith("data:image/png")) return ".PNG";
-  if (clean.endsWith(".webp") || clean.startsWith("data:image/webp")) return ".WEBP";
-  if (clean.endsWith(".gif") || clean.startsWith("data:image/gif")) return ".GIF";
-  if (clean.endsWith(".mp4") || clean.startsWith("data:video/mp4")) return ".MP4";
-  if (clean.endsWith(".webm") || clean.startsWith("data:video/webm")) return ".WEBM";
-  if (clean.endsWith(".mov") || clean.startsWith("data:video/quicktime")) return ".MOV";
-  return ".JPG";
-}
-
 function isVideoMediaSrc(imgSrc?: string): boolean {
   return Boolean(imgSrc && /\.(mp4|webm|mov)(\?|#|$)|^data:video\//i.test(imgSrc));
 }
@@ -115,6 +105,8 @@ export function filenameKeyFromSrc(src?: string): string {
   if (!src || src.startsWith("data:") || src.startsWith("blob:") || isIndexedDbMediaUrl(src)) {
     return (src || "").toLowerCase();
   }
+  const blobPath = vercelMediaPath(src);
+  if (blobPath) return blobPath.slice(blobPath.lastIndexOf("/") + 1).toLowerCase();
   const withoutOrigin = src.trim().replace(/^https?:\/\/[^/]+/i, "");
   const knownFile = resolveKnownAssetFile(withoutOrigin);
   if (knownFile) return knownFile;
@@ -233,37 +225,6 @@ export function getDeletedVaultCounts(): { pages: number; media: number } {
     (m) => delMedia.has(m.id.toLowerCase()) || delMedia.has(m.uniqueCode.toLowerCase()),
   ).length;
   return { pages, media };
-}
-
-export function restoreDeletedVaultPages(): void {
-  if (typeof window === "undefined") return;
-  contentStorage.removeItem(STORAGE_DELETED_VAULT_PAGES);
-  try {
-    const baseById = new Map<string, VaultPageItem>();
-    getInitialScannedPages().forEach((bp) => baseById.set(bp.id.toLowerCase(), bp));
-    const savedRaw = contentStorage.getItem(STORAGE_VAULT_PAGES);
-    if (savedRaw) {
-      const savedList: VaultPageItem[] = JSON.parse(savedRaw);
-      if (Array.isArray(savedList)) {
-        let changed = false;
-        const nextList = savedList.map((item) => {
-          const base = item?.id ? baseById.get(item.id.toLowerCase()) : undefined;
-          if (base && normalizeRouteStr(item.route) !== normalizeRouteStr(base.route)) {
-            changed = true;
-            const seg = normalizeProjectSlug(item.route.split("/").pop() || "custom");
-            return { ...item, id: `custom-page-${base.id}-${seg}` };
-          }
-          return item;
-        });
-        if (changed) {
-          contentStorage.setItem(STORAGE_VAULT_PAGES, JSON.stringify(nextList));
-        }
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-  notifyVaultUpdated({ type: "pages_restored" });
 }
 
 export function restoreDeletedVaultMedia(): void {

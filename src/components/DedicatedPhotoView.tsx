@@ -31,6 +31,7 @@ import { NotFoundPage } from "@/components/NotFoundPage";
 import { PublishedPageLoading } from "@/components/PublishedPageLoading";
 import { resolveInventoryImage } from "@/lib/inventory-assets";
 import { useResolvedMediaSrc } from "@/lib/local-media-db";
+import { extFromMediaSrc } from "@/lib/managed-media";
 import { pageHead } from "@/lib/seo";
 import { projects } from "@/data/projects";
 import {
@@ -118,17 +119,6 @@ export function redirectToCanonicalPath(targetPath: string, replace = true): nev
     },
     replace,
   });
-}
-
-function extFromSrc(imgSrc?: string): string {
-  const clean = (imgSrc || "").split(/[?#]/)[0].toLowerCase();
-  if (clean.endsWith(".png") || clean.startsWith("data:image/png")) return ".PNG";
-  if (clean.endsWith(".webp") || clean.startsWith("data:image/webp")) return ".WEBP";
-  if (clean.endsWith(".gif") || clean.startsWith("data:image/gif")) return ".GIF";
-  if (clean.endsWith(".mp4") || clean.startsWith("data:video/mp4")) return ".MP4";
-  if (clean.endsWith(".webm") || clean.startsWith("data:video/webm")) return ".WEBM";
-  if (clean.endsWith(".mov") || clean.startsWith("data:video/quicktime")) return ".MOV";
-  return ".JPG";
 }
 
 function isVideoAsset(src?: string): boolean {
@@ -451,7 +441,7 @@ function buildLivePhotoViewState(params: {
     (sameStaticProject ? parentProject?.title : "") ||
     (specialtySlug === "posters" ? "Posters" : formatSlugLabel(projectSlug));
 
-  const ext = extFromSrc(photo.imgSrc);
+  const ext = extFromMediaSrc(photo.imgSrc);
   const dynamicImageFileName = vaultMedia?.title || `${canonicalPhotoCode}${ext}`;
 
   const resolvedPhoto: PhotoInventoryItem = {

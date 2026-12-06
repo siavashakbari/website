@@ -1,8 +1,6 @@
 import { contentStorage, getPublishedArray, isContentReady, isVercelContentBackend, queueContentSave } from "./published-store";
 import type { StudioProjectItem, StudioBlogItem } from "@/types/admin";
 export type { StudioProjectItem, StudioBlogItem };
-import type { InvoiceData } from "@/types/invoice";
-import { INITIAL_INVOICE_DATA } from "@/types/invoice";
 import { BLOG_POSTS } from "@/data/blog-posts";
 import { projects as DEFAULT_PROJECTS, type Project } from "@/data/projects";
 import { resolveInventoryImage } from "@/lib/inventory-assets";
@@ -17,7 +15,6 @@ import {
 const STORAGE_PROJECTS_KEY = "siavash_studio_custom_projects";
 export const STORAGE_DELETED_PROJECTS_KEY = "siavash_studio_deleted_projects";
 const STORAGE_BLOG_KEY = "siavash_studio_custom_blogs";
-const STORAGE_INVOICES_KEY = "siavash_studio_invoices_archive";
 
 export const STUDIO_STORE_CHANGED_EVENT = "siavash_studio_store_changed";
 
@@ -414,36 +411,6 @@ export function deleteStudioBlogPost(slug: string): void {
   const list = getStudioBlogPosts().filter((p) => p.slug !== slug);
   contentStorage.setItem(STORAGE_BLOG_KEY, JSON.stringify(list));
   notifyStudioStoreUpdated({ type: "blog_deleted", id: slug });
-}
-
-// 3. Invoice Store
-export function getSavedInvoices(): InvoiceData[] {
-  if (typeof window === "undefined") return [INITIAL_INVOICE_DATA];
-  try {
-    const raw = contentStorage.getItem(STORAGE_INVOICES_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    console.error("Error reading invoices:", e);
-  }
-  return [INITIAL_INVOICE_DATA];
-}
-
-export function saveInvoice(invoice: InvoiceData): void {
-  if (typeof window === "undefined") return;
-  const list = getSavedInvoices();
-  const index = list.findIndex((inv) => inv.id === invoice.id || inv.invoiceNumber === invoice.invoiceNumber);
-  if (index >= 0) {
-    list[index] = invoice;
-  } else {
-    list.unshift(invoice);
-  }
-  contentStorage.setItem(STORAGE_INVOICES_KEY, JSON.stringify(list));
-}
-
-export function deleteInvoice(id: string): void {
-  if (typeof window === "undefined") return;
-  const list = getSavedInvoices().filter((inv) => inv.id !== id);
-  contentStorage.setItem(STORAGE_INVOICES_KEY, JSON.stringify(list));
 }
 
 // 4. Photo Inventory Metadata Store (Matching PHOTO_INVENTORY_VIEWER.html)

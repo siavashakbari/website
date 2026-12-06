@@ -4,6 +4,22 @@ const uploadName =
 
 export type ManagedMedia = { storage: "blob" | "supabase"; path: string };
 
+export function vercelMediaPath(source?: string): string | undefined {
+  const query = source?.match(/^(?:https?:\/\/[^/]+)?\/api\/blob-media\?([^#]*)/i)?.[1];
+  return query ? new URLSearchParams(query).get("pathname") || undefined : undefined;
+}
+
+export function extFromMediaSrc(source?: string): string {
+  const clean = (vercelMediaPath(source) || source || "").split(/[?#]/)[0].toLowerCase();
+  if (clean.endsWith(".png") || clean.startsWith("data:image/png")) return ".PNG";
+  if (clean.endsWith(".webp") || clean.startsWith("data:image/webp")) return ".WEBP";
+  if (clean.endsWith(".gif") || clean.startsWith("data:image/gif")) return ".GIF";
+  if (clean.endsWith(".mp4") || clean.startsWith("data:video/mp4")) return ".MP4";
+  if (clean.endsWith(".webm") || clean.startsWith("data:video/webm")) return ".WEBM";
+  if (clean.endsWith(".mov") || clean.startsWith("data:video/quicktime")) return ".MOV";
+  return ".JPG";
+}
+
 export function managedMediaFromUrl(
   source: string,
   supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined,
@@ -13,7 +29,7 @@ export function managedMediaFromUrl(
     const url = new URL(source, "https://local.invalid");
     if (url.origin === "https://local.invalid" && url.pathname === "/api/blob-media") {
       const path = url.searchParams.get("pathname") || "";
-      const name = /^(?:images|blog-images)\/([^/]+)$/.exec(path)?.[1] ?? "";
+      const name = /^(?:blog-)?(?:images|videos)\/([^/]+)$/.exec(path)?.[1] ?? "";
       return uploadName.test(name) ? { storage: "blob", path } : null;
     }
     if (!supabaseUrl || url.origin !== new URL(supabaseUrl).origin) return null;

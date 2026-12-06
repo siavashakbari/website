@@ -38,7 +38,7 @@ import { PairedBoxesEditor, type KeyValuePair } from "@/components/vault/PairedB
 import { processMediaUpload, type SizedMediaResult } from "@/lib/media-sizing";
 import { publishInlineMedia, uploadToCloudStorage } from "@/lib/cloud-storage";
 import { queueMediaCleanup, retryPendingMediaCleanup, runMediaCleanup } from "@/lib/media-cleanup";
-import { managedMediaFromUrl } from "@/lib/managed-media";
+import { extFromMediaSrc, managedMediaFromUrl } from "@/lib/managed-media";
 import { retryContentSave, waitForPublishedContentSave } from "@/lib/published-store";
 import { resolveVideoPoster, useResolvedMediaSrc } from "@/lib/local-media-db";
 import { findDuplicateImageInProject } from "@/lib/media-duplicate";
@@ -48,17 +48,6 @@ export const Route = createFileRoute("/vault/media")({
 });
 
 const ITEMS_PER_PAGE = 24;
-
-function extFromMediaSrc(imgSrc?: string): string {
-  const clean = (imgSrc || "").split(/[?#]/)[0].toLowerCase();
-  if (clean.endsWith(".png") || clean.startsWith("data:image/png")) return ".PNG";
-  if (clean.endsWith(".webp") || clean.startsWith("data:image/webp")) return ".WEBP";
-  if (clean.endsWith(".gif") || clean.startsWith("data:image/gif")) return ".GIF";
-  if (clean.endsWith(".mp4") || clean.startsWith("data:video/mp4")) return ".MP4";
-  if (clean.endsWith(".webm") || clean.startsWith("data:video/webm")) return ".WEBM";
-  if (clean.endsWith(".mov") || clean.startsWith("data:video/quicktime")) return ".MOV";
-  return ".JPG";
-}
 
 function VaultMediaView() {
   const [mediaList, setMediaList] = useState<VaultMediaItem[]>([]);
@@ -260,7 +249,6 @@ function VaultMediaView() {
           }
           sized.fullUrl = uploaded.url;
           sized.blob = undefined;
-          sized.storedInIndexedDb = false;
         } catch (err: any) {
           throw err;
         }
@@ -347,10 +335,26 @@ function VaultMediaView() {
           thumbSrc = newSizedMedia.thumbUrl;
         }
       } else {
-        isVideo = /\.(mp4|webm|mov)(\?|#|$)/i.test(externalUrl) || field === "video";
-        ext = isVideo ? extFromMediaSrc(externalUrl) || ".MP4" : extFromMediaSrc(externalUrl);
-        imgSrc = externalUrl;
-        thumbSrc = externalUrl;
+        const response = await fetch(externalUrl, { credentials: "omit", referrerPolicy: "no-referrer" }).catch(() => null);
+        if (!response?.ok) {
+          throw new Error("The original host did not allow importing this file. Upload the file directly to Vault.");
+        }
+        const blob = await response.blob();
+        if (!/^(image|video)\//.test(blob.type)) throw new Error("The URL must point directly to an image or video.");
+        const originalName = new URL(externalUrl).pathname.split("/").pop() || "upload";
+        const sized = await processMediaUpload(new File([blob], originalName, { type: blob.type }), {
+          compressOversizedVideo: true,
+        });
+        try {
+          isVideo = sized.isVideo;
+          ext = (sized.rawExt || extFromMediaSrc(externalUrl)).toUpperCase();
+          imgSrc = sized.blob
+            ? (await uploadToCloudStorage(sized.blob, `media${ext.toLowerCase()}`)).url
+            : sized.fullUrl;
+          thumbSrc = sized.thumbUrl;
+        } finally {
+          if (sized.fullUrl.startsWith("blob:")) URL.revokeObjectURL(sized.fullUrl);
+        }
       }
 
       imgSrc = await publishInlineMedia(imgSrc, `media${ext.toLowerCase()}`);
@@ -751,9 +755,7 @@ function VaultMediaView() {
                         <span className="text-[#2CE3C0] font-semibold block">
                           {newSizedMedia.compressedFromKb
                             ? `Compressed ${(newSizedMedia.compressedFromKb / 1024).toFixed(1)} MB -> ${(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB (Studio Spec)`
-                            : newSizedMedia.storedInIndexedDb
-                            ? "Ready to upload"
-                            : "Optimized Successfully!"}
+                            : "Ready to publish"}
                         </span>
                         <span className="text-neutral-400 block">
                           Dimensions: {newSizedMedia.width}x{newSizedMedia.height}px
@@ -780,7 +782,7 @@ function VaultMediaView() {
                         Click to select image or video (IndexedDB supports large videos)
                       </span>
                       <span className="text-[10px] text-neutral-500 font-mono">
-                        JPEG, PNG, WebP or MP4/MOV/WebM · Auto thumbnail &amp; browser IndexedDB persistence
+                        JPEG, PNG, WebP or MP4/MOV/WebM · Automatic thumbnails and Vercel storage
                       </span>
                       <input
                         type="file"

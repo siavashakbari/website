@@ -117,9 +117,9 @@ export function resolveVideoPoster(thumbSrc?: string, videoSrc?: string): string
   }
 
   if (!videoSrc) return undefined;
+  const echoClip = /(?:^|[/-])video-echo-prime-(0[123])\.mp4(?:[?#]|$)/i.exec(videoSrc)?.[1];
   const stem =
-    resolveKnownAssetStem(videoSrc) ||
-    videoSrc.split(/[?#]/, 1)[0].split("/").pop()?.replace(/\.mp4$/i, "");
+    (echoClip ? `video-echo-prime-${echoClip}` : resolveKnownAssetStem(videoSrc));
   if (stem === "video-echo-prime-01") return "/video-echo-prime-poster.webp";
   if (stem === "video-echo-prime-02" || stem === "video-echo-prime-03") return `/${stem}-poster.webp`;
   return undefined;
@@ -134,29 +134,14 @@ export function resolveImmediateMediaSrc(src?: string): string {
 }
 
 export function useResolvedMediaSrc(src?: string): string {
-  const [resolved, setResolved] = useState<string>(() => resolveImmediateMediaSrc(src));
+  const [resolved, setResolved] = useState<{ src: string; url: string }>();
 
   useEffect(() => {
-    if (!src) {
-      setResolved("");
-      return;
-    }
-    if (!isIndexedDbMediaUrl(src)) {
-      setResolved(resolveInventoryImage(src) || src);
-      return;
-    }
-
-    const immediate = objectUrlCache.get(src);
-    if (immediate) {
-      setResolved(immediate);
-      return;
-    }
-
+    if (!src || !isIndexedDbMediaUrl(src) || objectUrlCache.has(src)) return;
     let cancelled = false;
-    setResolved("");
     getMediaObjectUrl(src).then((url) => {
       if (!cancelled && url) {
-        setResolved(url);
+        setResolved({ src, url });
       }
     });
     return () => {
@@ -164,5 +149,5 @@ export function useResolvedMediaSrc(src?: string): string {
     };
   }, [src]);
 
-  return resolved;
+  return resolveImmediateMediaSrc(src) || (resolved && resolved.src === src ? resolved.url : "");
 }

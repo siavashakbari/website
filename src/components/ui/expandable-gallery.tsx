@@ -153,7 +153,7 @@ export function ExpandableGallery({
                         : undefined
                     }
                     layout={expandable}
-                    initial={{ opacity: 0, scale: 0.92 }}
+                    initial={expandable ? { opacity: 0, scale: 0.92 } : false}
                     animate={{
                       opacity: 1,
                       scale: 1,
@@ -222,6 +222,8 @@ export function ExpandableGallery({
                         src={photo.src}
                         alt={photo.alt}
                         className="h-full w-full select-none object-cover pointer-events-none"
+                        loading={showExpanded ? "eager" : "lazy"}
+                        decoding="async"
                         draggable={false}
                       />
                     </motion.div>
