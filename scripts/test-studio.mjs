@@ -17,7 +17,6 @@ registerHooks({
 const { cents, decimal, financeTotals, localDay, nextAction, nextWeekday, utcReminderSchedule } =
   await import("../src/lib/studio-model.ts");
 const { amount, date, webLink } = await import("../src/lib/studio-validation.ts");
-const { completeTududiTask, normalizeTask, tududi } = await import("../src/lib/tududi.server.ts");
 
 test("Studio money stays exact and currencies remain separate", () => {
   assert.equal(decimal(cents("9999999999999999.99") + 1n), "10000000000000000.00");
@@ -58,48 +57,54 @@ test("Studio validates dates and link schemes, and schedules Tehran in UTC", () 
   );
 });
 
-test("next action honors the pin, excludes blocked and closed tasks, and stays in its project", () => {
-  const project = { tududi_project_id: 27, next_action: "" };
+test("next action honors the pin and ranks available tasks within the project", () => {
+  const project = { id: "project-a", next_action: "" };
   const tasks = [
-    { project_id: 28, name: "Other", status: 0, due_date: "2026-12-04", priority: 2 },
     {
-      project_id: 27,
-      name: "Blocked",
-      status: 0,
+      project_id: "project-b",
+      name: "Other",
+      status: "open",
       due_date: "2026-12-04",
-      priority: 2,
-      is_blocked: true,
+      priority: "high",
     },
-    { project_id: 27, name: "Closed", status: 2, due_date: "2026-12-05", priority: 2 },
-    { project_id: 27, name: "Urgent", status: 0, due_date: "2026-12-10", priority: 2 },
-    { project_id: 27, name: "Later", status: 0, due_date: "2026-12-11", priority: 2 },
+    {
+      project_id: "project-a",
+      name: "Waiting",
+      status: "waiting",
+      due_date: "2026-12-04",
+      priority: "high",
+    },
+    {
+      project_id: "project-a",
+      name: "Closed",
+      status: "completed",
+      due_date: "2026-12-05",
+      priority: "high",
+    },
+    {
+      project_id: "project-a",
+      name: "Low priority",
+      status: "open",
+      due_date: "2026-12-10",
+      priority: "low",
+    },
+    {
+      project_id: "project-a",
+      name: "Urgent",
+      status: "open",
+      due_date: "2026-12-10",
+      priority: "high",
+    },
+    {
+      project_id: "project-a",
+      name: "Later",
+      status: "open",
+      due_date: "2026-12-11",
+      priority: "high",
+    },
   ];
   assert.equal(nextAction(project, tasks), "Urgent");
   assert.equal(nextAction({ ...project, next_action: "Pinned" }, tasks), "Pinned");
-});
-
-test("Tududi adapter uses the pinned version's URL, method, credentials, and status", async () => {
-  const originalUrl = process.env.TUDUDI_URL,
-    originalToken = process.env.TUDUDI_API_TOKEN;
-  process.env.TUDUDI_URL = "https://tasks.example.invalid";
-  process.env.TUDUDI_API_TOKEN = "test-key";
-  try {
-    const payload = await tududi("/task/sample", "PATCH", { status: 2 }, async (url, init) => {
-      assert.equal(url.pathname, "/api/v1/task/sample");
-      assert.equal(init.method, "PATCH");
-      assert.equal(init.redirect, "error");
-      assert.equal(init.headers.authorization, "Bearer test-key");
-      assert.deepEqual(JSON.parse(init.body), { status: 2 });
-      return Response.json({ uid: "sample", project_id: 3, name: "Done", status: 2 });
-    });
-    assert.equal((await completeTududiTask(normalizeTask(payload))).status, 2);
-    assert.throws(() => normalizeTask({ name: "bad", project_id: null }));
-  } finally {
-    if (originalUrl === undefined) delete process.env.TUDUDI_URL;
-    else process.env.TUDUDI_URL = originalUrl;
-    if (originalToken === undefined) delete process.env.TUDUDI_API_TOKEN;
-    else process.env.TUDUDI_API_TOKEN = originalToken;
-  }
 });
 
 test(
@@ -118,6 +123,7 @@ test(
         "000100_studio",
         "000200_studio_capture",
         "000300_studio_invoice_archive",
+        "000400_studio_tasks",
       ]) {
         await target.exec(
           await readFile(
@@ -133,6 +139,14 @@ test(
       await assert.rejects(() => db.query("select * from studio_projects"), /permission denied/);
       await assert.rejects(
         () => db.query("select studio_confirm_payment(gen_random_uuid())"),
+        /permission denied/,
+      );
+      await assert.rejects(() => db.query("select * from studio_tasks"), /permission denied/);
+      await assert.rejects(
+        () =>
+          db.query(
+            "select studio_create_task(gen_random_uuid(),'Test','',null,'medium','open','{}',null)",
+          ),
         /permission denied/,
       );
       await db.exec("reset role; set role service_role");
@@ -156,6 +170,65 @@ test(
         (await db.query("select studio_capture_note($1,$2) as converted", [capture, project]))
           .rows[0].converted,
         null,
+      );
+      const [{ id: taskCapture }] = (
+        await db.query("insert into studio_inbox(body) values ('Project research') returning id")
+      ).rows;
+      const createSql = "select studio_create_task($1,$2,$3,$4,$5,$6,$7,$8) as id";
+      const taskInput = [
+        project,
+        "Research",
+        "",
+        "2026-12-10",
+        "high",
+        "waiting",
+        ["Collect files", "Review files"],
+        taskCapture,
+      ];
+      const [{ id: task }] = (await db.query(createSql, taskInput)).rows;
+      const taskRows = (
+        await db.query(
+          "select id, name, note, status, priority, due_date::text from studio_tasks where id=$1 or parent_id=$1 order by position",
+          [task],
+        )
+      ).rows;
+      assert.deepEqual(
+        taskRows.map((row) => row.name),
+        ["Research", "Collect files", "Review files"],
+      );
+      assert.equal(taskRows[0].note, "Project research");
+      assert.equal(taskRows[0].status, "waiting");
+      assert.equal(taskRows[0].due_date, "2026-12-10");
+      await assert.rejects(() => db.query(createSql, taskInput), /studio_task_capture_processed/);
+      assert.ok(
+        (await db.query("select processed_at from studio_inbox where id=$1", [taskCapture])).rows[0]
+          .processed_at,
+      );
+      const [{ id: invalidCapture }] = (
+        await db.query("insert into studio_inbox(body) values ('Keep this capture') returning id")
+      ).rows;
+      await assert.rejects(
+        () => db.query(createSql, [...taskInput.slice(0, 6), ["   "], invalidCapture]),
+        /check constraint/,
+      );
+      assert.equal(
+        (await db.query("select processed_at from studio_inbox where id=$1", [invalidCapture]))
+          .rows[0].processed_at,
+        null,
+      );
+      assert.equal(
+        (await db.query("select count(*)::int as count from studio_tasks")).rows[0].count,
+        3,
+      );
+      await db.query("update studio_tasks set status='completed' where id=$1", [taskRows[1].id]);
+      assert.equal(
+        (await db.query("select status from studio_tasks where id=$1", [task])).rows[0].status,
+        "waiting",
+      );
+      await db.query("update studio_projects set status='Archived' where id=$1", [project]);
+      await assert.rejects(
+        () => db.query(createSql, [...taskInput.slice(0, 7), null]),
+        /studio_task_project_unavailable/,
       );
       const payment = {
         project_id: project,

@@ -1,7 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { PEYDA_BASE64 } from "@/assets/fonts/peyda/peyda-base64";
-import { activeProject, financeTotals, nextAction, openTask } from "./studio-model";
+import {
+  activeProject,
+  financeTotals,
+  taskStatusLabels,
+  nextAction,
+  openTask,
+} from "./studio-model";
 import { readInvoiceArchive } from "./vercel-private-content.server";
 import {
   getProject,
@@ -68,21 +74,16 @@ async function projectReport(db: StudioDb, id: string, mode: ExportMode) {
           : [
               tasks.filter(openTask).length +
                 " open · " +
-                tasks.filter((task) => task.status === 2).length +
+                tasks.filter((task) => task.status === "completed").length +
                 " complete",
               ...(activeProject(project) ? ["Next: " + nextAction(project, tasks)] : []),
               ...tasks.flatMap((task) => [
-                [
-                  task.status === 2 ? "Done" : openTask(task) ? "Open" : "Closed",
-                  task.name,
-                  task.due_date,
-                  task.note,
-                ]
+                [taskStatusLabels[task.status], task.name, task.due_date, task.note]
                   .filter(Boolean)
                   .join(" · "),
-                ...(task.subtasks ?? [])
-                  .filter((item) => typeof item.name === "string")
-                  .map((item) => "  " + (item.status === 2 ? "Done" : "Open") + " · " + item.name),
+                ...task.subtasks.map(
+                  (item) => "  " + taskStatusLabels[item.status] + " · " + item.name,
+                ),
               ]),
             ],
       },
@@ -307,6 +308,7 @@ export async function studioBackup(db: StudioDb) {
   const names = [
     "clients",
     "projects",
+    "tasks",
     "templates",
     "entries",
     "transactions",

@@ -1017,9 +1017,9 @@
     "semantic_hash": ""
   },
   "scripts/test-studio.mjs": {
-    "mtime": 1796730615.7863033,
-    "seen": 1796730659.8075008,
-    "ast_hash": "0a7478222bb8541f72385b6059f393c7",
+    "mtime": 1796731462.438379,
+    "seen": 1796731676.8128524,
+    "ast_hash": "8c9add0850cfa100d71da275972abcee",
     "semantic_hash": ""
   },
   "src/components/vault/InvoiceManager.tsx": {
@@ -1035,9 +1035,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/StudioWorkspace.tsx": {
-    "mtime": 1796730460.1226919,
-    "seen": 1796730549.7531219,
-    "ast_hash": "22c95f4acbb3d4af95903d8ad7c2d6b2",
+    "mtime": 1796731706.6513312,
+    "seen": 1796731722.659723,
+    "ast_hash": "7f1540e619a87a5406ad3a358bed4e81",
     "semantic_hash": ""
   },
   "src/lib/studio-client.ts": {
@@ -1047,21 +1047,21 @@
     "semantic_hash": ""
   },
   "src/lib/studio-export.server.ts": {
-    "mtime": 1796730390.6280088,
-    "seen": 1796730549.7531588,
-    "ast_hash": "ea0fe21be51e6b407b46016c2b0fdb84",
+    "mtime": 1796731462.6082432,
+    "seen": 1796731676.8129344,
+    "ast_hash": "5fc064340e14777baf26205ce4b952ca",
     "semantic_hash": ""
   },
   "src/lib/studio-model.ts": {
-    "mtime": 1796730459.7904298,
-    "seen": 1796730549.75316,
-    "ast_hash": "0a41c68c38ffb9130e1c22476192487f",
+    "mtime": 1796731462.6258042,
+    "seen": 1796731676.8129354,
+    "ast_hash": "c3c02e1b3d2a6d66fedee3d517826a83",
     "semantic_hash": ""
   },
   "src/lib/studio-telegram.server.ts": {
-    "mtime": 1796730635.0896916,
-    "seen": 1796730659.8075905,
-    "ast_hash": "3db82a99944fc229f85f200bbc064e0f",
+    "mtime": 1796731462.665325,
+    "seen": 1796731676.8129373,
+    "ast_hash": "46e3cf7f6c39df4303a7c7edcb69f5da",
     "semantic_hash": ""
   },
   "src/lib/studio-validation.ts": {
@@ -1071,15 +1071,9 @@
     "semantic_hash": ""
   },
   "src/lib/studio.server.ts": {
-    "mtime": 1796730390.7215397,
-    "seen": 1796730549.7531636,
-    "ast_hash": "e379808bfadd42998bc00278368ce86c",
-    "semantic_hash": ""
-  },
-  "src/lib/tududi.server.ts": {
-    "mtime": 1796730390.7299824,
-    "seen": 1796730549.7531674,
-    "ast_hash": "32da524401367008b5678fe1d06eca01",
+    "mtime": 1796731462.708291,
+    "seen": 1796731676.8129392,
+    "ast_hash": "b47e11567dbc422f7abdebdbb9372ee4",
     "semantic_hash": ""
   },
   "src/routes/api.studio-digest.ts": {
@@ -1101,9 +1095,9 @@
     "semantic_hash": ""
   },
   "src/routes/api.studio.ts": {
-    "mtime": 1796730390.7507312,
-    "seen": 1796730549.753199,
-    "ast_hash": "9fa730af182596169c39f847318c57cb",
+    "mtime": 1796731255.9378085,
+    "seen": 1796731676.8129747,
+    "ast_hash": "7a780f3fa55e7002d69bd838c4ac8df5",
     "semantic_hash": ""
   },
   "src/routes/vault.studio.$section.tsx": {
@@ -1137,9 +1131,9 @@
     "semantic_hash": ""
   },
   "docs/implementation-audit.md": {
-    "mtime": 1796729130.5181527,
-    "seen": 1796730087.0864778,
-    "ast_hash": "b82b00e76291c63a3e854f0dfc91d285",
+    "mtime": 1796731395.6578264,
+    "seen": 1796731676.8130167,
+    "ast_hash": "b998d4e336dda63420c51d55f9830d9b",
     "semantic_hash": ""
   },
   "scripts/backup-studio-assets.mjs": {
@@ -1191,15 +1185,21 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796730471.1291246,
-    "seen": 1796730549.753235,
-    "ast_hash": "2fa46e610a6305546ed7fcb4bc0c872b",
+    "mtime": 1796731396.3952498,
+    "seen": 1796731676.8130128,
+    "ast_hash": "62a0c28815cd46d13bb07c451360d92b",
     "semantic_hash": ""
   },
   "docs/studio-operations.md": {
-    "mtime": 1796730676.6993334,
-    "seen": 1796730864.923576,
-    "ast_hash": "7be142fca850e2d0f6cf7d887b0a5cda",
+    "mtime": 1796731395.255697,
+    "seen": 1796731676.8130174,
+    "ast_hash": "4b45ec87af330b09874fabf036b45daa",
+    "semantic_hash": ""
+  },
+  "supabase/migrations/20261208000400_studio_tasks.sql": {
+    "mtime": 1796731216.467158,
+    "seen": 1796731676.813006,
+    "ast_hash": "4d9802ea181a960a60711cb6b78a9a2a",
     "semantic_hash": ""
   },
   "package-lock.json": {

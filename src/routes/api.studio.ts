@@ -14,7 +14,6 @@ import {
 } from "@/lib/studio.server";
 import { sendStudioDigest } from "@/lib/studio-telegram.server";
 import { choice, StudioInputError, uuid } from "@/lib/studio-validation";
-import { TududiError } from "@/lib/tududi.server";
 
 const headers = {
   "cache-control": "private, no-store",
@@ -45,7 +44,6 @@ async function authorized(request: Request, handle: () => Promise<Response>) {
     return await handle();
   } catch (error) {
     if (error instanceof StudioInputError) return json({ error: error.message }, 400);
-    if (error instanceof TududiError) return json({ error: error.message }, 503);
     return json(
       { error: "Studio data is unavailable. Check the database and server configuration." },
       503,

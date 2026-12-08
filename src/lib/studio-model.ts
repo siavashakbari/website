@@ -19,6 +19,13 @@ export const projectStatuses = [
 ] as const;
 export const priorities = ["low", "medium", "high"] as const;
 export type Priority = (typeof priorities)[number];
+export const taskStatuses = ["open", "waiting", "completed"] as const;
+export type TaskStatus = (typeof taskStatuses)[number];
+export const taskStatusLabels: Record<TaskStatus, string> = {
+  open: "Open",
+  waiting: "Waiting",
+  completed: "Completed",
+};
 export type Project = {
   id: string;
   name: string;
@@ -35,8 +42,6 @@ export type Project = {
   expected_payment_date: string | null;
   contract_amount: string;
   currency: string;
-  tududi_project_id: number | null;
-  tududi_link_claim: string | null;
 };
 export type Client = { id: string; name: string; email: string; notes: string };
 export type Template = { id: string; name: string; workflow: string };
@@ -79,17 +84,18 @@ export type InvoiceSummary = {
   recorded_status: string;
   issued: string;
 };
-export type Task = {
-  uid: string;
-  project_id: number;
+export type TaskRecord = {
+  id: string;
+  project_id: string;
+  parent_id: string | null;
+  position: number;
   name: string;
   note: string;
   due_date: string | null;
-  status: number;
-  priority: number;
-  is_blocked: boolean;
-  subtasks?: { uid: string; name: string; status: number }[];
+  status: TaskStatus;
+  priority: Priority;
 };
+export type Task = TaskRecord & { subtasks: TaskRecord[] };
 export type Settings = { timezone: string; reminder_hour: number };
 export type InboxItem = { id: string; body: string; processed_at: string | null };
 export type StudioData = {
@@ -152,20 +158,16 @@ export function utcReminderSchedule(settings: Settings, now = new Date()) {
   return [instant.getUTCMinutes(), instant.getUTCHours(), "* * *"].join(" ");
 }
 
-export const openTask = (task: Task) => ![2, 3, 5].includes(task.status);
+export const openTask = (task: TaskRecord) => task.status !== "completed";
 export const activeProject = (project: Project) =>
   !["Delivered", "Archived"].includes(project.status);
 
 export function nextAction(project: Project, tasks: Task[]) {
-  const open = tasks.filter(
-    (task) =>
-      task.project_id === project.tududi_project_id &&
-      openTask(task) &&
-      !task.is_blocked &&
-      task.status !== 4,
-  );
+  const open = tasks.filter((task) => task.project_id === project.id && task.status === "open");
   open.sort(
-    (a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || b.priority - a.priority,
+    (a, b) =>
+      (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") ||
+      priorities.indexOf(b.priority) - priorities.indexOf(a.priority),
   );
   return project.next_action || open[0]?.name || "";
 }

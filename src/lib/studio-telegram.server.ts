@@ -9,6 +9,7 @@ import {
   openTask,
   type Project,
   type Task,
+  type TaskRecord,
   type Transaction,
 } from "./studio-model";
 import { signStudioExport, studioExport, type ExportFormat } from "./studio-export.server";
@@ -26,7 +27,6 @@ import {
   type StudioDb,
 } from "./studio.server";
 import { StudioInputError, date, uuid } from "./studio-validation";
-import { TududiError } from "./tududi.server";
 
 export function sameSecret(expected: string | undefined, supplied: string | null) {
   if (!expected || !supplied) return false;
@@ -126,10 +126,11 @@ export async function telegramCommand(db: StudioDb, message: string) {
   const projectFor = (value: string) =>
     uniqueMatch(projects, value, (project) => project.name, "project");
   const today = localDay(settings.timezone);
-  const tasksFor = async (source = projects) => {
-    const state = await projectTasks(source);
-    if (state.taskError) throw new TududiError(state.taskError);
-    return state.tasks;
+  const tasksFor = async () => {
+    const state = await projectTasks(db);
+    if (state.taskError) throw new StudioInputError(state.taskError);
+    const ids = new Set(projects.filter(activeProject).map((project) => project.id));
+    return state.tasks.filter((task) => ids.has(task.project_id));
   };
   switch (command) {
     case "projects":
@@ -142,7 +143,7 @@ export async function telegramCommand(db: StudioDb, message: string) {
       };
     case "project": {
       const project = projectFor(raw);
-      const state = await projectTasks([project]);
+      const state = await projectTasks(db, project.id);
       return {
         text: [
           project.name,
@@ -156,7 +157,7 @@ export async function telegramCommand(db: StudioDb, message: string) {
       };
     }
     case "next": {
-      const state = await projectTasks(projects);
+      const state = await projectTasks(db);
       return {
         text:
           [
@@ -262,8 +263,11 @@ export async function telegramCommand(db: StudioDb, message: string) {
         (item) => item.name,
         "task",
       );
-      const project = projects.find((item) => item.tududi_project_id === task.project_id)!;
-      await taskMutation(db, { project_id: project.id, uid: task.uid }, "done");
+      await taskMutation(
+        db,
+        { project_id: task.project_id, id: task.id, status: "completed" },
+        "status",
+      );
       return { text: "Completed: " + task.name };
     }
     case "undo": {
@@ -423,24 +427,22 @@ export async function receiveStudioTelegram(
       } else if (action === "today") {
         response = await telegramCommand(db, "/today");
       } else if (["done", "snooze"].includes(action) && id) {
-        const projects = await studioRows<Project>(db, "projects");
-        const state = await projectTasks(projects);
-        if (state.taskError) throw new TududiError(state.taskError);
-        const task = state.tasks.find((item) => item.uid === id);
-        if (!task) throw new StudioInputError("Task was not found.");
-        const project = projects.find((item) => item.tududi_project_id === task.project_id)!;
-        const settings = await getSettings(db);
-        const tomorrow = new Date(localDay(settings.timezone) + "T00:00:00Z");
-        tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-        const due = tomorrow.toISOString().slice(0, 10);
-        await taskMutation(
-          db,
-          { project_id: project.id, uid: id, due_date: due },
-          action === "done" ? "done" : "snooze",
+        const task = result<Pick<TaskRecord, "id" | "project_id" | "name"> | null>(
+          await table(db, "tasks").select("id,project_id,name").eq("id", uuid(id)).maybeSingle(),
         );
-        response = {
-          text: (action === "done" ? "Completed: " : "Moved to " + due + ": ") + task.name,
-        };
+        if (!task) throw new StudioInputError("Task was not found.");
+        const data = { project_id: task.project_id, id: task.id };
+        if (action === "done") {
+          await taskMutation(db, { ...data, status: "completed" }, "status");
+          response = { text: "Completed: " + task.name };
+        } else {
+          const settings = await getSettings(db);
+          const tomorrow = new Date(localDay(settings.timezone) + "T00:00:00Z");
+          tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+          const due = tomorrow.toISOString().slice(0, 10);
+          await taskMutation(db, { ...data, due_date: due }, "snooze");
+          response = { text: "Moved to " + due + ": " + task.name };
+        }
       } else return;
     } else if (typeof message?.text === "string") {
       response = await telegramCommand(db, message.text);
@@ -448,7 +450,7 @@ export async function receiveStudioTelegram(
   } catch (error) {
     response = {
       text:
-        error instanceof StudioInputError || error instanceof TududiError
+        error instanceof StudioInputError
           ? error.message
           : "Studio could not finish the request. Check its current state before retrying.",
     };
@@ -486,11 +488,12 @@ export async function sendStudioDigest(db: StudioDb, test = false) {
     getSettings(db),
   ]);
   const today = localDay(settings.timezone);
-  const state = await projectTasks(projects);
-  const open = state.tasks.filter(openTask);
+  const state = await projectTasks(db);
+  const activeIds = new Set(projects.filter(activeProject).map((project) => project.id));
+  const open = state.tasks.filter((task) => activeIds.has(task.project_id) && openTask(task));
   const overdue = open.filter((task) => task.due_date && task.due_date < today);
   const due = open.filter((task) => task.due_date === today);
-  const high = open.filter((task) => task.priority >= 2);
+  const high = open.filter((task) => task.priority === "high");
   const upcoming = projects
     .filter((project) => activeProject(project) && project.deadline && project.deadline >= today)
     .sort((a, b) => a.deadline!.localeCompare(b.deadline!))
@@ -535,12 +538,12 @@ export async function sendStudioDigest(db: StudioDb, test = false) {
   const buttons: { text: string; callback_data?: string; url?: string }[][] = [
     [{ text: "Full task list", callback_data: "today" }],
   ];
-  if (lead && Buffer.byteLength(lead.uid) <= 56) {
+  if (lead) {
     buttons.unshift([
-      { text: "Complete: " + lead.name.slice(0, 25), callback_data: "done:" + lead.uid },
-      { text: "Snooze until tomorrow", callback_data: "snooze:" + lead.uid },
+      { text: "Complete: " + lead.name.slice(0, 25), callback_data: "done:" + lead.id },
+      { text: "Snooze until tomorrow", callback_data: "snooze:" + lead.id },
     ]);
-    const project = projects.find((item) => item.tududi_project_id === lead.project_id);
+    const project = projects.find((item) => item.id === lead.project_id);
     if (project && process.env.STUDIO_SITE_URL?.startsWith("https://")) {
       buttons.push([
         {

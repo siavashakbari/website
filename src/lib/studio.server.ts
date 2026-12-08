@@ -8,6 +8,7 @@ import {
   decimal,
   localDay,
   priorities,
+  taskStatuses,
   type Client,
   type Entry,
   type InboxItem,
@@ -15,6 +16,8 @@ import {
   type Project,
   type Settings,
   type StudioData,
+  type Task,
+  type TaskRecord,
   type Template,
   type Transaction,
 } from "./studio-model";
@@ -30,13 +33,6 @@ import {
   uuid,
   webLink,
 } from "./studio-validation";
-import {
-  completeTududiTask,
-  normalizeTask,
-  tududi,
-  TududiError,
-  tududiTasks,
-} from "./tududi.server";
 
 export function studioDb() {
   const url = import.meta.env.VITE_SUPABASE_URL;
@@ -59,6 +55,7 @@ export function result<T>(response: { data: unknown; error: { code?: string } | 
 
 type Table =
   | "projects"
+  | "tasks"
   | "clients"
   | "templates"
   | "inbox"
@@ -178,18 +175,24 @@ export async function invoiceSummaries(db: StudioDb, transactions: Transaction[]
   });
 }
 
-export async function projectTasks(projects: Project[]) {
-  const ids = projects.flatMap((project) =>
-    project.tududi_project_id ? [project.tududi_project_id] : [],
-  );
-  if (!ids.length && (!process.env.TUDUDI_API_TOKEN || !process.env.TUDUDI_URL)) {
-    return { tasks: [], taskError: "Tududi is not configured." };
-  }
+export async function projectTasks(db: StudioDb, projectId?: string) {
   try {
-    return { tasks: await tududiTasks(ids), taskError: "" };
-  } catch (error) {
-    if (!(error instanceof TududiError)) throw error;
-    return { tasks: [], taskError: error.message };
+    const records = await studioRows<TaskRecord>(db, "tasks", projectId);
+    const parents = new Map<string, Task>();
+    for (const task of records) {
+      if (!task.parent_id) parents.set(task.id, { ...task, subtasks: [] });
+    }
+    for (const task of records) {
+      if (task.parent_id) parents.get(task.parent_id)?.subtasks.push(task);
+    }
+    const tasks = [...parents.values()];
+    for (const task of tasks) task.subtasks.sort((a, b) => a.position - b.position);
+    return { tasks, taskError: "" };
+  } catch {
+    return {
+      tasks: [],
+      taskError: "Studio tasks are unavailable. Check the Studio database setup.",
+    };
   }
 }
 
@@ -231,7 +234,7 @@ export async function studioData(
           .catch(() => ({ invoices: [], invoiceError: "The invoice archive is unavailable." }))
       : { invoices: [], invoiceError: "" },
     ["overview", "tasks"].includes(section) || projectId
-      ? projectTasks(projectId ? projects.filter((project) => project.id === projectId) : projects)
+      ? projectTasks(db, projectId)
       : { tasks: [], taskError: "" },
   ]);
   return {
@@ -249,104 +252,60 @@ export async function studioData(
   };
 }
 
-async function linkTududi(db: StudioDb, project: Project) {
-  if (project.tududi_project_id) return project;
-  if (!process.env.TUDUDI_URL || !process.env.TUDUDI_API_TOKEN)
-    throw new TududiError("Tududi is not configured.");
-  const claim = randomUUID();
-  const accepted = result<Project | null>(
-    await table(db, "projects")
-      .update({ tududi_link_claim: claim })
-      .eq("id", project.id)
-      .is("tududi_project_id", null)
-      .is("tududi_link_claim", null)
-      .select()
-      .maybeSingle(),
-  );
-  if (!accepted)
-    throw new StudioInputError("A task link is already being processed. Refresh the project.");
-  try {
-    const marker = "Studio project: " + project.id;
-    const known = await tududi("/projects?status=all");
-    if (!Array.isArray(known)) throw new TududiError("Tududi returned an unexpected project list.");
-    const matches = known.filter((item) => item?.description === marker);
-    if (matches.length > 1)
-      throw new TududiError("More than one Tududi project uses this Studio ID.");
-    const remote =
-      matches[0] ?? (await tududi("/project", "POST", { name: project.name, description: marker }));
-    if (!Number.isSafeInteger(remote?.id) || remote.id <= 0)
-      throw new TududiError("Tududi did not return a project ID.");
-    return result<Project>(
-      await table(db, "projects")
-        .update({ tududi_project_id: remote.id, tududi_link_claim: null })
-        .eq("id", project.id)
-        .eq("tududi_link_claim", claim)
-        .select(selections.projects!)
-        .single(),
-    );
-  } finally {
-    await table(db, "projects")
-      .update({ tududi_link_claim: null })
-      .eq("id", project.id)
-      .eq("tududi_link_claim", claim);
-  }
-}
-
 export async function taskMutation(
   db: StudioDb,
   data: Record<string, unknown>,
-  action: "create" | "edit" | "done" | "snooze",
+  action: "create" | "edit" | "status" | "snooze",
+  captureId?: string,
 ) {
-  const project = await getProject(db, data.project_id);
-  if (!project.tududi_project_id) throw new StudioInputError("Link this project to Tududi first.");
-  if (action === "create" && project.status === "Archived")
-    throw new StudioInputError("Reopen this project before adding tasks.");
-  const remoteId = project.tududi_project_id;
-  const uid = action === "create" ? "" : field(data.uid, "task ID", 100, true);
-  const path = uid ? "/task/" + encodeURIComponent(uid) : "/task";
-  if (uid) {
-    const task = normalizeTask(await tududi(path));
-    if (task.project_id !== remoteId)
-      throw new StudioInputError("Task does not belong to this project.");
-    if (action === "done") {
-      const completed = await completeTududiTask(task);
-      result(
-        await table(db, "activity").insert({
-          action: "task:done",
-          object_id: completed.uid,
-          project_id: project.id,
-        }),
-      );
-      return completed;
+  const projectId = uuid(data.project_id);
+  if (action === "create") {
+    const children = field(data.subtasks, "subtasks", 4000)
+      .split("\n")
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .map((name) => field(name, "subtask", 240, true));
+    if (children.length > 30) throw new StudioInputError("Add at most 30 subtasks.");
+    const response = await db.rpc("studio_create_task", {
+      target_project: projectId,
+      task_name: field(data.name, "task name", 240, true),
+      task_note: field(data.note, "task description", 8000),
+      task_due_date: date(data.due_date),
+      task_priority: choice(data.priority, priorities, "priority"),
+      task_status: choice(data.status ?? "open", taskStatuses, "task status"),
+      child_names: children,
+      capture_id: captureId ?? null,
+    });
+    if (response.error?.message === "studio_task_project_unavailable") {
+      throw new StudioInputError("Choose an existing project that is not archived.");
     }
+    if (response.error?.message === "studio_task_capture_processed") {
+      throw new StudioInputError("This capture is already processed.");
+    }
+    return { id: result<string>(response), name: String(data.name).trim() };
   }
-  const body =
-    action === "snooze"
-      ? { due_date: date(data.due_date, true) }
-      : {
-          name: field(data.name, "task name", 240, true),
-          note: field(data.note, "task description", 8000),
-          priority: choice(data.priority, priorities, "priority"),
-          due_date: date(data.due_date),
-          project_id: remoteId,
-          ...(action === "create"
-            ? {
-                subtasks: field(data.subtasks, "subtasks", 4000)
-                  .split("\n")
-                  .map((name) => name.trim())
-                  .filter(Boolean)
-                  .map((name) => ({ name: field(name, "subtask", 240, true) })),
-              }
-            : {}),
-        };
-  const saved = normalizeTask(await tududi(path, uid ? "PATCH" : "POST", body));
-  result(
-    await table(db, "activity").insert({
-      action: "task:" + action,
-      object_id: saved.uid,
-      project_id: project.id,
-    }),
-  );
+
+  const taskId = uuid(data.id);
+  const patch =
+    action === "status"
+      ? { status: choice(data.status, taskStatuses, "task status") }
+      : action === "snooze"
+        ? { due_date: date(data.due_date, true) }
+        : {
+            name: field(data.name, "task name", 240, true),
+            note: field(data.note, "task description", 8000),
+            due_date: date(data.due_date),
+            priority: choice(data.priority, priorities, "priority"),
+          };
+  let query = table(db, "tasks").update(patch).eq("id", taskId).eq("project_id", projectId);
+  if (action === "snooze") query = query.neq("status", "completed");
+  const saved = result<TaskRecord | null>(await query.select().maybeSingle());
+  if (!saved)
+    throw new StudioInputError(
+      action === "snooze"
+        ? "Only an unfinished task in this project can be snoozed."
+        : "Task was not found in this project.",
+    );
   return saved;
 }
 
@@ -405,19 +364,8 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
         },
         data.id,
       );
-    case "project": {
-      const project = await save<Project>(db, "projects", projectFields(data), data.id);
-      if (!data.id && process.env.TUDUDI_URL && process.env.TUDUDI_API_TOKEN) {
-        try {
-          return await linkTududi(db, project);
-        } catch {
-          return project;
-        }
-      }
-      return project;
-    }
-    case "project-link":
-      return linkTududi(db, await getProject(db, data.id));
+    case "project":
+      return save<Project>(db, "projects", projectFields(data), data.id);
     case "project-archive":
       return save<Project>(db, "projects", { status: "Archived" }, uuid(data.id));
     case "inbox":
@@ -431,30 +379,28 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
       );
     case "inbox-convert": {
       const id = uuid(data.id);
-      const source = result<InboxItem | null>(
-        await table(db, "inbox").select().eq("id", id).is("processed_at", null).maybeSingle(),
-      );
-      if (!source) throw new StudioInputError("This capture is already processed.");
-      if (data.kind === "note") {
-        return result(
+      const kind = choice(data.kind, ["note", "task"], "capture type");
+      if (kind === "note") {
+        const note = result<string | null>(
           await db.rpc("studio_capture_note", {
             capture_id: id,
             target_project: uuid(data.project_id),
           }),
         );
+        if (!note) throw new StudioInputError("This capture is already processed.");
+        return note;
       }
-      await taskMutation(
+      return taskMutation(
         db,
         {
           project_id: data.project_id,
-          name: field(data.name, "task name", 240, true),
-          note: source.body,
+          name: data.name,
           due_date: data.due_date,
           priority: "medium",
         },
         "create",
+        id,
       );
-      return save(db, "inbox", { processed_at: new Date().toISOString() }, id);
     }
     case "entry": {
       const kind = choice(data.kind, ["note", "milestone", "reference", "time"], "entry type");
@@ -553,8 +499,8 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
       return taskMutation(db, data, "create");
     case "task-edit":
       return taskMutation(db, data, "edit");
-    case "task-done":
-      return taskMutation(db, data, "done");
+    case "task-status":
+      return taskMutation(db, data, "status");
     default:
       throw new StudioInputError("Unknown Studio action.");
   }

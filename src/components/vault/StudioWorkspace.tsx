@@ -10,10 +10,12 @@ import {
   priorities,
   projectStatuses,
   studioSections,
+  taskStatusLabels,
   utcReminderSchedule,
   type Entry,
   type Project,
   type StudioData,
+  type TaskRecord,
 } from "@/lib/studio-model";
 import { Editor, Field, button, studioLink, type Submit } from "./StudioFields";
 
@@ -182,7 +184,8 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
 function Overview(props: ViewProps) {
   const { data, submit, busy } = props;
   const day = todayLabel(data);
-  const tasks = data.tasks.filter(openTask);
+  const activeIds = new Set(data.projects.filter(activeProject).map((project) => project.id));
+  const tasks = data.tasks.filter((task) => activeIds.has(task.project_id) && openTask(task));
   const active = data.projects.filter(activeProject);
   const due = tasks.filter((task) => task.due_date && task.due_date <= day);
   const deadlines = active
@@ -209,7 +212,7 @@ function Overview(props: ViewProps) {
         ) : due.length ? (
           <ul className="space-y-2">
             {due.slice(0, 10).map((task) => (
-              <li key={task.uid} className="text-sm">
+              <li key={task.id} className="text-sm">
                 {task.name} <span className={muted}>· {task.due_date}</span>
               </li>
             ))}
@@ -285,11 +288,11 @@ function TaskEditor({
   project,
   task,
 }: ViewProps & { project?: Project; task?: StudioData["tasks"][number] }) {
-  const eligible = data.projects.filter(
-    (item) => item.tududi_project_id && (task || item.status !== "Archived"),
-  );
-  if ((project && !project.tududi_project_id) || (!project && !eligible.length))
-    return <p className={muted}>Link a Studio project to Tududi to create tasks.</p>;
+  const eligible = data.projects.filter((item) => item.status !== "Archived");
+  if (data.taskError)
+    return <p className={muted}>Tasks will be editable when the database is available.</p>;
+  if (!project && !eligible.length)
+    return <p className={muted}>Create a Studio project to start adding tasks.</p>;
   if (project?.status === "Archived" && !task)
     return <p className={muted}>Reopen this project to add tasks.</p>;
   return (
@@ -301,7 +304,7 @@ function TaskEditor({
       reset={!task}
       hidden={{
         ...(project ? { project_id: project.id } : {}),
-        ...(task ? { uid: task.uid } : {}),
+        ...(task ? { id: task.id } : {}),
       }}
     >
       {!project && (
@@ -314,29 +317,82 @@ function TaskEditor({
         <Field
           name="priority"
           label="Priority"
-          value={task ? priorities[Math.min(task.priority, 2)] : "medium"}
+          value={task?.priority ?? "medium"}
           options={priorities}
         />
       </div>
-      {!task && <Field name="subtasks" label="Subtasks (one per line)" multiline />}
+      {!task && (
+        <>
+          <Field
+            name="status"
+            label="Status"
+            value="open"
+            options={[
+              { value: "open", label: "Open" },
+              { value: "waiting", label: "Waiting" },
+            ]}
+          />
+          <Field name="subtasks" label="Subtasks (one per line)" multiline />
+        </>
+      )}
     </Editor>
   );
 }
 
+function SubtaskCheckbox({
+  task,
+  busy,
+  submit,
+}: {
+  task: TaskRecord;
+  busy: boolean;
+  submit: Submit;
+}) {
+  const [pending, setPending] = useState<boolean | null>(null);
+  const checked = pending ?? !openTask(task);
+
+  async function toggle(complete: boolean) {
+    setPending(complete);
+    try {
+      await submit("task-status", {
+        id: task.id,
+        project_id: task.project_id,
+        status: complete ? "completed" : "open",
+      });
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2">
+      <input
+        type="checkbox"
+        className="size-4 accent-[#2CE3C0]"
+        checked={checked}
+        disabled={busy || pending !== null}
+        onChange={(event) => void toggle(event.target.checked)}
+      />
+      <span className={checked ? "line-through text-neutral-400" : ""}>{task.name}</span>
+    </label>
+  );
+}
+
 function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project }) {
-  const [view, setView] = useState(project ? "Open" : "Today");
+  const [view, setView] = useState("Open");
   const [target, setTarget] = useState(project?.id ?? "");
   const projectId = project?.id ?? target;
   const today = todayLabel(data);
-  const relevant = data.tasks.filter(
-    (task) =>
-      !projectId ||
-      task.project_id === data.projects.find((item) => item.id === projectId)?.tududi_project_id,
+  const archivedIds = new Set(
+    data.projects.filter((item) => item.status === "Archived").map((item) => item.id),
+  );
+  const relevant = data.tasks.filter((task) =>
+    projectId ? task.project_id === projectId : !archivedIds.has(task.project_id),
   );
   const tasks = relevant.filter((task) => {
-    if (view === "Completed") return task.status === 2;
+    if (view === "Completed") return task.status === "completed";
     if (!openTask(task)) return false;
-    if (view === "Waiting") return task.status === 4 || task.is_blocked;
+    if (view === "Waiting") return task.status === "waiting";
     if (view === "Today") return task.due_date === today;
     if (view === "Overdue") return task.due_date && task.due_date < today;
     if (view === "Upcoming") return task.due_date && task.due_date > today;
@@ -346,12 +402,12 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <Section title="Task list">
         {data.taskError && <p className={muted}>{data.taskError}</p>}
-        <div className="flex flex-wrap gap-2" aria-label="Task views">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Task views">
           {["Today", "Upcoming", "Overdue", "Waiting", "Open", "Completed"].map((name) => (
             <button
               type="button"
               key={name}
-              className={button}
+              className={button + " aria-pressed:border-[#2CE3C0] aria-pressed:text-[#2CE3C0]"}
               aria-pressed={view === name}
               onClick={() => setView(name)}
             >
@@ -379,11 +435,9 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
         {tasks.length ? (
           <ul className="divide-y divide-white/10">
             {tasks.map((task) => {
-              const owner = data.projects.find(
-                (item) => item.tududi_project_id === task.project_id,
-              );
+              const owner = data.projects.find((item) => item.id === task.project_id);
               return (
-                <li key={task.uid} className="space-y-2 py-3">
+                <li key={task.id} className="space-y-2 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="font-medium">{task.name}</p>
@@ -391,37 +445,56 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
                         {[
                           !project && owner?.name,
                           task.due_date,
-                          task.is_blocked && "Blocked",
-                          priorities[Math.min(task.priority, 2)],
+                          taskStatusLabels[task.status],
+                          task.priority,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
                       </p>
                     </div>
-                    {openTask(task) && owner && (
+                    <div className="flex flex-wrap gap-2">
+                      {openTask(task) && (
+                        <button
+                          type="button"
+                          className={button}
+                          disabled={busy}
+                          onClick={() =>
+                            void submit("task-status", {
+                              id: task.id,
+                              project_id: task.project_id,
+                              status: task.status === "waiting" ? "open" : "waiting",
+                            })
+                          }
+                        >
+                          {task.status === "waiting" ? "Resume" : "Set waiting"}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className={button}
                         disabled={busy}
                         onClick={() =>
-                          void submit("task-done", { uid: task.uid, project_id: owner.id })
+                          void submit("task-status", {
+                            id: task.id,
+                            project_id: task.project_id,
+                            status: openTask(task) ? "completed" : "open",
+                          })
                         }
                       >
-                        Complete
+                        {openTask(task) ? "Complete" : "Reopen"}
                       </button>
-                    )}
+                    </div>
                   </div>
                   {task.note && <p className={muted}>{task.note}</p>}
-                  {task.subtasks?.length ? (
-                    <ul className="list-disc pl-5 text-sm">
+                  {task.subtasks.length > 0 && (
+                    <ul className="space-y-1 pl-2 text-sm">
                       {task.subtasks.map((item) => (
-                        <li key={item.uid}>
-                          {item.status === 2 ? "Done · " : ""}
-                          {item.name}
+                        <li key={item.id}>
+                          <SubtaskCheckbox task={item} busy={busy} submit={submit} />
                         </li>
                       ))}
                     </ul>
-                  ) : null}
+                  )}
                   {owner && (
                     <details>
                       <summary className="cursor-pointer text-sm">Edit task</summary>
@@ -657,23 +730,6 @@ function ProjectDetail(props: ViewProps & { project: Project; download: Download
             <p className="whitespace-pre-wrap text-sm">{project.deliverables}</p>
           )}
           <p>Next action · {nextAction(project, data.tasks) || "None set"}</p>
-          <p className={muted}>
-            {project.tududi_project_id
-              ? "Tududi linked"
-              : project.tududi_link_claim
-                ? "Tududi link in progress"
-                : "Tududi link pending"}
-          </p>
-          {!project.tududi_project_id && (
-            <button
-              type="button"
-              className={button}
-              disabled={busy || !!project.tududi_link_claim}
-              onClick={() => void submit("project-link", { id: project.id })}
-            >
-              Retry Tududi link
-            </button>
-          )}
           <Exports project={project} download={props.download} />
           <details>
             <summary className="cursor-pointer text-sm">Edit project</summary>
@@ -1046,7 +1102,7 @@ function Inbox({ data, submit, busy }: ViewProps) {
                         name: "project_id",
                         label: "Project",
                         options: projectOptions(
-                          data.projects.filter((project) => project.tududi_project_id),
+                          data.projects.filter((project) => project.status !== "Archived"),
                         ),
                         required: true,
                       },
@@ -1358,7 +1414,7 @@ function SettingsView({ data, submit, busy, download }: ViewProps & { download: 
       <Section title="Backups">
         <p className={muted}>
           The backup contains private records and invoice data. Store it securely. Download private
-          files and back up Tududi separately.
+          files separately.
         </p>
         <button type="button" className={button} onClick={() => void download("backup=1")}>
           Download Studio backup
