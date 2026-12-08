@@ -87,6 +87,9 @@ export default defineConfig({
     nitro({
       defaultPreset:
         process.env.NITRO_PRESET || (process.env.VERCEL ? "vercel" : "vercel"),
+      ...(process.env.STUDIO_DIGEST_CRON
+        ? { vercel: { config: { version: 3, crons: [{ path: "/api/studio-digest", schedule: process.env.STUDIO_DIGEST_CRON }] } } }
+        : {}),
     }),
     viteReact(),
   ],

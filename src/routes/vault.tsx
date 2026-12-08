@@ -8,16 +8,17 @@ import {
   Image as ImageIcon,
   FileText,
   PanelsTopLeft,
-  Receipt,
   LogOut,
   ExternalLink,
   Lock,
   Key,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { studioSections } from "@/lib/studio-model";
 
 export const Route = createFileRoute("/vault")({
   component: VaultLayout,
+  head: () => ({ meta: [{ name: "robots", content: "noindex, nofollow" }] }),
 });
 
 interface VaultSession {
@@ -115,7 +116,7 @@ function VaultLayout() {
                 Studio Vault Gate
               </h1>
               <p className="text-xs text-neutral-400 leading-relaxed">
-                Sign in to manage and publish your portfolio.
+                Sign in to manage your website and Studio.
               </p>
             </div>
 
@@ -182,101 +183,58 @@ function VaultLayout() {
     );
   }
 
-  // 4 Menus on top of Vault as requested:
-  // menu1: Invoice
-  // menu2: Blog
-  // menu3: Pages (formerly Projects)
-  // menu4: Media (formerly Assets)
-  const navTabs = [
-    { label: "Invoice", path: "/vault/invoices", icon: Receipt },
+  const isStudio = pathname === "/vault/invoices" || pathname.startsWith("/vault/studio");
+  const websiteTabs = [
     { label: "Blog", path: "/vault/blog", icon: FileText },
     { label: "Pages", path: "/vault/pages", icon: FolderTree },
     { label: "Site Content", path: "/vault/site-content", icon: PanelsTopLeft },
     { label: "Media", path: "/vault/media", icon: ImageIcon },
-  ];
+  ] as const;
+  const navLink =
+    "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm text-neutral-300 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2CE3C0] aria-[current=page]:bg-[#2CE3C0] aria-[current=page]:text-black";
 
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col selection:bg-[#2CE3C0] selection:text-black">
-      {/* Top Vault Bar */}
-      <header className="border-b border-white/10 bg-[#0F0F0F]/90 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <Link to={"/vault/pages" as any} className="flex items-center gap-3 group">
-              <Logo className="h-5 w-auto text-white group-hover:text-[#2CE3C0] transition-colors" />
-              <span className="text-xs font-mono uppercase tracking-widest text-[#2CE3C0] bg-[#2CE3C0]/10 px-2.5 py-0.5 rounded border border-[#2CE3C0]/20 font-bold">
-                VAULT
-              </span>
+      <header className="border-b border-white/10 bg-[#0F0F0F]/95">
+        <a href="#vault-workspace" className="sr-only focus:not-sr-only focus:p-3">Skip to workspace</a>
+        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
+          <div className="flex items-center gap-2 sm:gap-5">
+            <Link to="/vault/pages" aria-label="Vault home" className="hidden sm:block">
+              <Logo className="h-5 w-auto text-white" />
             </Link>
-
-            {/* 4 Top Menus */}
-            <nav className="hidden md:flex items-center gap-1.5">
-              {navTabs.map((tab) => {
-                const Icon = tab.icon;
-                const active = pathname.startsWith(tab.path);
-                return (
-                  <Link
-                    key={tab.path}
-                    to={tab.path as any}
-                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs transition-all ${
-                      active
-                        ? "bg-[#2CE3C0] text-black shadow-[0_0_12px_rgba(44,227,192,0.3)] font-semibold"
-                        : "text-neutral-400 hover:text-white hover:bg-white/5"
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{tab.label}</span>
-                  </Link>
-                );
-              })}
+            <nav aria-label="Workspaces" className="flex gap-1">
+              <Link to="/vault/pages" aria-current={!isStudio ? "page" : undefined} className={navLink}>Website</Link>
+              <Link to="/vault/studio/$section" params={{ section: "overview" }}
+                aria-current={isStudio ? "page" : undefined} className={navLink}>Studio</Link>
             </nav>
           </div>
-
-          {/* Right Status & Logout */}
-          <div className="flex items-center gap-3">
-            <Link
-              to="/"
-              target="_blank"
-              className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/10 text-xs text-neutral-400 hover:text-white transition-colors"
-            >
-              <span>Live Site</span>
-              <ExternalLink className="w-3 h-3" />
-            </Link>
-
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 text-xs text-neutral-400 hover:text-white hover:border-red-500/40 hover:bg-red-500/10 transition-all cursor-pointer"
-              title="Lock Vault"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Lock Vault</span>
+          <div className="flex items-center gap-2">
+            <div className="hidden sm:block">
+              <Link to="/" className={navLink}>
+                Live Site <ExternalLink aria-hidden="true" className="size-3" />
+              </Link>
+            </div>
+            <button type="button" onClick={handleLogout} className={navLink} aria-label="Lock Vault" title="Lock Vault">
+              <LogOut aria-hidden="true" className="size-4" /> <span className="hidden sm:inline">Lock Vault</span>
             </button>
           </div>
         </div>
-
-        {/* Mobile Tab Bar */}
-        <div className="md:hidden flex items-center justify-around border-t border-white/5 px-2 py-2">
-          {navTabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = pathname.startsWith(tab.path);
-            return (
-              <Link
-                key={tab.path}
-                to={tab.path as any}
-                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs transition-colors ${
-                  active ? "bg-[#2CE3C0] text-black font-semibold" : "text-neutral-400"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-              </Link>
-            );
-          })}
-        </div>
+        <nav aria-label={isStudio ? "Studio navigation" : "Website navigation"}
+          className="mx-auto flex max-w-7xl flex-wrap gap-1 border-t border-white/5 px-4 py-2 sm:px-6">
+          {isStudio ? studioSections.map(([section, label]) => (
+            <Link key={section} to="/vault/studio/$section" params={{ section }} className={navLink}
+              aria-current={pathname.startsWith("/vault/studio/" + section) || (section === "finance" && pathname === "/vault/invoices") ? "page" : undefined}>
+              {label}
+            </Link>
+          )) : websiteTabs.map(({ path, label, icon: Icon }) => (
+            <Link key={path} to={path} className={navLink} aria-current={pathname === path ? "page" : undefined}>
+              <Icon aria-hidden="true" className="size-4" /> {label}
+            </Link>
+          ))}
+        </nav>
       </header>
-
-      {/* Main Vault Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-8">
-        <PublishStatus><Outlet /></PublishStatus>
+      <main id="vault-workspace" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-8">
+        {isStudio ? <Outlet /> : <PublishStatus><Outlet /></PublishStatus>}
       </main>
     </div>
   );

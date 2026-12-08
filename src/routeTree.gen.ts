@@ -31,6 +31,10 @@ import { Route as ApiContactRouteImport } from './routes/api.contact'
 import { Route as ApiContentRouteImport } from './routes/api.content'
 import { Route as ApiMediaCleanupRouteImport } from './routes/api.media-cleanup'
 import { Route as ApiPrivateContentRouteImport } from './routes/api.private-content'
+import { Route as ApiStudioRouteImport } from './routes/api.studio'
+import { Route as ApiStudioDigestRouteImport } from './routes/api.studio-digest'
+import { Route as ApiStudioExportRouteImport } from './routes/api.studio-export'
+import { Route as ApiStudioTelegramRouteImport } from './routes/api.studio-telegram'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as VaultIndexRouteImport } from './routes/vault.index'
@@ -39,9 +43,14 @@ import { Route as VaultInvoicesRouteImport } from './routes/vault.invoices'
 import { Route as VaultMediaRouteImport } from './routes/vault.media'
 import { Route as VaultPagesRouteImport } from './routes/vault.pages'
 import { Route as VaultSiteContentRouteImport } from './routes/vault.site-content'
+import { Route as VaultStudioRouteImport } from './routes/vault.studio'
 import { Route as DisciplineSpecialtyIndexRouteImport } from './routes/$discipline.$specialty.index'
+import { Route as VaultStudioIndexRouteImport } from './routes/vault.studio.index'
+import { Route as VaultStudioSectionRouteImport } from './routes/vault.studio.$section'
 import { Route as DisciplineSpecialtyProjectIndexRouteImport } from './routes/$discipline.$specialty.$project.index'
 import { Route as DisciplineSpecialtyProjectPhotoIdRouteImport } from './routes/$discipline.$specialty.$project.$photoId'
+import { Route as VaultStudioFinanceInvoicesRouteImport } from './routes/vault.studio.finance.invoices'
+import { Route as VaultStudioProjectsProjectIdRouteImport } from './routes/vault.studio.projects.$projectId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -153,6 +162,26 @@ const ApiPrivateContentRoute = ApiPrivateContentRouteImport.update({
   path: '/api/private-content',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStudioRoute = ApiStudioRouteImport.update({
+  id: '/api/studio',
+  path: '/api/studio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStudioDigestRoute = ApiStudioDigestRouteImport.update({
+  id: '/api/studio-digest',
+  path: '/api/studio-digest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStudioExportRoute = ApiStudioExportRouteImport.update({
+  id: '/api/studio-export',
+  path: '/api/studio-export',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiStudioTelegramRoute = ApiStudioTelegramRouteImport.update({
+  id: '/api/studio-telegram',
+  path: '/api/studio-telegram',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogIndexRoute = BlogIndexRouteImport.update({
   id: '/blog/',
   path: '/blog/',
@@ -193,12 +222,27 @@ const VaultSiteContentRoute = VaultSiteContentRouteImport.update({
   path: '/site-content',
   getParentRoute: () => VaultRoute,
 } as any)
+const VaultStudioRoute = VaultStudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => VaultRoute,
+} as any)
 const DisciplineSpecialtyIndexRoute =
   DisciplineSpecialtyIndexRouteImport.update({
     id: '/$discipline/$specialty/',
     path: '/$discipline/$specialty/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const VaultStudioIndexRoute = VaultStudioIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => VaultStudioRoute,
+} as any)
+const VaultStudioSectionRoute = VaultStudioSectionRouteImport.update({
+  id: '/$section',
+  path: '/$section',
+  getParentRoute: () => VaultStudioRoute,
+} as any)
 const DisciplineSpecialtyProjectIndexRoute =
   DisciplineSpecialtyProjectIndexRouteImport.update({
     id: '/$discipline/$specialty/$project/',
@@ -210,6 +254,18 @@ const DisciplineSpecialtyProjectPhotoIdRoute =
     id: '/$discipline/$specialty/$project/$photoId',
     path: '/$discipline/$specialty/$project/$photoId',
     getParentRoute: () => rootRouteImport,
+  } as any)
+const VaultStudioFinanceInvoicesRoute =
+  VaultStudioFinanceInvoicesRouteImport.update({
+    id: '/finance/invoices',
+    path: '/finance/invoices',
+    getParentRoute: () => VaultStudioRoute,
+  } as any)
+const VaultStudioProjectsProjectIdRoute =
+  VaultStudioProjectsProjectIdRouteImport.update({
+    id: '/projects/$projectId',
+    path: '/projects/$projectId',
+    getParentRoute: () => VaultStudioRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -233,18 +289,27 @@ export interface FileRoutesByFullPath {
   '/api/content': typeof ApiContentRoute
   '/api/media-cleanup': typeof ApiMediaCleanupRoute
   '/api/private-content': typeof ApiPrivateContentRoute
+  '/api/studio': typeof ApiStudioRoute
+  '/api/studio-digest': typeof ApiStudioDigestRoute
+  '/api/studio-export': typeof ApiStudioExportRoute
+  '/api/studio-telegram': typeof ApiStudioTelegramRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/vault/blog': typeof VaultBlogRoute
   '/vault/invoices': typeof VaultInvoicesRoute
   '/vault/media': typeof VaultMediaRoute
   '/vault/pages': typeof VaultPagesRoute
   '/vault/site-content': typeof VaultSiteContentRoute
+  '/vault/studio': typeof VaultStudioRouteWithChildren
   '/$discipline/': typeof DisciplineIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/vault/': typeof VaultIndexRoute
+  '/vault/studio/$section': typeof VaultStudioSectionRoute
   '/$discipline/$specialty/': typeof DisciplineSpecialtyIndexRoute
+  '/vault/studio/': typeof VaultStudioIndexRoute
   '/$discipline/$specialty/$project/$photoId': typeof DisciplineSpecialtyProjectPhotoIdRoute
+  '/vault/studio/finance/invoices': typeof VaultStudioFinanceInvoicesRoute
+  '/vault/studio/projects/$projectId': typeof VaultStudioProjectsProjectIdRoute
   '/$discipline/$specialty/$project/': typeof DisciplineSpecialtyProjectIndexRoute
 }
 export interface FileRoutesByTo {
@@ -266,6 +331,10 @@ export interface FileRoutesByTo {
   '/api/content': typeof ApiContentRoute
   '/api/media-cleanup': typeof ApiMediaCleanupRoute
   '/api/private-content': typeof ApiPrivateContentRoute
+  '/api/studio': typeof ApiStudioRoute
+  '/api/studio-digest': typeof ApiStudioDigestRoute
+  '/api/studio-export': typeof ApiStudioExportRoute
+  '/api/studio-telegram': typeof ApiStudioTelegramRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/vault/blog': typeof VaultBlogRoute
   '/vault/invoices': typeof VaultInvoicesRoute
@@ -276,8 +345,12 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/blog': typeof BlogIndexRoute
   '/vault': typeof VaultIndexRoute
+  '/vault/studio/$section': typeof VaultStudioSectionRoute
   '/$discipline/$specialty': typeof DisciplineSpecialtyIndexRoute
+  '/vault/studio': typeof VaultStudioIndexRoute
   '/$discipline/$specialty/$project/$photoId': typeof DisciplineSpecialtyProjectPhotoIdRoute
+  '/vault/studio/finance/invoices': typeof VaultStudioFinanceInvoicesRoute
+  '/vault/studio/projects/$projectId': typeof VaultStudioProjectsProjectIdRoute
   '/$discipline/$specialty/$project': typeof DisciplineSpecialtyProjectIndexRoute
 }
 export interface FileRoutesById {
@@ -302,18 +375,27 @@ export interface FileRoutesById {
   '/api/content': typeof ApiContentRoute
   '/api/media-cleanup': typeof ApiMediaCleanupRoute
   '/api/private-content': typeof ApiPrivateContentRoute
+  '/api/studio': typeof ApiStudioRoute
+  '/api/studio-digest': typeof ApiStudioDigestRoute
+  '/api/studio-export': typeof ApiStudioExportRoute
+  '/api/studio-telegram': typeof ApiStudioTelegramRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/vault/blog': typeof VaultBlogRoute
   '/vault/invoices': typeof VaultInvoicesRoute
   '/vault/media': typeof VaultMediaRoute
   '/vault/pages': typeof VaultPagesRoute
   '/vault/site-content': typeof VaultSiteContentRoute
+  '/vault/studio': typeof VaultStudioRouteWithChildren
   '/$discipline/': typeof DisciplineIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/vault/': typeof VaultIndexRoute
+  '/vault/studio/$section': typeof VaultStudioSectionRoute
   '/$discipline/$specialty/': typeof DisciplineSpecialtyIndexRoute
+  '/vault/studio/': typeof VaultStudioIndexRoute
   '/$discipline/$specialty/$project/$photoId': typeof DisciplineSpecialtyProjectPhotoIdRoute
+  '/vault/studio/finance/invoices': typeof VaultStudioFinanceInvoicesRoute
+  '/vault/studio/projects/$projectId': typeof VaultStudioProjectsProjectIdRoute
   '/$discipline/$specialty/$project/': typeof DisciplineSpecialtyProjectIndexRoute
 }
 export interface FileRouteTypes {
@@ -339,18 +421,27 @@ export interface FileRouteTypes {
     | '/api/content'
     | '/api/media-cleanup'
     | '/api/private-content'
+    | '/api/studio'
+    | '/api/studio-digest'
+    | '/api/studio-export'
+    | '/api/studio-telegram'
     | '/blog/$slug'
     | '/vault/blog'
     | '/vault/invoices'
     | '/vault/media'
     | '/vault/pages'
     | '/vault/site-content'
+    | '/vault/studio'
     | '/$discipline/'
     | '/admin/'
     | '/blog/'
     | '/vault/'
+    | '/vault/studio/$section'
     | '/$discipline/$specialty/'
+    | '/vault/studio/'
     | '/$discipline/$specialty/$project/$photoId'
+    | '/vault/studio/finance/invoices'
+    | '/vault/studio/projects/$projectId'
     | '/$discipline/$specialty/$project/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -372,6 +463,10 @@ export interface FileRouteTypes {
     | '/api/content'
     | '/api/media-cleanup'
     | '/api/private-content'
+    | '/api/studio'
+    | '/api/studio-digest'
+    | '/api/studio-export'
+    | '/api/studio-telegram'
     | '/blog/$slug'
     | '/vault/blog'
     | '/vault/invoices'
@@ -382,8 +477,12 @@ export interface FileRouteTypes {
     | '/admin'
     | '/blog'
     | '/vault'
+    | '/vault/studio/$section'
     | '/$discipline/$specialty'
+    | '/vault/studio'
     | '/$discipline/$specialty/$project/$photoId'
+    | '/vault/studio/finance/invoices'
+    | '/vault/studio/projects/$projectId'
     | '/$discipline/$specialty/$project'
   id:
     | '__root__'
@@ -407,18 +506,27 @@ export interface FileRouteTypes {
     | '/api/content'
     | '/api/media-cleanup'
     | '/api/private-content'
+    | '/api/studio'
+    | '/api/studio-digest'
+    | '/api/studio-export'
+    | '/api/studio-telegram'
     | '/blog/$slug'
     | '/vault/blog'
     | '/vault/invoices'
     | '/vault/media'
     | '/vault/pages'
     | '/vault/site-content'
+    | '/vault/studio'
     | '/$discipline/'
     | '/admin/'
     | '/blog/'
     | '/vault/'
+    | '/vault/studio/$section'
     | '/$discipline/$specialty/'
+    | '/vault/studio/'
     | '/$discipline/$specialty/$project/$photoId'
+    | '/vault/studio/finance/invoices'
+    | '/vault/studio/projects/$projectId'
     | '/$discipline/$specialty/$project/'
   fileRoutesById: FileRoutesById
 }
@@ -439,6 +547,10 @@ export interface RootRouteChildren {
   ApiContentRoute: typeof ApiContentRoute
   ApiMediaCleanupRoute: typeof ApiMediaCleanupRoute
   ApiPrivateContentRoute: typeof ApiPrivateContentRoute
+  ApiStudioRoute: typeof ApiStudioRoute
+  ApiStudioDigestRoute: typeof ApiStudioDigestRoute
+  ApiStudioExportRoute: typeof ApiStudioExportRoute
+  ApiStudioTelegramRoute: typeof ApiStudioTelegramRoute
   BlogSlugRoute: typeof BlogSlugRoute
   DisciplineIndexRoute: typeof DisciplineIndexRoute
   BlogIndexRoute: typeof BlogIndexRoute
@@ -603,6 +715,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPrivateContentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/studio': {
+      id: '/api/studio'
+      path: '/api/studio'
+      fullPath: '/api/studio'
+      preLoaderRoute: typeof ApiStudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/studio-digest': {
+      id: '/api/studio-digest'
+      path: '/api/studio-digest'
+      fullPath: '/api/studio-digest'
+      preLoaderRoute: typeof ApiStudioDigestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/studio-export': {
+      id: '/api/studio-export'
+      path: '/api/studio-export'
+      fullPath: '/api/studio-export'
+      preLoaderRoute: typeof ApiStudioExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/studio-telegram': {
+      id: '/api/studio-telegram'
+      path: '/api/studio-telegram'
+      fullPath: '/api/studio-telegram'
+      preLoaderRoute: typeof ApiStudioTelegramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog/': {
       id: '/blog/'
       path: '/blog'
@@ -659,12 +799,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VaultSiteContentRouteImport
       parentRoute: typeof VaultRoute
     }
+    '/vault/studio': {
+      id: '/vault/studio'
+      path: '/studio'
+      fullPath: '/vault/studio'
+      preLoaderRoute: typeof VaultStudioRouteImport
+      parentRoute: typeof VaultRoute
+    }
     '/$discipline/$specialty/': {
       id: '/$discipline/$specialty/'
       path: '/$discipline/$specialty'
       fullPath: '/$discipline/$specialty/'
       preLoaderRoute: typeof DisciplineSpecialtyIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/vault/studio/': {
+      id: '/vault/studio/'
+      path: '/'
+      fullPath: '/vault/studio/'
+      preLoaderRoute: typeof VaultStudioIndexRouteImport
+      parentRoute: typeof VaultStudioRoute
+    }
+    '/vault/studio/$section': {
+      id: '/vault/studio/$section'
+      path: '/$section'
+      fullPath: '/vault/studio/$section'
+      preLoaderRoute: typeof VaultStudioSectionRouteImport
+      parentRoute: typeof VaultStudioRoute
     }
     '/$discipline/$specialty/$project/': {
       id: '/$discipline/$specialty/$project/'
@@ -679,6 +840,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/$discipline/$specialty/$project/$photoId'
       preLoaderRoute: typeof DisciplineSpecialtyProjectPhotoIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/vault/studio/finance/invoices': {
+      id: '/vault/studio/finance/invoices'
+      path: '/finance/invoices'
+      fullPath: '/vault/studio/finance/invoices'
+      preLoaderRoute: typeof VaultStudioFinanceInvoicesRouteImport
+      parentRoute: typeof VaultStudioRoute
+    }
+    '/vault/studio/projects/$projectId': {
+      id: '/vault/studio/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/vault/studio/projects/$projectId'
+      preLoaderRoute: typeof VaultStudioProjectsProjectIdRouteImport
+      parentRoute: typeof VaultStudioRoute
     }
   }
 }
@@ -701,12 +876,31 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface VaultStudioRouteChildren {
+  VaultStudioSectionRoute: typeof VaultStudioSectionRoute
+  VaultStudioIndexRoute: typeof VaultStudioIndexRoute
+  VaultStudioFinanceInvoicesRoute: typeof VaultStudioFinanceInvoicesRoute
+  VaultStudioProjectsProjectIdRoute: typeof VaultStudioProjectsProjectIdRoute
+}
+
+const VaultStudioRouteChildren: VaultStudioRouteChildren = {
+  VaultStudioSectionRoute: VaultStudioSectionRoute,
+  VaultStudioIndexRoute: VaultStudioIndexRoute,
+  VaultStudioFinanceInvoicesRoute: VaultStudioFinanceInvoicesRoute,
+  VaultStudioProjectsProjectIdRoute: VaultStudioProjectsProjectIdRoute,
+}
+
+const VaultStudioRouteWithChildren = VaultStudioRoute._addFileChildren(
+  VaultStudioRouteChildren,
+)
+
 interface VaultRouteChildren {
   VaultBlogRoute: typeof VaultBlogRoute
   VaultInvoicesRoute: typeof VaultInvoicesRoute
   VaultMediaRoute: typeof VaultMediaRoute
   VaultPagesRoute: typeof VaultPagesRoute
   VaultSiteContentRoute: typeof VaultSiteContentRoute
+  VaultStudioRoute: typeof VaultStudioRouteWithChildren
   VaultIndexRoute: typeof VaultIndexRoute
 }
 
@@ -716,6 +910,7 @@ const VaultRouteChildren: VaultRouteChildren = {
   VaultMediaRoute: VaultMediaRoute,
   VaultPagesRoute: VaultPagesRoute,
   VaultSiteContentRoute: VaultSiteContentRoute,
+  VaultStudioRoute: VaultStudioRouteWithChildren,
   VaultIndexRoute: VaultIndexRoute,
 }
 
@@ -738,6 +933,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiContentRoute: ApiContentRoute,
   ApiMediaCleanupRoute: ApiMediaCleanupRoute,
   ApiPrivateContentRoute: ApiPrivateContentRoute,
+  ApiStudioRoute: ApiStudioRoute,
+  ApiStudioDigestRoute: ApiStudioDigestRoute,
+  ApiStudioExportRoute: ApiStudioExportRoute,
+  ApiStudioTelegramRoute: ApiStudioTelegramRoute,
   BlogSlugRoute: BlogSlugRoute,
   DisciplineIndexRoute: DisciplineIndexRoute,
   BlogIndexRoute: BlogIndexRoute,

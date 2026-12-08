@@ -6,14 +6,15 @@ import { loadRequestPublishedSnapshot, withRequestPublishedSnapshot, type Publis
 import { withRequestLocale } from "./lib/locale-request.server";
 
 const publishedContentMiddleware = createMiddleware().server(async ({ next }) => {
-  if (new URL(getRequest().url).pathname.startsWith("/api/")) return next();
+  const pathname = new URL(getRequest().url).pathname;
+  if (pathname.startsWith("/api/") || /^\/vault\/studio(?:\/|$)/.test(pathname)) return next();
   let snapshot: PublishedSnapshot | undefined;
   try {
     snapshot = await loadRequestPublishedSnapshot();
   } catch (error) {
     console.error("Could not load published content for SSR:", error);
   }
-  return withRequestLocale(new URL(getRequest().url).pathname, () =>
+  return withRequestLocale(pathname, () =>
     withRequestPublishedSnapshot(snapshot, () => next()),
   );
 });

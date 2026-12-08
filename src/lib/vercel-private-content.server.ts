@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from "@vercel/blob";
 import type { BankInfo, InvoiceData } from "@/types/invoice";
 import { blobCredentials } from "./blob-credentials.server";
@@ -70,4 +71,35 @@ export async function saveVercelPrivateContent(data: PrivateVaultData, expectedR
     throw error;
   }
   return revision;
+}
+
+// Enable only after the legacy archive has been backed up and reconciled against PostgreSQL.
+export async function readInvoiceArchive(): Promise<PrivateVaultSnapshot | null> {
+  if (process.env.STUDIO_INVOICES_DATABASE !== "1") return readVercelPrivateContent();
+  const { data, error } = await invoiceDatabase().from("studio_invoice_archive").select("revision,data").eq("id", 1).maybeSingle();
+  if (error) throw new Error("Invoice archive database read failed.");
+  if (!data) throw new Error("The verified PostgreSQL invoice archive is missing.");
+  validatePrivateData(data.data);
+  return { revision: data.revision, data: data.data };
+}
+
+export async function saveInvoiceArchive(data: PrivateVaultData, expectedRevision: number) {
+  if (process.env.STUDIO_INVOICES_DATABASE !== "1") return saveVercelPrivateContent(data, expectedRevision);
+  validatePrivateData(data);
+  const archive = invoiceDatabase().from("studio_invoice_archive");
+  const revision = expectedRevision + 1;
+  const payload = { revision, data };
+  const response = await archive.update(payload).eq("id", 1).eq("revision", expectedRevision).select("revision").maybeSingle();
+  if (response.error?.code === "23505" || (!response.error && !response.data)) {
+    throw new Error("Newer private Vault changes exist. Reload before saving.");
+  }
+  if (response.error) throw new Error("Invoice archive database write failed.");
+  return revision;
+}
+
+function invoiceDatabase() {
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("Invoice archive database is not configured.");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }

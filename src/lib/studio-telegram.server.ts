@@ -1,0 +1,593 @@
+import { timingSafeEqual } from "node:crypto";
+import { sendTelegram } from "./telegram-api.server";
+import {
+  activeProject,
+  financeTotals,
+  localDay,
+  nextAction,
+  nextWeekday,
+  openTask,
+  type Project,
+  type Task,
+  type Transaction,
+} from "./studio-model";
+import { signStudioExport, studioExport, type ExportFormat } from "./studio-export.server";
+import {
+  getSettings,
+  invoiceSummaries,
+  projectTasks,
+  result,
+  stagePayment,
+  studioRows,
+  studioWrite,
+  table,
+  takeRateLimit,
+  taskMutation,
+  type StudioDb,
+} from "./studio.server";
+import { StudioInputError, date, uuid } from "./studio-validation";
+import { TududiError } from "./tududi.server";
+
+export function sameSecret(expected: string | undefined, supplied: string | null) {
+  if (!expected || !supplied) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(supplied);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function telegram() {
+  const token = process.env.STUDIO_TELEGRAM_BOT_TOKEN;
+  const chat = process.env.STUDIO_TELEGRAM_CHAT_ID;
+  if (!token || !chat) throw new StudioInputError("Studio Telegram is not configured.");
+  return { token, chat };
+}
+
+export function telegramOwner(from: unknown, chat: unknown, type: unknown) {
+  return (
+    type === "private" &&
+    typeof from === "number" &&
+    typeof chat === "number" &&
+    String(from) === process.env.STUDIO_TELEGRAM_USER_ID &&
+    String(chat) === process.env.STUDIO_TELEGRAM_CHAT_ID
+  );
+}
+
+const showTasks = (list: Task[]) =>
+  list.length
+    ? list
+        .slice(0, 22)
+        .map((task) => "• " + task.name + (task.due_date ? " (" + task.due_date + ")" : ""))
+        .join("\n") + (list.length > 22 ? "\n+" + (list.length - 22) + " more in Studio" : "")
+    : "No matching tasks.";
+
+function uniqueMatch<T>(rows: T[], query: string, name: (row: T) => string, noun: string) {
+  if (!query.trim()) throw new StudioInputError("Enter a " + noun + " name.");
+  const normalize = (text: string) => text.normalize("NFKC").trim().toLocaleLowerCase();
+  const target = normalize(query);
+  const exact = rows.filter((row) => normalize(name(row)) === target);
+  const matches = exact.length
+    ? exact
+    : rows.filter((row) => normalize(name(row)).includes(target));
+  if (matches.length === 1) return matches[0];
+  if (matches.length)
+    throw new StudioInputError("Which " + noun + "? " + matches.slice(0, 8).map(name).join(" · "));
+  throw new StudioInputError("Could not find that " + noun + ".");
+}
+
+const help = [
+  "/today, /overdue, /projects, /project NAME, /next",
+  "/finance PROJECT, /invoice NUMBER",
+  "/add PROJECT | TITLE | YYYY-MM-DD, /done TASK",
+  "/expense PROJECT | AMOUNT CURRENCY | DESCRIPTION",
+  "/income PROJECT | AMOUNT CURRENCY | DESCRIPTION",
+  "/undo requests cancellation of the latest Telegram transaction",
+  "/export PROJECT pdf (or html), /capture NOTE",
+].join("\n");
+
+export async function telegramCommand(db: StudioDb, message: string) {
+  if (message.length > 4000) throw new StudioInputError("Send a shorter message.");
+  let input = message.trim();
+  const persianDigits = "۰۱۲۳۴۵۶۷۸۹";
+  input = input.replace(/[۰-۹]/g, (digit) => String(persianDigits.indexOf(digit)));
+  const aliases: [RegExp, string][] = [
+    [/^وضعیت پروژه\s+([^؟]+)؟?$/u, "/project $1"],
+    [/^کار امروز$/u, "/today"],
+    [/^برای\s+(.+?)\s+کار اضافه کن[:：]\s*(.+)$/u, "/add $1 | $2"],
+    [/^کار\s+(.+?)\s+انجام شد$/u, "/done $1"],
+    [/^خروجی\s+(.+?)\s+(pdf|html)$/iu, "/export $1 $2"],
+    [/^از\s+(.+?)\s+([\d,٬]+)\s+(تومان|ریال)\s+دریافت کردم[.؟]?$/u, "/income $1 | $2 $3"],
+    [/^what is the (?:current )?status of (.+?)\??$/i, "/project $1"],
+    [/^add a task to (.+?):\s*(.+)$/i, "/add $1 | $2"],
+    [
+      /^for (.+?),\s*(.+?)\s+due (\d{4}-\d{2}-\d{2}|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\.?$/i,
+      "/add $1 | $2 | $3",
+    ],
+    [/^i finished (?:the )?(.+?)\.?$/i, "/done $1"],
+    [/^i received ([\d,.]+)\s+(Toman|Rial|[A-Z]{3}) from (.+?)\.?$/i, "/income $3 | $1 $2"],
+    [/^export (.+?)\s+as\s+(pdf|html)\.?$/i, "/export $1 $2"],
+  ];
+  for (const [pattern, command] of aliases) {
+    if (pattern.test(input)) {
+      input = input.replace(pattern, command);
+      break;
+    }
+  }
+  const match = /^\/(\w+)(?:@\w+)?(?:\s+([\s\S]*))?$/.exec(input);
+  if (!match || match[1] === "help" || match[1] === "start") return { text: help };
+  const [, command, raw = ""] = match;
+  if (command === "capture") {
+    await studioWrite(db, "inbox", { body: raw });
+    return { text: "Saved to Inbox." };
+  }
+  const [projects, settings] = await Promise.all([
+    studioRows<Project>(db, "projects"),
+    getSettings(db),
+  ]);
+  const projectFor = (value: string) =>
+    uniqueMatch(projects, value, (project) => project.name, "project");
+  const today = localDay(settings.timezone);
+  const tasksFor = async (source = projects) => {
+    const state = await projectTasks(source);
+    if (state.taskError) throw new TududiError(state.taskError);
+    return state.tasks;
+  };
+  switch (command) {
+    case "projects":
+      return {
+        text:
+          projects
+            .filter(activeProject)
+            .map((project) => project.name + " · " + project.status)
+            .join("\n") || "No active projects.",
+      };
+    case "project": {
+      const project = projectFor(raw);
+      const state = await projectTasks([project]);
+      return {
+        text: [
+          project.name,
+          project.status,
+          project.deadline && "Deadline: " + project.deadline,
+          "Next: " + (nextAction(project, state.tasks) || "—"),
+          state.taskError,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      };
+    }
+    case "next": {
+      const state = await projectTasks(projects);
+      return {
+        text:
+          [
+            ...projects
+              .filter(activeProject)
+              .sort((a, b) => Number(b.priority === "high") - Number(a.priority === "high"))
+              .map((project) => project.name + ": " + (nextAction(project, state.tasks) || "—")),
+            state.taskError,
+          ]
+            .filter(Boolean)
+            .join("\n") || "No active projects.",
+      };
+    }
+    case "today":
+    case "overdue": {
+      const tasks = (await tasksFor()).filter(openTask);
+      const overdue = tasks.filter((task) => task.due_date && task.due_date < today);
+      return {
+        text:
+          command === "overdue"
+            ? showTasks(overdue)
+            : "Due today\n" +
+              showTasks(tasks.filter((task) => task.due_date === today)) +
+              "\n\nOverdue\n" +
+              showTasks(overdue),
+      };
+    }
+    case "finance": {
+      const project = projectFor(raw);
+      const transactions = await studioRows<Transaction>(db, "transactions", project.id);
+      const invoices = (await invoiceSummaries(db, transactions, today)).filter(
+        (item) => item.project_id === project.id,
+      );
+      return {
+        text: [
+          project.name,
+          "Contract: " + project.contract_amount + " " + project.currency,
+          ...financeTotals(transactions).map(
+            (total) =>
+              total.currency +
+              " · Received " +
+              total.income +
+              " · Expenses " +
+              total.expense +
+              " · Net " +
+              total.net +
+              " · Expected " +
+              total.expected,
+          ),
+          ...invoices.map(
+            (invoice) =>
+              "#" +
+              invoice.number +
+              " · " +
+              invoice.status +
+              " · Outstanding " +
+              invoice.outstanding +
+              " " +
+              invoice.currency,
+          ),
+        ].join("\n"),
+      };
+    }
+    case "invoice": {
+      const transactions = await studioRows<Transaction>(db, "transactions");
+      const invoices = await invoiceSummaries(db, transactions, today);
+      const invoice = uniqueMatch(invoices, raw, (item) => item.number, "invoice");
+      return {
+        text:
+          "#" +
+          invoice.number +
+          " · " +
+          invoice.status +
+          "\nOutstanding " +
+          invoice.outstanding +
+          " " +
+          invoice.currency,
+      };
+    }
+    case "add": {
+      const [projectName, name, due, extra] = raw.split("|").map((part) => part.trim());
+      if (!name || extra || /\bdue\s+/i.test(name))
+        throw new StudioInputError(
+          "Which project and date? Use /add PROJECT | TITLE | YYYY-MM-DD. The date is optional.",
+        );
+      const project = projectFor(projectName);
+      const dueDay = due && /^[A-Za-z]+$/.test(due) ? nextWeekday(today, due) : date(due);
+      if (due && !dueDay)
+        throw new StudioInputError(
+          "Which date did you mean? Use /add PROJECT | TITLE | YYYY-MM-DD.",
+        );
+      const task = await taskMutation(
+        db,
+        { project_id: project.id, name, due_date: dueDay, priority: "medium" },
+        "create",
+      );
+      return { text: "Created: " + task.name };
+    }
+    case "done": {
+      const task = uniqueMatch(
+        (await tasksFor()).filter(openTask),
+        raw,
+        (item) => item.name,
+        "task",
+      );
+      const project = projects.find((item) => item.tududi_project_id === task.project_id)!;
+      await taskMutation(db, { project_id: project.id, uid: task.uid }, "done");
+      return { text: "Completed: " + task.name };
+    }
+    case "undo": {
+      const recent = result<Transaction | null>(
+        await table(db, "transactions")
+          .select("*,amount:amount::text")
+          .eq("telegram_origin", true)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      );
+      if (!recent || recent.status !== "Recorded") {
+        throw new StudioInputError("There is no recent Telegram transaction to undo.");
+      }
+      const pending = result<{ id: string }>(
+        await table(db, "telegram_pending")
+          .insert({ payload: { undo_id: recent.id } })
+          .select("id")
+          .single(),
+      );
+      const project = projects.find((item) => item.id === recent.project_id);
+      return {
+        text:
+          "Cancel " +
+          recent.kind +
+          ": " +
+          recent.amount +
+          " " +
+          recent.currency +
+          " · " +
+          (project?.name || "") +
+          " · " +
+          recent.date,
+        buttons: [
+          [
+            { text: "Confirm cancellation", callback_data: "undo:" + pending.id },
+            { text: "Keep transaction", callback_data: "cancel:" + pending.id },
+          ],
+        ],
+      };
+    }
+    case "income":
+    case "expense": {
+      const [projectName, money = "", description = "", invoiceNumber = ""] = raw
+        .split("|")
+        .map((part) => part.trim());
+      const project = projectFor(projectName);
+      const parsed =
+        /^((?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?)\s+([A-Za-z]{3}|Toman|Rial|تومان|ریال)$/iu.exec(
+          money.replaceAll("٬", ","),
+        );
+      if (!parsed)
+        throw new StudioInputError("Use /" + command + " PROJECT | AMOUNT CURRENCY | DESCRIPTION.");
+      const unit = parsed[2].toUpperCase();
+      const code = unit === "ریال" || unit === "RIAL" ? "IRR" : unit === "تومان" ? "TOMAN" : unit;
+      let invoiceId: string | undefined;
+      if (invoiceNumber) {
+        const transactions = await studioRows<Transaction>(db, "transactions", project.id);
+        const invoices = (await invoiceSummaries(db, transactions, today)).filter(
+          (invoice) => invoice.project_id === project.id,
+        );
+        invoiceId = uniqueMatch(invoices, invoiceNumber, (item) => item.number, "invoice").id;
+      }
+      const pending = await stagePayment(db, {
+        project_id: project.id,
+        invoice_id: invoiceId,
+        kind: command,
+        amount: parsed[1].replaceAll(",", ""),
+        currency: code,
+        date: today,
+        description,
+      });
+      return {
+        text:
+          "Confirm " +
+          command +
+          ": " +
+          pending.amount +
+          " " +
+          pending.currency +
+          " · " +
+          project.name +
+          (invoiceNumber ? " · invoice " + invoiceNumber : "") +
+          (description ? "\n" + description : ""),
+        buttons: [
+          [
+            { text: "Confirm", callback_data: "pay:" + pending.id },
+            { text: "Cancel", callback_data: "cancel:" + pending.id },
+          ],
+        ],
+      };
+    }
+    case "export": {
+      const parts = /^(.+?)\s+(pdf|html)$/i.exec(raw);
+      if (!parts) throw new StudioInputError("Use /export PROJECT pdf or /export PROJECT html.");
+      const project = projectFor(parts[1]);
+      const format = parts[2].toLowerCase() as ExportFormat;
+      const file = await studioExport(db, project.id, format, "internal");
+      if (file.bytes.byteLength < 48_000_000) return { file };
+      const base = process.env.STUDIO_SITE_URL;
+      if (!base || !base.startsWith("https://"))
+        throw new StudioInputError("Private export links are not configured.");
+      const url = new URL("/api/studio-export", base);
+      const signed = signStudioExport(project.id, format);
+      url.search = new URLSearchParams({ project: project.id, format, ...signed }).toString();
+      return { text: "Download within 15 minutes: " + url.toString() };
+    }
+    default:
+      return { text: help };
+  }
+}
+
+export async function receiveStudioTelegram(
+  db: StudioDb,
+  update: {
+    update_id?: number;
+    message?: { text?: string; from?: { id: number }; chat?: { id: number; type: string } };
+    callback_query?: {
+      id?: string;
+      from?: { id: number };
+      data?: string;
+      message?: { chat?: { id: number; type: string } };
+    };
+  },
+) {
+  const callback = update.callback_query;
+  const message = update.message;
+  const chat = callback ? callback.message?.chat : message?.chat;
+  if (
+    !telegramOwner((callback ?? message)?.from?.id, chat?.id, chat?.type) ||
+    !Number.isSafeInteger(update.update_id)
+  )
+    return;
+  if (!(await takeRateLimit(db, "telegram-owner", 35))) return;
+  const claim = await table(db, "telegram_updates").insert({ id: update.update_id });
+  if (claim.error?.code === "23505") return;
+  result(claim);
+  const { token, chat: chatId } = telegram();
+  let response: Awaited<ReturnType<typeof telegramCommand>>;
+  try {
+    if (callback) {
+      const [action, id] = (callback.data ?? "").split(":");
+      if (action === "pay" || action === "undo") {
+        const confirmed = result<boolean>(
+          await db.rpc("studio_confirm_payment", { command_id: uuid(id) }),
+        );
+        response = {
+          text: confirmed
+            ? action === "undo"
+              ? "Transaction cancelled."
+              : "Transaction recorded."
+            : "Confirmation expired or was already used.",
+        };
+      } else if (action === "cancel") {
+        result(await table(db, "telegram_pending").delete().eq("id", uuid(id)));
+        response = { text: "Confirmation cancelled." };
+      } else if (action === "today") {
+        response = await telegramCommand(db, "/today");
+      } else if (["done", "snooze"].includes(action) && id) {
+        const projects = await studioRows<Project>(db, "projects");
+        const state = await projectTasks(projects);
+        if (state.taskError) throw new TududiError(state.taskError);
+        const task = state.tasks.find((item) => item.uid === id);
+        if (!task) throw new StudioInputError("Task was not found.");
+        const project = projects.find((item) => item.tududi_project_id === task.project_id)!;
+        const settings = await getSettings(db);
+        const tomorrow = new Date(localDay(settings.timezone) + "T00:00:00Z");
+        tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+        const due = tomorrow.toISOString().slice(0, 10);
+        await taskMutation(
+          db,
+          { project_id: project.id, uid: id, due_date: due },
+          action === "done" ? "done" : "snooze",
+        );
+        response = {
+          text: (action === "done" ? "Completed: " : "Moved to " + due + ": ") + task.name,
+        };
+      } else return;
+    } else if (typeof message?.text === "string") {
+      response = await telegramCommand(db, message.text);
+    } else return;
+  } catch (error) {
+    response = {
+      text:
+        error instanceof StudioInputError || error instanceof TududiError
+          ? error.message
+          : "Studio could not finish the request. Check its current state before retrying.",
+    };
+  }
+  if (callback?.id) {
+    await fetch("https://api.telegram.org/bot" + token + "/answerCallbackQuery", {
+      method: "POST",
+      body: JSON.stringify({ callback_query_id: callback.id }),
+      headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(3500),
+    }).catch(() => undefined);
+  }
+  if (response.file) {
+    const form = new FormData();
+    form.set("chat_id", chatId);
+    form.set(
+      "document",
+      new Blob([new Uint8Array(response.file.bytes)], { type: response.file.type }),
+      response.file.filename,
+    );
+    await sendTelegram(token, "sendDocument", form);
+  } else {
+    await sendTelegram(token, "sendMessage", {
+      chat_id: chatId,
+      text: response.text.slice(0, 3900),
+      ...(response.buttons ? { reply_markup: { inline_keyboard: response.buttons } } : {}),
+    });
+  }
+}
+
+export async function sendStudioDigest(db: StudioDb, test = false) {
+  const { token, chat } = telegram();
+  const [projects, settings] = await Promise.all([
+    studioRows<Project>(db, "projects"),
+    getSettings(db),
+  ]);
+  const today = localDay(settings.timezone);
+  const state = await projectTasks(projects);
+  const open = state.tasks.filter(openTask);
+  const overdue = open.filter((task) => task.due_date && task.due_date < today);
+  const due = open.filter((task) => task.due_date === today);
+  const high = open.filter((task) => task.priority >= 2);
+  const upcoming = projects
+    .filter((project) => activeProject(project) && project.deadline && project.deadline >= today)
+    .sort((a, b) => a.deadline!.localeCompare(b.deadline!))
+    .slice(0, 4);
+  const lines = [
+    test ? "Test briefing · " + today : "Studio briefing · " + today,
+    "Overdue (" +
+      overdue.length +
+      "): " +
+      overdue
+        .slice(0, 4)
+        .map((task) => task.name)
+        .join(" · "),
+    "Today (" +
+      due.length +
+      "): " +
+      due
+        .slice(0, 4)
+        .map((task) => task.name)
+        .join(" · "),
+    "High priority (" +
+      high.length +
+      "): " +
+      high
+        .slice(0, 3)
+        .map((task) => task.name)
+        .join(" · "),
+    "Waiting on client: " +
+      projects
+        .filter((project) => project.status === "Waiting on client")
+        .slice(0, 5)
+        .map((project) => project.name)
+        .join(" · "),
+    "Deadlines: " + upcoming.map((project) => project.name + " " + project.deadline).join(" · "),
+    ...projects
+      .filter(activeProject)
+      .slice(0, 5)
+      .map((project) => project.name + " → " + (nextAction(project, state.tasks) || "—")),
+    state.taskError || "/today for all due and overdue tasks",
+  ];
+  const lead = overdue[0] ?? due[0] ?? high[0];
+  const buttons: { text: string; callback_data?: string; url?: string }[][] = [
+    [{ text: "Full task list", callback_data: "today" }],
+  ];
+  if (lead && Buffer.byteLength(lead.uid) <= 56) {
+    buttons.unshift([
+      { text: "Complete: " + lead.name.slice(0, 25), callback_data: "done:" + lead.uid },
+      { text: "Snooze until tomorrow", callback_data: "snooze:" + lead.uid },
+    ]);
+    const project = projects.find((item) => item.tududi_project_id === lead.project_id);
+    if (project && process.env.STUDIO_SITE_URL?.startsWith("https://")) {
+      buttons.push([
+        {
+          text: "Open project",
+          url: new URL(
+            "/vault/studio/projects/" + project.id,
+            process.env.STUDIO_SITE_URL,
+          ).toString(),
+        },
+      ]);
+    }
+  }
+  if (!test) {
+    const claim = await table(db, "daily_digests").insert({ id: today, status: "sending" });
+    if (claim.error?.code === "23505") {
+      const retry = result<{ id: string } | null>(
+        await table(db, "daily_digests")
+          .update({ status: "sending" })
+          .eq("id", today)
+          .eq("status", "failed")
+          .select("id")
+          .maybeSingle(),
+      );
+      if (!retry) return { status: "already claimed" };
+    } else result(claim);
+  }
+  try {
+    await sendTelegram(token, "sendMessage", {
+      chat_id: chat,
+      text: lines.join("\n").slice(0, 3900),
+      reply_markup: { inline_keyboard: buttons },
+    });
+  } catch (error) {
+    const definitive =
+      error instanceof Error && /^Telegram sendMessage failed \(4\d\d\)/.test(error.message);
+    if (!test)
+      result(
+        await table(db, "daily_digests")
+          .update({ status: definitive ? "failed" : "uncertain" })
+          .eq("id", today),
+      );
+    throw new StudioInputError(
+      definitive
+        ? "Telegram rejected the briefing. Fix configuration, then retry."
+        : "Telegram delivery is uncertain. Check the private chat before resetting the delivery record.",
+    );
+  }
+  if (!test) result(await table(db, "daily_digests").update({ status: "sent" }).eq("id", today));
+  return { status: "sent" };
+}

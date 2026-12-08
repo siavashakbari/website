@@ -17,3 +17,17 @@ originals-hq/
 *.gif
 *.svg
 *.pdf
+.env
+.env.*
+.git/
+.aws/
+coverage/
+.next/
+*.dump
+*.backup
+*.sqlite*
+*private-backup*
+*studio-backup*
+*invoice-backup*
+exports/
+uploads/
