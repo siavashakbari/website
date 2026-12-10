@@ -1,3 +1,4 @@
+import { readPublicForm, limitTelegramForm } from "@/lib/public-form.server";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   sendTelegram,
@@ -19,24 +20,12 @@ export const Route = createFileRoute("/api/contact")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const reader = request.body?.getReader();
-          const decoder = new TextDecoder();
-          let rawBody = "";
-          let size = 0;
-          while (reader) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            size += value.byteLength;
-            if (size > 16_384) {
-              await reader.cancel();
-              return Response.json(
-                { success: false, error: "Request is too large." },
-                { status: 413 },
-              );
-            }
-            rawBody += decoder.decode(value, { stream: true });
-          }
-          rawBody += decoder.decode();
+          const rawBody = await readPublicForm(request, 16384);
+          if (rawBody === null)
+            return Response.json(
+              { success: false, error: "Request is too large." },
+              { status: 413 },
+            );
           let body: ContactPayload;
           try {
             body = JSON.parse(rawBody) as ContactPayload;
@@ -76,6 +65,8 @@ export const Route = createFileRoute("/api/contact")({
             );
           }
 
+          const limited = await limitTelegramForm("contact");
+          if (limited) return limited;
           const botToken =
             (typeof process !== "undefined" ? process.env.TELEGRAM_BOT_TOKEN : undefined) ||
             (typeof import.meta !== "undefined"

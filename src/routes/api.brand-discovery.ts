@@ -1,3 +1,4 @@
+import { readPublicForm, limitTelegramForm } from "@/lib/public-form.server";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   sendTelegram,
@@ -10,10 +11,65 @@ export const Route = createFileRoute("/api/brand-discovery")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const body = await request.json();
+          const raw = await readPublicForm(request, 4_500_000);
+          if (raw === null)
+            return Response.json(
+              { success: false, error: "Request is too large." },
+              { status: 413 },
+            );
+          const invalid = () =>
+            Response.json({ success: false, error: "Invalid questionnaire." }, { status: 400 });
+          let body;
+          try {
+            body = JSON.parse(raw);
+          } catch {
+            return invalid();
+          }
+          if (!body || typeof body !== "object") return invalid();
           const { formData, moodboardImages, selections, adminPdfBase64, pdfBase64 } = body;
 
+          if (
+            !formData ||
+            typeof formData !== "object" ||
+            Array.isArray(formData) ||
+            Object.entries(formData).some(([key, value]) =>
+              key === "wantMascot" ? typeof value !== "boolean" : typeof value !== "string",
+            ) ||
+            !(formData.brandNameFa?.trim() || formData.brandNameEn?.trim())
+          )
+            return invalid();
+          if (
+            moodboardImages !== undefined &&
+            (!Array.isArray(moodboardImages) ||
+              moodboardImages.length > 15 ||
+              moodboardImages.some(
+                (item) =>
+                  typeof item?.base64 !== "string" ||
+                  (item.base64 &&
+                    !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(item.base64)),
+              ))
+          )
+            return invalid();
+          if (
+            selections !== undefined &&
+            (!Array.isArray(selections) ||
+              selections.length > 9 ||
+              selections.some(
+                (item) =>
+                  !item ||
+                  typeof item !== "object" ||
+                  typeof item.chosenFeeling !== "string" ||
+                  typeof item.chosenBrand !== "string",
+              ))
+          )
+            return invalid();
+          const pdf = adminPdfBase64 || pdfBase64;
+          if (pdf && (typeof pdf !== "string" || !/^JVBERi0[A-Za-z0-9+/]*={0,2}$/.test(pdf)))
+            return invalid();
+
           // Check for Telegram environment variables
+          const limited = await limitTelegramForm("brand-discovery");
+          if (limited) return limited;
           const botToken =
             (typeof process !== "undefined" ? process.env.TELEGRAM_BOT_TOKEN : undefined) ||
             (typeof import.meta !== "undefined" && (import.meta as any).env?.TELEGRAM_BOT_TOKEN);

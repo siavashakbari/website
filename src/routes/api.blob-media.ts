@@ -23,15 +23,23 @@ export const Route = createFileRoute("/api/blob-media")({
             abortSignal: request.signal,
             ...(range ? { headers: { range } } : {}),
           });
-          if (!result || result.statusCode !== 200 || !result.blob.contentType.startsWith(video ? "video/" : "image/")) {
+          if (
+            !result ||
+            result.statusCode !== 200 ||
+            !result.blob.contentType.startsWith(video ? "video/" : "image/")
+          ) {
             await result?.stream?.cancel();
             return new Response("Not found", { status: 404 });
           }
           const headers = new Headers({
             "content-type": result.blob.contentType,
-            "cache-control": pathname.startsWith("blog-") ? "no-store" :
-              video ? "public, max-age=0, s-maxage=86400" : "public, max-age=31536000, s-maxage=86400, immutable",
+            "cache-control": pathname.startsWith("blog-")
+              ? "no-store"
+              : video
+                ? "public, max-age=0, s-maxage=86400"
+                : "public, max-age=31536000, s-maxage=86400, immutable",
             "x-content-type-options": "nosniff",
+            "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
             etag: result.blob.etag,
           });
           if (video) {
@@ -45,7 +53,11 @@ export const Route = createFileRoute("/api/blob-media")({
             headers,
           });
         } catch (error) {
-          if (range && error instanceof Error && error.message.includes("Failed to fetch blob: 416")) {
+          if (
+            range &&
+            error instanceof Error &&
+            error.message.includes("Failed to fetch blob: 416")
+          ) {
             return new Response(null, { status: 416 });
           }
           if (!request.signal.aborted) console.error("Vercel media read failed:", error);
