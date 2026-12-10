@@ -4,69 +4,23 @@ import {
   priorities,
   localDay,
   flowDetails,
+  projectFlowItems,
   type FlowRecord,
   type Priority,
   type Project,
   type StudioData,
-  type TaskRecord,
+  type ProjectFlowItem,
 } from "@/lib/studio-model";
 import { Editor, Field, RemoveRecord, button, control, type Submit } from "./StudioFields";
 import { FlowViewport } from "./FlowViewport";
 import { FlowRecordInspector } from "./FlowRecord";
 
-type Item = {
-  id: string;
-  label: string;
-  type: string;
-  parent: string;
-  priority: Priority;
-  task?: TaskRecord;
-  record?: FlowRecord;
-};
+type Item = Omit<ProjectFlowItem, "record"> & { record?: FlowRecord };
 const root = "";
 const cardWidth = 210,
   cardHeight = 140,
   column = 258,
   row = 160;
-
-function projectItems(project: Project, data: StudioData) {
-  const items = new Map<string, Item>();
-  const metadata = new Map(data.flow.map((node) => [node.id, node]));
-  function add(id: string, label: string, type: string, record: FlowRecord) {
-    const node = metadata.get(id);
-    const task = "note" in record ? record : undefined;
-    items.set(id, {
-      id,
-      label,
-      type,
-      parent: node ? (node.parent_id ?? root) : task?.parent_id ? "task:" + task.parent_id : root,
-      priority: task?.priority ?? node?.priority ?? "medium",
-      task,
-      record,
-    });
-  }
-  for (const task of data.tasks) {
-    add(
-      "task:" + task.id,
-      task.name,
-      task.kind === "client_request" ? "Client request" : "Task",
-      task,
-    );
-    for (const step of task.subtasks) add("task:" + step.id, step.name, "Step", step);
-  }
-  for (const e of data.entries) add("entry:" + e.id, e.title, e.kind, e);
-  for (const t of data.transactions)
-    add(
-      "transaction:" + t.id,
-      t.description || t.category || (t.kind === "expense" ? "Expense" : "Payment"),
-      t.kind,
-      t,
-    );
-  for (const i of data.invoices)
-    if (i.project_id === project.id)
-      add("invoice:" + i.id, "#" + i.number + " · " + i.client, "Invoice", i);
-  return items;
-}
 
 export function ProjectFlow({
   data,
@@ -85,7 +39,8 @@ export function ProjectFlow({
   const [adding, setAdding] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [draftParent, setDraftParent] = useState(root);
-  const items = useMemo(() => projectItems(project, data), [project, data]);
+  const [exportMode, setExportMode] = useState("client");
+  const items = useMemo(() => projectFlowItems(project, data), [project, data]);
   const details = useMemo(
     () =>
       new Map(
@@ -167,23 +122,63 @@ export function ProjectFlow({
   }
   return (
     <section className="min-w-0 overflow-hidden rounded-xl border border-white/10">
-      <header className="flex items-center justify-between gap-3 border-b border-white/10 p-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-4">
         <h2 className="flex items-center gap-2 font-semibold">
           <GitBranch size={16} />
           Project flow
         </h2>
-        <button
-          className={button}
-          disabled={busy || project.status === "Archived"}
-          onClick={() => {
-            setDraftParent(parent);
-            setAdding(true);
-            setConnecting(false);
-          }}
-        >
-          <Plus size={15} />
-          Add node
-        </button>
+        <div className="flex flex-wrap items-start gap-2">
+          <details>
+            <summary className={button + " cursor-pointer"}>Export flow</summary>
+            <div className="mt-2 space-y-2 rounded-lg border border-white/10 p-3">
+              <label className="block space-y-1 text-xs">
+                <span>Audience</span>
+                <select
+                  className={control}
+                  value={exportMode}
+                  onChange={(event) => setExportMode(event.target.value)}
+                >
+                  <option value="client">Client planner</option>
+                  <option value="internal">Internal flow</option>
+                </select>
+              </label>
+              <div className="flex gap-2">
+                {["pdf", "html"].map((format) => (
+                  <button
+                    key={format}
+                    type="button"
+                    className={button}
+                    onClick={() =>
+                      void download(
+                        new URLSearchParams({
+                          export: "1",
+                          view: "flow",
+                          project: project.id,
+                          format,
+                          mode: exportMode,
+                        }).toString(),
+                      )
+                    }
+                  >
+                    {format.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </details>
+          <button
+            className={button}
+            disabled={busy || project.status === "Archived"}
+            onClick={() => {
+              setDraftParent(parent);
+              setAdding(true);
+              setConnecting(false);
+            }}
+          >
+            <Plus size={15} />
+            Add node
+          </button>
+        </div>
       </header>
       {(project.next_action || project.deadline || upcoming.length > 0) && (
         <div className="space-y-2 border-b border-white/10 px-4 py-3">

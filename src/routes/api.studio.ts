@@ -90,7 +90,8 @@ export const Route = createFileRoute("/api/studio")({
             const project = uuid(search.get("project"));
             const format = choice(search.get("format"), ["html", "pdf"], "export format");
             const mode = choice(search.get("mode"), ["internal", "client"], "export mode");
-            const report = await studioExport(db, project, format, mode);
+            const view = choice(search.get("view") ?? "report", ["report", "flow"], "export view");
+            const report = await studioExport(db, project, format, mode, view);
             return file(
               new Blob([new Uint8Array(report.bytes)]).stream(),
               report.filename,

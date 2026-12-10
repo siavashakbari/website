@@ -4,9 +4,16 @@ import { PEYDA_BASE64 } from "@/assets/fonts/peyda/peyda-base64";
 import {
   activeProject,
   financeTotals,
+  flowDetails,
+  localDay,
+  priorities,
+  projectFlowItems,
   taskStatusLabels,
   nextAction,
   openTask,
+  type ProjectFlowItem,
+  type Project,
+  type StudioData,
 } from "./studio-model";
 import { readInvoiceArchive } from "./vercel-private-content.server";
 import {
@@ -29,6 +36,96 @@ type Section = { title: string; lines: string[] };
 type Snapshot = { title: string; type: string; bytes: Uint8Array };
 export type ExportFormat = "html" | "pdf";
 export type ExportMode = "internal" | "client";
+
+type PlannerRow = {
+  number: number;
+  depth: number;
+  title: string;
+  meta: string;
+  parent?: { number: number; title: string };
+};
+
+export function projectPlanner(project: Project, data: StudioData, mode: ExportMode) {
+  const items = projectFlowItems(project, data);
+  if (mode === "client") {
+    for (const [id, item] of items) {
+      if (!item.task && item.type !== "milestone") items.delete(id);
+    }
+  }
+  const groups = new Map<string, ProjectFlowItem[]>();
+  for (const item of items.values()) {
+    const parentId = items.has(item.parent) ? item.parent : "";
+    const group = groups.get(parentId) ?? [];
+    group.push(item);
+    groups.set(parentId, group);
+  }
+  for (const group of groups.values()) {
+    group.sort(
+      (a, b) =>
+        priorities.indexOf(b.priority) - priorities.indexOf(a.priority) ||
+        a.label.localeCompare(b.label),
+    );
+  }
+  const rows: PlannerRow[] = [];
+  const pending = [...(groups.get("") ?? [])]
+    .reverse()
+    .map((item) => ({ item, depth: 0, parent: undefined as PlannerRow["parent"] }));
+  while (pending.length) {
+    const { item, depth, parent } = pending.pop()!;
+    const details = flowDetails(item.record, data.invoices);
+    const row = {
+      number: rows.length + 1,
+      depth,
+      title: item.label,
+      meta: [
+        item.type[0].toUpperCase() + item.type.slice(1),
+        details.status,
+        ...details.timing,
+        mode === "internal" && details.amount,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      parent,
+    };
+    rows.push(row);
+    const children = groups.get(item.id) ?? [];
+    for (let index = children.length - 1; index >= 0; index--) {
+      pending.push({
+        item: children[index],
+        depth: depth + 1,
+        parent: { number: row.number, title: row.title },
+      });
+    }
+  }
+  return rows;
+}
+
+async function flowReport(db: StudioDb, id: string, mode: ExportMode) {
+  const [project, data] = await Promise.all([getProject(db, id), studioData(db, "projects", id)]);
+  if (data.taskError || (mode === "internal" && data.invoiceError)) {
+    throw new StudioInputError("Some flow records could not be loaded. Try exporting again.");
+  }
+  const sections = [
+    {
+      title: "Project overview",
+      lines: [
+        data.clients.find((client) => client.id === project.client_id)?.name,
+        project.status,
+        project.start_date && "Start: " + project.start_date,
+        project.deadline && "Deadline: " + project.deadline,
+        project.brief && "Brief: " + project.brief,
+        project.deliverables && "Deliverables: " + project.deliverables,
+      ].filter((value): value is string => Boolean(value)),
+    },
+  ];
+  return {
+    project,
+    sections,
+    images: [],
+    timestamp: localDay(data.settings.timezone),
+    rows: projectPlanner(project, data, mode),
+  };
+}
 
 async function projectReport(db: StudioDb, id: string, mode: ExportMode) {
   const project = await getProject(db, id);
@@ -182,10 +279,22 @@ export async function studioExport(
   id: string,
   format: ExportFormat,
   mode: ExportMode,
+  view: "report" | "flow" = "report",
 ) {
-  const { project, sections, images, timestamp } = await projectReport(db, id, mode);
-  const title = mode === "internal" ? "Internal archive" : "Client report";
-  const filename = "studio-" + project.id + "." + format;
+  const planner = view === "flow" ? await flowReport(db, id, mode) : undefined;
+  const report = planner ?? (await projectReport(db, id, mode));
+  const { project, sections, images, timestamp } = report;
+  const rows = planner?.rows;
+  const title = rows
+    ? mode === "internal"
+      ? "Internal project flow"
+      : "Client project planner"
+    : mode === "internal"
+      ? "Internal archive"
+      : "Client report";
+  const filename = rows
+    ? "project-flow-" + project.id + "." + format
+    : "studio-" + project.id + "." + format;
   if (format === "html") {
     const markup = sections
       .map(
@@ -215,13 +324,43 @@ export async function studioExport(
           .join("") +
         "</div>"
       : "";
+    const flow = rows
+      ? '<section class="flow"><h2>Project flow</h2>' +
+        (rows.length
+          ? '<ol class="branches">' +
+            rows
+              .map(
+                (row) =>
+                  '<li id="node-' +
+                  row.number +
+                  '" style="--indent:' +
+                  Math.min(row.depth, 5) +
+                  '"><article><h3 dir="auto">' +
+                  escapeHtml(row.title) +
+                  "</h3><p>" +
+                  escapeHtml(row.meta) +
+                  "</p>" +
+                  (row.parent
+                    ? '<a href="#node-' +
+                      row.parent.number +
+                      '" dir="auto">Connected to ' +
+                      escapeHtml(row.parent.title) +
+                      "</a>"
+                    : "") +
+                  "</article></li>",
+              )
+              .join("") +
+            "</ol>"
+          : "<p>No items in this flow yet.</p>") +
+        "</section>"
+      : "";
     return {
       filename,
       type: "text/html; charset=utf-8",
       bytes: Buffer.from(
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' +
           escapeHtml(project.name) +
-          "</title><style>body{font:1rem/1.65 system-ui;max-width:72ch;margin:auto;padding:2rem;color:#171717}h1,h2{line-height:1.2}li{white-space:pre-wrap;overflow-wrap:anywhere}.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:1rem}figure{margin:0;break-inside:avoid}img{width:100%;height:160px;object-fit:contain}@media print{body{padding:0}h2{break-after:avoid}}</style><main><header><p>" +
+          "</title><style>body{font:1rem/1.65 system-ui;max-width:72ch;margin:auto;padding:clamp(1rem,5vw,2rem);color:#171717}h1,h2,h3{line-height:1.2}li{white-space:pre-wrap;overflow-wrap:anywhere}.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:1rem}figure{margin:0;break-inside:avoid}img{width:100%;height:160px;object-fit:contain}.branches{list-style:none;padding:0}.branches li{margin:0 0 .7rem;margin-inline-start:calc(var(--indent) * clamp(.45rem,2.5vw,1.25rem));border-inline-start:2px solid #199a81;padding:.65rem 1rem;background:#f4f7f6;break-inside:avoid}.branches h3,.branches p{margin:0}.branches a,.branches p{font-size:.85rem;color:#36544e}@media print{body{padding:0}h2{break-after:avoid}}</style><main><header><p>" +
           title +
           " · " +
           escapeHtml(timestamp) +
@@ -229,6 +368,7 @@ export async function studioExport(
           escapeHtml(project.name) +
           "</h1></header>" +
           markup +
+          flow +
           contactSheet +
           "</main></html>",
       ),
@@ -246,12 +386,12 @@ export async function studioExport(
       y = 20;
     }
   };
-  const text = (value: string, size: number, lineHeight: number) => {
+  const text = (value: string, size: number, lineHeight: number, indent = 0) => {
     doc.setFontSize(size);
-    const lines: string[] = doc.splitTextToSize(value, 176);
+    const lines: string[] = doc.splitTextToSize(value, 176 - indent);
     for (const line of lines) {
       page(lineHeight);
-      doc.text(line, 17, y);
+      doc.text(line, 17 + indent, y);
       y += lineHeight;
     }
   };
@@ -262,6 +402,23 @@ export async function studioExport(
     y += 3;
     text(section.title, 15, 8);
     for (const line of section.lines) text(line, 10, 5);
+  }
+  if (rows) {
+    page(28);
+    y += 3;
+    text("Project flow", 15, 9);
+    if (!rows.length) text("No items in this flow yet.", 10, 6);
+    for (const row of rows) {
+      const indent = Math.min(row.depth, 5) * 7 + 4;
+      page(24);
+      doc.setDrawColor(25, 154, 129);
+      doc.setLineWidth(0.6);
+      doc.line(14 + indent, y - 4, 14 + indent, y + 6);
+      text(row.title, 12, 6, indent);
+      text(row.meta, 9, 4.5, indent);
+      if (row.parent) text("Connected to " + row.parent.title, 9, 4.5, indent);
+      y += 4;
+    }
   }
   for (const image of images) {
     page(67);

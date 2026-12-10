@@ -316,3 +316,51 @@ export function flowDetails(record: FlowRecord, invoices: InvoiceSummary[]) {
     ],
   };
 }
+
+export type ProjectFlowItem = {
+  id: string;
+  label: string;
+  type: string;
+  parent: string;
+  priority: Priority;
+  task?: TaskRecord;
+  record: FlowRecord;
+};
+export function projectFlowItems(project: Project, data: StudioData) {
+  const items = new Map<string, ProjectFlowItem>();
+  const metadata = new Map(data.flow.map((node) => [node.id, node]));
+  function add(id: string, label: string, type: string, record: FlowRecord) {
+    const node = metadata.get(id);
+    const task = "note" in record ? record : undefined;
+    items.set(id, {
+      id,
+      label,
+      type,
+      parent: node ? (node.parent_id ?? "") : task?.parent_id ? "task:" + task.parent_id : "",
+      priority: task?.priority ?? node?.priority ?? "medium",
+      task,
+      record,
+    });
+  }
+  for (const task of data.tasks) {
+    add(
+      "task:" + task.id,
+      task.name,
+      task.kind === "client_request" ? "Client request" : "Task",
+      task,
+    );
+    for (const step of task.subtasks) add("task:" + step.id, step.name, "Step", step);
+  }
+  for (const e of data.entries) add("entry:" + e.id, e.title, e.kind, e);
+  for (const t of data.transactions)
+    add(
+      "transaction:" + t.id,
+      t.description || t.category || (t.kind === "expense" ? "Expense" : "Payment"),
+      t.kind,
+      t,
+    );
+  for (const i of data.invoices)
+    if (i.project_id === project.id)
+      add("invoice:" + i.id, "#" + i.number + " · " + i.client, "Invoice", i);
+  return items;
+}
