@@ -4,12 +4,12 @@ import {
   taskStatusLabels,
   flowDetails,
   type FlowRecord,
-  type StudioData,
+  type ProjectManagementData,
   type Transaction,
-} from "@/lib/studio-model";
-import { Editor, Field, button, studioLink, type Submit } from "./StudioFields";
+} from "@/lib/project-management-model";
+import { Editor, Field, button, projectManagementLink, type Submit } from "./ProjectManagementFields";
 
-type EditProps = { data: StudioData; submit: Submit; busy: boolean };
+type EditProps = { data: ProjectManagementData; submit: Submit; busy: boolean };
 
 export function TransactionEdit({
   record,
@@ -81,7 +81,7 @@ export function FlowRecordInspector({
               <dt className="text-xs text-neutral-400">{label}</dt>
               <dd className="whitespace-pre-wrap break-words">
                 {label === "Details" && "body" in record && record.kind === "reference" ? (
-                  <a className={studioLink} href={record.body} target="_blank" rel="noreferrer">
+                  <a className={projectManagementLink} href={record.body} target="_blank" rel="noreferrer">
                     Open reference
                   </a>
                 ) : (
@@ -127,8 +127,8 @@ export function FlowRecordInspector({
           {"issued" in record ? (
             <>
               <Link
-                className={studioLink}
-                to="/vault/studio/finance/invoices"
+                className={projectManagementLink}
+                to="/vault/project-management/finance/invoices"
                 search={{ invoice: record.id, project: record.project_id ?? undefined }}
               >
                 Edit invoice document

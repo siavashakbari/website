@@ -16,12 +16,12 @@ import {
   type InvoiceSummary,
   type Project,
   type Settings,
-  type StudioData,
+  type ProjectManagementData,
   type Task,
   type TaskRecord,
   type Template,
   type Transaction,
-} from "./studio-model";
+} from "./project-management-model";
 import {
   amount,
   choice,
@@ -29,27 +29,29 @@ import {
   date,
   field,
   projectFields,
-  StudioInputError,
+  ProjectManagementInputError,
   transactionFields,
   uuid,
   webLink,
-} from "./studio-validation";
+} from "./project-management-validation";
 
-export function studioDb() {
+export function projectManagementDb() {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !secret) throw new Error("Studio database is not configured.");
+  if (!url || !secret) throw new Error("Project Management database is not configured.");
   return createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-export type StudioDb = ReturnType<typeof studioDb>;
+export type ProjectManagementDb = ReturnType<typeof projectManagementDb>;
 
 export function result<T>(response: { data: unknown; error: { code?: string } | null }): T {
   if (response.error) {
     if (response.error.code === "23503" || response.error.code === "23505") {
-      throw new StudioInputError("A related record is missing or this value is already in use.");
+      throw new ProjectManagementInputError(
+        "A related record is missing or this value is already in use.",
+      );
     }
-    throw new Error("Studio database request failed.");
+    throw new Error("Project Management database request failed.");
   }
   return response.data as T;
 }
@@ -68,13 +70,17 @@ type Table =
   | "activity"
   | "telegram_updates"
   | "telegram_pending";
-export const table = (db: StudioDb, name: Table) => db.from("studio_" + name);
+export const table = (db: ProjectManagementDb, name: Table) => db.from("studio_" + name);
 const selections: Partial<Record<Table, string>> = {
   projects: "*,contract_amount:contract_amount::text",
   transactions: "*,amount:amount::text",
 };
 
-export async function studioRows<T>(db: StudioDb, name: Table, project?: string) {
+export async function projectManagementRows<T>(
+  db: ProjectManagementDb,
+  name: Table,
+  project?: string,
+) {
   const rows: T[] = [];
   const column = name === "invoice_links" ? "invoice_id" : "id";
   for (let offset = 0; ; offset += 250) {
@@ -90,21 +96,21 @@ export async function studioRows<T>(db: StudioDb, name: Table, project?: string)
   }
 }
 
-export async function getProject(db: StudioDb, id: unknown) {
+export async function getProject(db: ProjectManagementDb, id: unknown) {
   const project = result<Project | null>(
     await table(db, "projects").select(selections.projects!).eq("id", uuid(id)).maybeSingle(),
   );
-  if (!project) throw new StudioInputError("Project was not found.");
+  if (!project) throw new ProjectManagementInputError("Project was not found.");
   return project;
 }
 
-export async function getSettings(db: StudioDb) {
+export async function getSettings(db: ProjectManagementDb) {
   return result<Settings>(
     await db.from("studio_settings").select("timezone,reminder_hour").eq("id", 1).single(),
   );
 }
 
-export async function takeRateLimit(db: StudioDb, scope: string, maxHits: number) {
+export async function takeRateLimit(db: ProjectManagementDb, scope: string, maxHits: number) {
   return result<boolean>(await db.rpc("studio_take_rate_limit", { scope, max_hits: maxHits }));
 }
 
@@ -122,14 +128,14 @@ function legacyMoney(value: number) {
 }
 
 export async function invoiceSummaries(
-  db: StudioDb,
+  db: ProjectManagementDb,
   transactions: Transaction[],
   today: string,
   detailProjectId?: string,
 ) {
   const [archive, links] = await Promise.all([
     readInvoiceArchive(),
-    studioRows<InvoiceLink>(db, "invoice_links"),
+    projectManagementRows<InvoiceLink>(db, "invoice_links"),
   ]);
   const mapping = new Map(links.map((link) => [link.invoice_id, link]));
   return (archive?.data.invoices ?? []).map((invoice): InvoiceSummary => {
@@ -196,9 +202,9 @@ export async function invoiceSummaries(
   });
 }
 
-export async function projectTasks(db: StudioDb, projectId?: string) {
+export async function projectTasks(db: ProjectManagementDb, projectId?: string) {
   try {
-    const records = await studioRows<TaskRecord>(db, "tasks", projectId);
+    const records = await projectManagementRows<TaskRecord>(db, "tasks", projectId);
     const parents = new Map<string, Task>();
     for (const task of records) {
       if (!task.parent_id) parents.set(task.id, { ...task, subtasks: [] });
@@ -212,17 +218,18 @@ export async function projectTasks(db: StudioDb, projectId?: string) {
   } catch {
     return {
       tasks: [],
-      taskError: "Studio tasks are unavailable. Check the Studio database setup.",
+      taskError:
+        "Project Management tasks are unavailable. Check the Project Management database setup.",
     };
   }
 }
 
-export async function studioData(
-  db: StudioDb,
+export async function projectManagementData(
+  db: ProjectManagementDb,
   section: string,
   projectId?: string,
   { includeUnlinkedInvoices = false } = {},
-): Promise<StudioData> {
+): Promise<ProjectManagementData> {
   const [
     projects,
     clients,
@@ -235,27 +242,29 @@ export async function studioData(
     activity,
     flow,
   ] = await Promise.all([
-    studioRows<Project>(db, "projects"),
-    studioRows<Client>(db, "clients"),
+    projectManagementRows<Project>(db, "projects"),
+    projectManagementRows<Client>(db, "clients"),
     ["clients", "projects", "settings"].includes(section)
-      ? studioRows<Template>(db, "templates")
+      ? projectManagementRows<Template>(db, "templates")
       : [],
     getSettings(db),
-    section === "inbox" ? studioRows<InboxItem>(db, "inbox") : [],
-    projectId ? studioRows<Entry>(db, "entries", uuid(projectId)) : [],
+    section === "inbox" ? projectManagementRows<InboxItem>(db, "inbox") : [],
+    projectId ? projectManagementRows<Entry>(db, "entries", uuid(projectId)) : [],
     section === "overview" || section === "finance" || projectId
-      ? studioRows<Transaction>(db, "transactions", projectId)
+      ? projectManagementRows<Transaction>(db, "transactions", projectId)
       : [],
-    section === "settings" ? studioRows<{ id: string; status: string }>(db, "daily_digests") : [],
+    section === "settings"
+      ? projectManagementRows<{ id: string; status: string }>(db, "daily_digests")
+      : [],
     projectId
       ? table(db, "activity")
           .select("id,action,created_at")
           .eq("project_id", projectId)
           .order("created_at", { ascending: false })
           .limit(20)
-          .then(result<StudioData["activity"]>)
+          .then(result<ProjectManagementData["activity"]>)
       : [],
-    projectId ? studioRows<FlowNode>(db, "flow_nodes", projectId) : [],
+    projectId ? projectManagementRows<FlowNode>(db, "flow_nodes", projectId) : [],
   ]);
   const [invoiceState, taskState] = await Promise.all([
     section === "overview" || section === "finance" || projectId
@@ -298,7 +307,7 @@ export async function studioData(
 }
 
 export async function taskMutation(
-  db: StudioDb,
+  db: ProjectManagementDb,
   data: Record<string, unknown>,
   action: "create" | "edit" | "status" | "snooze",
   captureId?: string,
@@ -310,7 +319,7 @@ export async function taskMutation(
       .map((name) => name.trim())
       .filter(Boolean)
       .map((name) => field(name, "subtask", 240, true));
-    if (children.length > 30) throw new StudioInputError("Add at most 30 subtasks.");
+    if (children.length > 30) throw new ProjectManagementInputError("Add at most 30 subtasks.");
     const dueDate = date(data.due_date);
     const kind = choice(data.kind ?? "task", ["task", "client_request"], "task type");
     const response = await db.rpc(
@@ -327,10 +336,10 @@ export async function taskMutation(
       },
     );
     if (response.error?.message === "studio_task_project_unavailable") {
-      throw new StudioInputError("Choose an existing project that is not archived.");
+      throw new ProjectManagementInputError("Choose an existing project that is not archived.");
     }
     if (response.error?.message === "studio_task_capture_processed") {
-      throw new StudioInputError("This capture is already processed.");
+      throw new ProjectManagementInputError("This capture is already processed.");
     }
     return {
       id: result<string>(response),
@@ -360,7 +369,7 @@ export async function taskMutation(
   if (action === "snooze") query = query.neq("status", "completed");
   const saved = result<TaskRecord | null>(await query.select().maybeSingle());
   if (!saved)
-    throw new StudioInputError(
+    throw new ProjectManagementInputError(
       action === "snooze"
         ? "Only an unfinished task in this project can be snoozed."
         : "Task was not found in this project.",
@@ -368,7 +377,10 @@ export async function taskMutation(
   return saved;
 }
 
-export async function validatePayment(db: StudioDb, row: ReturnType<typeof transactionFields>) {
+export async function validatePayment(
+  db: ProjectManagementDb,
+  row: ReturnType<typeof transactionFields>,
+) {
   const [invoiceLink, archive] = await Promise.all([
     table(db, "invoice_links")
       .select("project_id,status")
@@ -385,18 +397,22 @@ export async function validatePayment(db: StudioDb, row: ReturnType<typeof trans
     link.status === "Cancelled" ||
     invoice.currency !== row.currency
   ) {
-    throw new StudioInputError(
+    throw new ProjectManagementInputError(
       "Use an active invoice linked to this project with the same currency.",
     );
   }
 }
 
-async function save<T>(db: StudioDb, name: Table, row: object, id?: unknown) {
+async function save<T>(db: ProjectManagementDb, name: Table, row: object, id?: unknown) {
   const query = id ? table(db, name).update(row).eq("id", uuid(id)) : table(db, name).insert(row);
   return result<T>(await query.select(selections[name] ?? "*").single());
 }
 
-export async function studioWrite(db: StudioDb, action: string, data: Record<string, unknown>) {
+export async function projectManagementWrite(
+  db: ProjectManagementDb,
+  action: string,
+  data: Record<string, unknown>,
+) {
   switch (action) {
     case "flow-convert": {
       const converted = await db
@@ -406,11 +422,11 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
         })
         .single();
       if (converted.error?.message === "studio_note_too_long")
-        throw new StudioInputError(
+        throw new ProjectManagementInputError(
           "This note exceeds the task description limit of 8,000 characters.",
         );
       if (converted.error?.message === "studio_flow_missing")
-        throw new StudioInputError("This entry was already converted or deleted.");
+        throw new ProjectManagementInputError("This entry was already converted or deleted.");
       return result<TaskRecord>(converted);
     }
     case "flow-create": {
@@ -429,7 +445,7 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
         node_description: description,
       });
       if (response.error?.message === "studio_task_project_unavailable")
-        throw new StudioInputError("Reopen the project to add a node.");
+        throw new ProjectManagementInputError("Reopen the project to add a node.");
       return { id: result<string>(response), project_id, kind, name, due_date };
     }
     case "flow-connect": {
@@ -440,9 +456,9 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
         node_priority: choice(data.priority, priorities, "priority"),
       });
       if (connected.error?.message === "studio_flow_cycle")
-        throw new StudioInputError("Choose a parent outside this branch.");
+        throw new ProjectManagementInputError("Choose a parent outside this branch.");
       if (connected.error?.message === "studio_flow_missing")
-        throw new StudioInputError("This node was removed. Refresh the project.");
+        throw new ProjectManagementInputError("This node was removed. Refresh the project.");
       result(connected);
       return { status: "saved" };
     }
@@ -480,7 +496,7 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
         .eq("project_id", uuid(data.project_id))
         .eq("invoice_id", field(data.id, "invoice", 128, true));
       if (removed.error?.code === "23503")
-        throw new StudioInputError(
+        throw new ProjectManagementInputError(
           "Remove this invoice’s linked transactions before unlinking it.",
         );
       result(removed);
@@ -489,7 +505,7 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
     case "client": {
       const email = field(data.email, "email", 254);
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-        throw new StudioInputError("Enter a valid email address.");
+        throw new ProjectManagementInputError("Enter a valid email address.");
       return save<Client>(
         db,
         "clients",
@@ -534,7 +550,7 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
             target_project: uuid(data.project_id),
           }),
         );
-        if (!note) throw new StudioInputError("This capture is already processed.");
+        if (!note) throw new ProjectManagementInputError("This capture is already processed.");
         return note;
       }
       return taskMutation(
@@ -563,13 +579,13 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
             )
           : null;
       if (action === "entry-edit" && !existing)
-        throw new StudioInputError("This entry is no longer in the project.");
+        throw new ProjectManagementInputError("This entry is no longer in the project.");
       const kind =
         existing?.kind ??
         choice(data.kind, ["note", "milestone", "reference", "time"], "entry type");
       const minutes = kind === "time" ? Number(field(data.minutes, "minutes", 6, true)) : null;
       if (minutes !== null && (!Number.isSafeInteger(minutes) || minutes <= 0 || minutes > 100000))
-        throw new StudioInputError("Enter positive whole minutes.");
+        throw new ProjectManagementInputError("Enter positive whole minutes.");
       const patch = {
         title: field(data.title, "title", 160, true),
         body: kind === "reference" ? webLink(data.body) : field(data.body, "details", 10000),
@@ -598,7 +614,7 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
     case "board-order": {
       const position = Number(field(data.position, "position", 5, true));
       if (!Number.isInteger(position) || position < 0 || position > 99999)
-        throw new StudioInputError("Enter a position between 0 and 99999.");
+        throw new ProjectManagementInputError("Enter a position between 0 and 99999.");
       return result(
         await table(db, "entries")
           .update({ position })
@@ -630,7 +646,8 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
           .eq("project_id", row.project_id)
           .maybeSingle(),
       );
-      if (!previous) throw new StudioInputError("This transaction is no longer in the project.");
+      if (!previous)
+        throw new ProjectManagementInputError("This transaction is no longer in the project.");
       if (
         row.invoice_id &&
         (row.status === "Recorded" ||
@@ -662,7 +679,7 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
       const id = field(data.invoice_id, "invoice ID", 128, true);
       const archive = await readInvoiceArchive();
       if (!archive?.data.invoices.some((invoice) => invoice.id === id))
-        throw new StudioInputError("Invoice was not found.");
+        throw new ProjectManagementInputError("Invoice was not found.");
       const row = {
         invoice_id: id,
         project_id: uuid(data.project_id),
@@ -686,14 +703,16 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
             .maybeSingle(),
         );
         if (!updated)
-          throw new StudioInputError("This invoice is no longer linked to this project.");
+          throw new ProjectManagementInputError(
+            "This invoice is no longer linked to this project.",
+          );
         return updated;
       }
       const saved = await (action === "invoice-attach" ? links.insert(row) : links.upsert(row))
         .select()
         .single();
       if (saved.error?.code === "23505" && action === "invoice-attach")
-        throw new StudioInputError("This invoice is already linked to a project.");
+        throw new ProjectManagementInputError("This invoice is already linked to a project.");
       return result(saved);
     }
     case "settings": {
@@ -701,11 +720,11 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
       try {
         localDay(timezone);
       } catch {
-        throw new StudioInputError("Enter an IANA timezone such as Asia/Tehran.");
+        throw new ProjectManagementInputError("Enter an IANA timezone such as Asia/Tehran.");
       }
       const hour = Number(field(data.reminder_hour, "reminder hour", 2, true));
       if (!Number.isInteger(hour) || hour < 0 || hour > 23)
-        throw new StudioInputError("Enter an hour from 0 to 23.");
+        throw new ProjectManagementInputError("Enter an hour from 0 to 23.");
       return result(
         await db
           .from("studio_settings")
@@ -722,14 +741,14 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
     case "task-status":
       return taskMutation(db, data, "status");
     default:
-      throw new StudioInputError("Unknown Studio action.");
+      throw new ProjectManagementInputError("Unknown Project Management action.");
   }
 }
 
-export async function saveStudioAsset(db: StudioDb, data: FormData) {
+export async function saveProjectManagementAsset(db: ProjectManagementDb, data: FormData) {
   const file = data.get("file");
   if (!(file instanceof File) || !file.size || file.size > 3_000_000)
-    throw new StudioInputError("Choose a file under 3 MB.");
+    throw new ProjectManagementInputError("Choose a file under 3 MB.");
   const kind = choice(data.get("kind"), ["board", "file"], "file type");
   const project = await getProject(db, data.get("project_id"));
   const title = field(data.get("title") || file.name, "caption", 160, true);
@@ -744,7 +763,7 @@ export async function saveStudioAsset(db: StudioDb, data: FormData) {
           ? "image/webp"
           : "";
   if (kind === "board" && !imageType)
-    throw new StudioInputError("Choose a PNG, JPEG, or WebP image.");
+    throw new ProjectManagementInputError("Choose a PNG, JPEG, or WebP image.");
   const id = randomUUID();
   const path = "vault/studio/" + project.id + "/" + id;
   const assetType = kind === "board" ? imageType : "application/octet-stream";
@@ -771,13 +790,13 @@ export async function saveStudioAsset(db: StudioDb, data: FormData) {
   }
 }
 
-export async function readStudioAsset(entry: Entry) {
+export async function readProjectManagementAsset(entry: Entry) {
   if (!entry.asset_path) return null;
   const asset = await get(entry.asset_path, { access: "private", ...blobCredentials() });
   return asset?.statusCode === 200 ? asset.stream : null;
 }
 
-export async function stagePayment(db: StudioDb, fields: Record<string, unknown>) {
+export async function stagePayment(db: ProjectManagementDb, fields: Record<string, unknown>) {
   const payment = transactionFields({
     ...fields,
     amount: amount(fields.amount, true),

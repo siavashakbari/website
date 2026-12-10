@@ -6,7 +6,7 @@ export const control =
 export const button =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-medium text-white hover:bg-white/10 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2CE3C0]";
 export const primary = button + " border-transparent !bg-[#2CE3C0] !text-black hover:brightness-90";
-export const studioLink =
+export const projectManagementLink =
   "text-[#2CE3C0] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
 export const trashButton =
   "inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/25 hover:text-red-200 focus-visible:outline focus-visible:outline-red-400 disabled:opacity-50";

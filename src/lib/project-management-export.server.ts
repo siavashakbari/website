@@ -13,17 +13,17 @@ import {
   nextAction,
   openTask,
   type Project,
-  type StudioData,
-} from "./studio-model";
+  type ProjectManagementData,
+} from "./project-management-model";
 import { readInvoiceArchive } from "./vercel-private-content.server";
 import {
   getProject,
-  readStudioAsset,
-  studioData,
-  studioRows,
-  type StudioDb,
-} from "./studio.server";
-import { StudioInputError } from "./studio-validation";
+  readProjectManagementAsset,
+  projectManagementData,
+  projectManagementRows,
+  type ProjectManagementDb,
+} from "./project-management.server";
+import { ProjectManagementInputError } from "./project-management-validation";
 
 export const escapeHtml = (value: string) =>
   value.replace(
@@ -37,7 +37,7 @@ type Snapshot = { title: string; type: string; bytes: Uint8Array };
 export type ExportFormat = "html" | "pdf";
 export type ExportMode = "internal" | "client";
 
-export function projectPlanner(project: Project, data: StudioData, mode: ExportMode) {
+export function projectPlanner(project: Project, data: ProjectManagementData, mode: ExportMode) {
   const items = projectFlowItems(project, data);
   if (mode === "client") {
     for (const [id, item] of items) {
@@ -215,10 +215,15 @@ function flowPdf(doc: jsPDF, diagram: Diagram, name: string, title: string, time
   });
 }
 
-async function flowReport(db: StudioDb, id: string, mode: ExportMode) {
-  const [project, data] = await Promise.all([getProject(db, id), studioData(db, "projects", id)]);
+async function flowReport(db: ProjectManagementDb, id: string, mode: ExportMode) {
+  const [project, data] = await Promise.all([
+    getProject(db, id),
+    projectManagementData(db, "projects", id),
+  ]);
   if (data.taskError || (mode === "internal" && data.invoiceError)) {
-    throw new StudioInputError("Some flow records could not be loaded. Try exporting again.");
+    throw new ProjectManagementInputError(
+      "Some flow records could not be loaded. Try exporting again.",
+    );
   }
   const sections = [
     {
@@ -242,9 +247,9 @@ async function flowReport(db: StudioDb, id: string, mode: ExportMode) {
   };
 }
 
-async function projectReport(db: StudioDb, id: string, mode: ExportMode) {
+async function projectReport(db: ProjectManagementDb, id: string, mode: ExportMode) {
   const project = await getProject(db, id);
-  const data = await studioData(db, "projects", id);
+  const data = await projectManagementData(db, "projects", id);
   const sections: Section[] = [
     {
       title: "Project",
@@ -372,7 +377,7 @@ async function projectReport(db: StudioDb, id: string, mode: ExportMode) {
         continue;
       }
       try {
-        const stream = await readStudioAsset(image);
+        const stream = await readProjectManagementAsset(image);
         const bytes = stream && new Uint8Array(await new Response(stream).arrayBuffer());
         if (!bytes || bytes.byteLength > remaining) {
           imageNotes.push(image.title + " · image unavailable or exceeds export size.");
@@ -389,8 +394,8 @@ async function projectReport(db: StudioDb, id: string, mode: ExportMode) {
   return { project, sections, images, timestamp: new Date().toISOString() };
 }
 
-export async function studioExport(
-  db: StudioDb,
+export async function projectManagementExport(
+  db: ProjectManagementDb,
   id: string,
   format: ExportFormat,
   mode: ExportMode,
@@ -409,7 +414,7 @@ export async function studioExport(
       : "Client report";
   const filename = diagram
     ? "project-flow-" + project.id + "." + format
-    : "studio-" + project.id + "." + format;
+    : "project-management-" + project.id + "." + format;
   if (format === "html") {
     const markup = sections
       .map(
@@ -539,7 +544,7 @@ export function csv(rows: string[][]) {
     .join("\r\n");
 }
 
-export async function studioBackup(db: StudioDb) {
+export async function projectManagementBackup(db: ProjectManagementDb) {
   const names = [
     "clients",
     "projects",
@@ -555,11 +560,11 @@ export async function studioBackup(db: StudioDb) {
     "telegram_updates",
   ] as const;
   const [rows, settings, invoiceArchive] = await Promise.all([
-    Promise.all(names.map((name) => studioRows(db, name))),
+    Promise.all(names.map((name) => projectManagementRows(db, name))),
     db.from("studio_settings").select("id,timezone,reminder_hour,created_at").eq("id", 1).single(),
     readInvoiceArchive(),
   ]);
-  if (settings.error) throw new Error("Studio settings backup failed.");
+  if (settings.error) throw new Error("Project Management settings backup failed.");
   return {
     version: 1,
     created: new Date().toISOString(),
@@ -572,16 +577,16 @@ export async function studioBackup(db: StudioDb) {
 function exportSignature(project: string, format: ExportFormat, expires: number) {
   const secret = process.env.STUDIO_EXPORT_SECRET;
   if (!secret || secret.length < 32)
-    throw new StudioInputError("Signed export delivery is not configured.");
+    throw new ProjectManagementInputError("Signed export delivery is not configured.");
   return createHmac("sha256", secret).update([project, format, expires].join(":")).digest("hex");
 }
 
-export function signStudioExport(project: string, format: ExportFormat) {
+export function signProjectManagementExport(project: string, format: ExportFormat) {
   const expires = Math.floor(Date.now() / 1000) + 900;
   return { expires: String(expires), signature: exportSignature(project, format, expires) };
 }
 
-export function permitsStudioExport(
+export function permitsProjectManagementExport(
   project: string,
   format: ExportFormat,
   expires: number,

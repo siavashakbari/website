@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { receiveStudioTelegram, sameSecret, webhookSecret } from "@/lib/studio-telegram.server";
-import { studioDb } from "@/lib/studio.server";
+import {
+  receiveProjectManagementTelegram,
+  sameSecret,
+  webhookSecret,
+} from "@/lib/project-management-telegram.server";
+import { projectManagementDb } from "@/lib/project-management.server";
 
 export const Route = createFileRoute("/api/studio-telegram")({
   server: {
@@ -20,7 +24,7 @@ export const Route = createFileRoute("/api/studio-telegram")({
         if (!update || typeof update !== "object" || Array.isArray(update))
           return new Response(null, { status: 400 });
         try {
-          await receiveStudioTelegram(studioDb(), update);
+          await receiveProjectManagementTelegram(projectManagementDb(), update);
           return new Response(null, { status: 204 });
         } catch {
           return new Response(null, { status: 503 });

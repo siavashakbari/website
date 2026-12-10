@@ -31,6 +31,8 @@ import { Route as ApiContactRouteImport } from './routes/api.contact'
 import { Route as ApiContentRouteImport } from './routes/api.content'
 import { Route as ApiMediaCleanupRouteImport } from './routes/api.media-cleanup'
 import { Route as ApiPrivateContentRouteImport } from './routes/api.private-content'
+import { Route as ApiProjectManagementRouteImport } from './routes/api.project-management'
+import { Route as ApiResourcesRouteImport } from './routes/api.resources'
 import { Route as ApiStudioRouteImport } from './routes/api.studio'
 import { Route as ApiStudioDigestRouteImport } from './routes/api.studio-digest'
 import { Route as ApiStudioExportRouteImport } from './routes/api.studio-export'
@@ -42,15 +44,18 @@ import { Route as VaultBlogRouteImport } from './routes/vault.blog'
 import { Route as VaultInvoicesRouteImport } from './routes/vault.invoices'
 import { Route as VaultMediaRouteImport } from './routes/vault.media'
 import { Route as VaultPagesRouteImport } from './routes/vault.pages'
+import { Route as VaultProjectManagementRouteImport } from './routes/vault.project-management'
+import { Route as VaultResourcesRouteImport } from './routes/vault.resources'
 import { Route as VaultSiteContentRouteImport } from './routes/vault.site-content'
 import { Route as VaultStudioRouteImport } from './routes/vault.studio'
 import { Route as DisciplineSpecialtyIndexRouteImport } from './routes/$discipline.$specialty.index'
-import { Route as VaultStudioIndexRouteImport } from './routes/vault.studio.index'
-import { Route as VaultStudioSectionRouteImport } from './routes/vault.studio.$section'
+import { Route as VaultProjectManagementIndexRouteImport } from './routes/vault.project-management.index'
+import { Route as VaultProjectManagementSectionRouteImport } from './routes/vault.project-management.$section'
+import { Route as VaultStudioSplatRouteImport } from './routes/vault.studio.$'
 import { Route as DisciplineSpecialtyProjectIndexRouteImport } from './routes/$discipline.$specialty.$project.index'
 import { Route as DisciplineSpecialtyProjectPhotoIdRouteImport } from './routes/$discipline.$specialty.$project.$photoId'
-import { Route as VaultStudioFinanceInvoicesRouteImport } from './routes/vault.studio.finance.invoices'
-import { Route as VaultStudioProjectsProjectIdRouteImport } from './routes/vault.studio.projects.$projectId'
+import { Route as VaultProjectManagementFinanceInvoicesRouteImport } from './routes/vault.project-management.finance.invoices'
+import { Route as VaultProjectManagementProjectsProjectIdRouteImport } from './routes/vault.project-management.projects.$projectId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -162,6 +167,16 @@ const ApiPrivateContentRoute = ApiPrivateContentRouteImport.update({
   path: '/api/private-content',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiProjectManagementRoute = ApiProjectManagementRouteImport.update({
+  id: '/api/project-management',
+  path: '/api/project-management',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiResourcesRoute = ApiResourcesRouteImport.update({
+  id: '/api/resources',
+  path: '/api/resources',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStudioRoute = ApiStudioRouteImport.update({
   id: '/api/studio',
   path: '/api/studio',
@@ -217,6 +232,16 @@ const VaultPagesRoute = VaultPagesRouteImport.update({
   path: '/pages',
   getParentRoute: () => VaultRoute,
 } as any)
+const VaultProjectManagementRoute = VaultProjectManagementRouteImport.update({
+  id: '/project-management',
+  path: '/project-management',
+  getParentRoute: () => VaultRoute,
+} as any)
+const VaultResourcesRoute = VaultResourcesRouteImport.update({
+  id: '/resources',
+  path: '/resources',
+  getParentRoute: () => VaultRoute,
+} as any)
 const VaultSiteContentRoute = VaultSiteContentRouteImport.update({
   id: '/site-content',
   path: '/site-content',
@@ -233,14 +258,21 @@ const DisciplineSpecialtyIndexRoute =
     path: '/$discipline/$specialty/',
     getParentRoute: () => rootRouteImport,
   } as any)
-const VaultStudioIndexRoute = VaultStudioIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => VaultStudioRoute,
-} as any)
-const VaultStudioSectionRoute = VaultStudioSectionRouteImport.update({
-  id: '/$section',
-  path: '/$section',
+const VaultProjectManagementIndexRoute =
+  VaultProjectManagementIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => VaultProjectManagementRoute,
+  } as any)
+const VaultProjectManagementSectionRoute =
+  VaultProjectManagementSectionRouteImport.update({
+    id: '/$section',
+    path: '/$section',
+    getParentRoute: () => VaultProjectManagementRoute,
+  } as any)
+const VaultStudioSplatRoute = VaultStudioSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => VaultStudioRoute,
 } as any)
 const DisciplineSpecialtyProjectIndexRoute =
@@ -255,17 +287,17 @@ const DisciplineSpecialtyProjectPhotoIdRoute =
     path: '/$discipline/$specialty/$project/$photoId',
     getParentRoute: () => rootRouteImport,
   } as any)
-const VaultStudioFinanceInvoicesRoute =
-  VaultStudioFinanceInvoicesRouteImport.update({
+const VaultProjectManagementFinanceInvoicesRoute =
+  VaultProjectManagementFinanceInvoicesRouteImport.update({
     id: '/finance/invoices',
     path: '/finance/invoices',
-    getParentRoute: () => VaultStudioRoute,
+    getParentRoute: () => VaultProjectManagementRoute,
   } as any)
-const VaultStudioProjectsProjectIdRoute =
-  VaultStudioProjectsProjectIdRouteImport.update({
+const VaultProjectManagementProjectsProjectIdRoute =
+  VaultProjectManagementProjectsProjectIdRouteImport.update({
     id: '/projects/$projectId',
     path: '/projects/$projectId',
-    getParentRoute: () => VaultStudioRoute,
+    getParentRoute: () => VaultProjectManagementRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -289,6 +321,8 @@ export interface FileRoutesByFullPath {
   '/api/content': typeof ApiContentRoute
   '/api/media-cleanup': typeof ApiMediaCleanupRoute
   '/api/private-content': typeof ApiPrivateContentRoute
+  '/api/project-management': typeof ApiProjectManagementRoute
+  '/api/resources': typeof ApiResourcesRoute
   '/api/studio': typeof ApiStudioRoute
   '/api/studio-digest': typeof ApiStudioDigestRoute
   '/api/studio-export': typeof ApiStudioExportRoute
@@ -298,18 +332,21 @@ export interface FileRoutesByFullPath {
   '/vault/invoices': typeof VaultInvoicesRoute
   '/vault/media': typeof VaultMediaRoute
   '/vault/pages': typeof VaultPagesRoute
+  '/vault/project-management': typeof VaultProjectManagementRouteWithChildren
+  '/vault/resources': typeof VaultResourcesRoute
   '/vault/site-content': typeof VaultSiteContentRoute
   '/vault/studio': typeof VaultStudioRouteWithChildren
   '/$discipline/': typeof DisciplineIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/vault/': typeof VaultIndexRoute
-  '/vault/studio/$section': typeof VaultStudioSectionRoute
+  '/vault/project-management/$section': typeof VaultProjectManagementSectionRoute
+  '/vault/studio/$': typeof VaultStudioSplatRoute
   '/$discipline/$specialty/': typeof DisciplineSpecialtyIndexRoute
-  '/vault/studio/': typeof VaultStudioIndexRoute
+  '/vault/project-management/': typeof VaultProjectManagementIndexRoute
   '/$discipline/$specialty/$project/$photoId': typeof DisciplineSpecialtyProjectPhotoIdRoute
-  '/vault/studio/finance/invoices': typeof VaultStudioFinanceInvoicesRoute
-  '/vault/studio/projects/$projectId': typeof VaultStudioProjectsProjectIdRoute
+  '/vault/project-management/finance/invoices': typeof VaultProjectManagementFinanceInvoicesRoute
+  '/vault/project-management/projects/$projectId': typeof VaultProjectManagementProjectsProjectIdRoute
   '/$discipline/$specialty/$project/': typeof DisciplineSpecialtyProjectIndexRoute
 }
 export interface FileRoutesByTo {
@@ -331,6 +368,8 @@ export interface FileRoutesByTo {
   '/api/content': typeof ApiContentRoute
   '/api/media-cleanup': typeof ApiMediaCleanupRoute
   '/api/private-content': typeof ApiPrivateContentRoute
+  '/api/project-management': typeof ApiProjectManagementRoute
+  '/api/resources': typeof ApiResourcesRoute
   '/api/studio': typeof ApiStudioRoute
   '/api/studio-digest': typeof ApiStudioDigestRoute
   '/api/studio-export': typeof ApiStudioExportRoute
@@ -340,17 +379,20 @@ export interface FileRoutesByTo {
   '/vault/invoices': typeof VaultInvoicesRoute
   '/vault/media': typeof VaultMediaRoute
   '/vault/pages': typeof VaultPagesRoute
+  '/vault/resources': typeof VaultResourcesRoute
   '/vault/site-content': typeof VaultSiteContentRoute
+  '/vault/studio': typeof VaultStudioRouteWithChildren
   '/$discipline': typeof DisciplineIndexRoute
   '/admin': typeof AdminIndexRoute
   '/blog': typeof BlogIndexRoute
   '/vault': typeof VaultIndexRoute
-  '/vault/studio/$section': typeof VaultStudioSectionRoute
+  '/vault/project-management/$section': typeof VaultProjectManagementSectionRoute
+  '/vault/studio/$': typeof VaultStudioSplatRoute
   '/$discipline/$specialty': typeof DisciplineSpecialtyIndexRoute
-  '/vault/studio': typeof VaultStudioIndexRoute
+  '/vault/project-management': typeof VaultProjectManagementIndexRoute
   '/$discipline/$specialty/$project/$photoId': typeof DisciplineSpecialtyProjectPhotoIdRoute
-  '/vault/studio/finance/invoices': typeof VaultStudioFinanceInvoicesRoute
-  '/vault/studio/projects/$projectId': typeof VaultStudioProjectsProjectIdRoute
+  '/vault/project-management/finance/invoices': typeof VaultProjectManagementFinanceInvoicesRoute
+  '/vault/project-management/projects/$projectId': typeof VaultProjectManagementProjectsProjectIdRoute
   '/$discipline/$specialty/$project': typeof DisciplineSpecialtyProjectIndexRoute
 }
 export interface FileRoutesById {
@@ -375,6 +417,8 @@ export interface FileRoutesById {
   '/api/content': typeof ApiContentRoute
   '/api/media-cleanup': typeof ApiMediaCleanupRoute
   '/api/private-content': typeof ApiPrivateContentRoute
+  '/api/project-management': typeof ApiProjectManagementRoute
+  '/api/resources': typeof ApiResourcesRoute
   '/api/studio': typeof ApiStudioRoute
   '/api/studio-digest': typeof ApiStudioDigestRoute
   '/api/studio-export': typeof ApiStudioExportRoute
@@ -384,18 +428,21 @@ export interface FileRoutesById {
   '/vault/invoices': typeof VaultInvoicesRoute
   '/vault/media': typeof VaultMediaRoute
   '/vault/pages': typeof VaultPagesRoute
+  '/vault/project-management': typeof VaultProjectManagementRouteWithChildren
+  '/vault/resources': typeof VaultResourcesRoute
   '/vault/site-content': typeof VaultSiteContentRoute
   '/vault/studio': typeof VaultStudioRouteWithChildren
   '/$discipline/': typeof DisciplineIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/vault/': typeof VaultIndexRoute
-  '/vault/studio/$section': typeof VaultStudioSectionRoute
+  '/vault/project-management/$section': typeof VaultProjectManagementSectionRoute
+  '/vault/studio/$': typeof VaultStudioSplatRoute
   '/$discipline/$specialty/': typeof DisciplineSpecialtyIndexRoute
-  '/vault/studio/': typeof VaultStudioIndexRoute
+  '/vault/project-management/': typeof VaultProjectManagementIndexRoute
   '/$discipline/$specialty/$project/$photoId': typeof DisciplineSpecialtyProjectPhotoIdRoute
-  '/vault/studio/finance/invoices': typeof VaultStudioFinanceInvoicesRoute
-  '/vault/studio/projects/$projectId': typeof VaultStudioProjectsProjectIdRoute
+  '/vault/project-management/finance/invoices': typeof VaultProjectManagementFinanceInvoicesRoute
+  '/vault/project-management/projects/$projectId': typeof VaultProjectManagementProjectsProjectIdRoute
   '/$discipline/$specialty/$project/': typeof DisciplineSpecialtyProjectIndexRoute
 }
 export interface FileRouteTypes {
@@ -421,6 +468,8 @@ export interface FileRouteTypes {
     | '/api/content'
     | '/api/media-cleanup'
     | '/api/private-content'
+    | '/api/project-management'
+    | '/api/resources'
     | '/api/studio'
     | '/api/studio-digest'
     | '/api/studio-export'
@@ -430,18 +479,21 @@ export interface FileRouteTypes {
     | '/vault/invoices'
     | '/vault/media'
     | '/vault/pages'
+    | '/vault/project-management'
+    | '/vault/resources'
     | '/vault/site-content'
     | '/vault/studio'
     | '/$discipline/'
     | '/admin/'
     | '/blog/'
     | '/vault/'
-    | '/vault/studio/$section'
+    | '/vault/project-management/$section'
+    | '/vault/studio/$'
     | '/$discipline/$specialty/'
-    | '/vault/studio/'
+    | '/vault/project-management/'
     | '/$discipline/$specialty/$project/$photoId'
-    | '/vault/studio/finance/invoices'
-    | '/vault/studio/projects/$projectId'
+    | '/vault/project-management/finance/invoices'
+    | '/vault/project-management/projects/$projectId'
     | '/$discipline/$specialty/$project/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -463,6 +515,8 @@ export interface FileRouteTypes {
     | '/api/content'
     | '/api/media-cleanup'
     | '/api/private-content'
+    | '/api/project-management'
+    | '/api/resources'
     | '/api/studio'
     | '/api/studio-digest'
     | '/api/studio-export'
@@ -472,17 +526,20 @@ export interface FileRouteTypes {
     | '/vault/invoices'
     | '/vault/media'
     | '/vault/pages'
+    | '/vault/resources'
     | '/vault/site-content'
+    | '/vault/studio'
     | '/$discipline'
     | '/admin'
     | '/blog'
     | '/vault'
-    | '/vault/studio/$section'
+    | '/vault/project-management/$section'
+    | '/vault/studio/$'
     | '/$discipline/$specialty'
-    | '/vault/studio'
+    | '/vault/project-management'
     | '/$discipline/$specialty/$project/$photoId'
-    | '/vault/studio/finance/invoices'
-    | '/vault/studio/projects/$projectId'
+    | '/vault/project-management/finance/invoices'
+    | '/vault/project-management/projects/$projectId'
     | '/$discipline/$specialty/$project'
   id:
     | '__root__'
@@ -506,6 +563,8 @@ export interface FileRouteTypes {
     | '/api/content'
     | '/api/media-cleanup'
     | '/api/private-content'
+    | '/api/project-management'
+    | '/api/resources'
     | '/api/studio'
     | '/api/studio-digest'
     | '/api/studio-export'
@@ -515,18 +574,21 @@ export interface FileRouteTypes {
     | '/vault/invoices'
     | '/vault/media'
     | '/vault/pages'
+    | '/vault/project-management'
+    | '/vault/resources'
     | '/vault/site-content'
     | '/vault/studio'
     | '/$discipline/'
     | '/admin/'
     | '/blog/'
     | '/vault/'
-    | '/vault/studio/$section'
+    | '/vault/project-management/$section'
+    | '/vault/studio/$'
     | '/$discipline/$specialty/'
-    | '/vault/studio/'
+    | '/vault/project-management/'
     | '/$discipline/$specialty/$project/$photoId'
-    | '/vault/studio/finance/invoices'
-    | '/vault/studio/projects/$projectId'
+    | '/vault/project-management/finance/invoices'
+    | '/vault/project-management/projects/$projectId'
     | '/$discipline/$specialty/$project/'
   fileRoutesById: FileRoutesById
 }
@@ -547,6 +609,8 @@ export interface RootRouteChildren {
   ApiContentRoute: typeof ApiContentRoute
   ApiMediaCleanupRoute: typeof ApiMediaCleanupRoute
   ApiPrivateContentRoute: typeof ApiPrivateContentRoute
+  ApiProjectManagementRoute: typeof ApiProjectManagementRoute
+  ApiResourcesRoute: typeof ApiResourcesRoute
   ApiStudioRoute: typeof ApiStudioRoute
   ApiStudioDigestRoute: typeof ApiStudioDigestRoute
   ApiStudioExportRoute: typeof ApiStudioExportRoute
@@ -715,6 +779,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPrivateContentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/project-management': {
+      id: '/api/project-management'
+      path: '/api/project-management'
+      fullPath: '/api/project-management'
+      preLoaderRoute: typeof ApiProjectManagementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/resources': {
+      id: '/api/resources'
+      path: '/api/resources'
+      fullPath: '/api/resources'
+      preLoaderRoute: typeof ApiResourcesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/studio': {
       id: '/api/studio'
       path: '/api/studio'
@@ -792,6 +870,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VaultPagesRouteImport
       parentRoute: typeof VaultRoute
     }
+    '/vault/project-management': {
+      id: '/vault/project-management'
+      path: '/project-management'
+      fullPath: '/vault/project-management'
+      preLoaderRoute: typeof VaultProjectManagementRouteImport
+      parentRoute: typeof VaultRoute
+    }
+    '/vault/resources': {
+      id: '/vault/resources'
+      path: '/resources'
+      fullPath: '/vault/resources'
+      preLoaderRoute: typeof VaultResourcesRouteImport
+      parentRoute: typeof VaultRoute
+    }
     '/vault/site-content': {
       id: '/vault/site-content'
       path: '/site-content'
@@ -813,18 +905,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DisciplineSpecialtyIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/vault/studio/': {
-      id: '/vault/studio/'
+    '/vault/project-management/': {
+      id: '/vault/project-management/'
       path: '/'
-      fullPath: '/vault/studio/'
-      preLoaderRoute: typeof VaultStudioIndexRouteImport
-      parentRoute: typeof VaultStudioRoute
+      fullPath: '/vault/project-management/'
+      preLoaderRoute: typeof VaultProjectManagementIndexRouteImport
+      parentRoute: typeof VaultProjectManagementRoute
     }
-    '/vault/studio/$section': {
-      id: '/vault/studio/$section'
+    '/vault/project-management/$section': {
+      id: '/vault/project-management/$section'
       path: '/$section'
-      fullPath: '/vault/studio/$section'
-      preLoaderRoute: typeof VaultStudioSectionRouteImport
+      fullPath: '/vault/project-management/$section'
+      preLoaderRoute: typeof VaultProjectManagementSectionRouteImport
+      parentRoute: typeof VaultProjectManagementRoute
+    }
+    '/vault/studio/$': {
+      id: '/vault/studio/$'
+      path: '/$'
+      fullPath: '/vault/studio/$'
+      preLoaderRoute: typeof VaultStudioSplatRouteImport
       parentRoute: typeof VaultStudioRoute
     }
     '/$discipline/$specialty/$project/': {
@@ -841,19 +940,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DisciplineSpecialtyProjectPhotoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/vault/studio/finance/invoices': {
-      id: '/vault/studio/finance/invoices'
+    '/vault/project-management/finance/invoices': {
+      id: '/vault/project-management/finance/invoices'
       path: '/finance/invoices'
-      fullPath: '/vault/studio/finance/invoices'
-      preLoaderRoute: typeof VaultStudioFinanceInvoicesRouteImport
-      parentRoute: typeof VaultStudioRoute
+      fullPath: '/vault/project-management/finance/invoices'
+      preLoaderRoute: typeof VaultProjectManagementFinanceInvoicesRouteImport
+      parentRoute: typeof VaultProjectManagementRoute
     }
-    '/vault/studio/projects/$projectId': {
-      id: '/vault/studio/projects/$projectId'
+    '/vault/project-management/projects/$projectId': {
+      id: '/vault/project-management/projects/$projectId'
       path: '/projects/$projectId'
-      fullPath: '/vault/studio/projects/$projectId'
-      preLoaderRoute: typeof VaultStudioProjectsProjectIdRouteImport
-      parentRoute: typeof VaultStudioRoute
+      fullPath: '/vault/project-management/projects/$projectId'
+      preLoaderRoute: typeof VaultProjectManagementProjectsProjectIdRouteImport
+      parentRoute: typeof VaultProjectManagementRoute
     }
   }
 }
@@ -876,18 +975,34 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface VaultProjectManagementRouteChildren {
+  VaultProjectManagementSectionRoute: typeof VaultProjectManagementSectionRoute
+  VaultProjectManagementIndexRoute: typeof VaultProjectManagementIndexRoute
+  VaultProjectManagementFinanceInvoicesRoute: typeof VaultProjectManagementFinanceInvoicesRoute
+  VaultProjectManagementProjectsProjectIdRoute: typeof VaultProjectManagementProjectsProjectIdRoute
+}
+
+const VaultProjectManagementRouteChildren: VaultProjectManagementRouteChildren =
+  {
+    VaultProjectManagementSectionRoute: VaultProjectManagementSectionRoute,
+    VaultProjectManagementIndexRoute: VaultProjectManagementIndexRoute,
+    VaultProjectManagementFinanceInvoicesRoute:
+      VaultProjectManagementFinanceInvoicesRoute,
+    VaultProjectManagementProjectsProjectIdRoute:
+      VaultProjectManagementProjectsProjectIdRoute,
+  }
+
+const VaultProjectManagementRouteWithChildren =
+  VaultProjectManagementRoute._addFileChildren(
+    VaultProjectManagementRouteChildren,
+  )
+
 interface VaultStudioRouteChildren {
-  VaultStudioSectionRoute: typeof VaultStudioSectionRoute
-  VaultStudioIndexRoute: typeof VaultStudioIndexRoute
-  VaultStudioFinanceInvoicesRoute: typeof VaultStudioFinanceInvoicesRoute
-  VaultStudioProjectsProjectIdRoute: typeof VaultStudioProjectsProjectIdRoute
+  VaultStudioSplatRoute: typeof VaultStudioSplatRoute
 }
 
 const VaultStudioRouteChildren: VaultStudioRouteChildren = {
-  VaultStudioSectionRoute: VaultStudioSectionRoute,
-  VaultStudioIndexRoute: VaultStudioIndexRoute,
-  VaultStudioFinanceInvoicesRoute: VaultStudioFinanceInvoicesRoute,
-  VaultStudioProjectsProjectIdRoute: VaultStudioProjectsProjectIdRoute,
+  VaultStudioSplatRoute: VaultStudioSplatRoute,
 }
 
 const VaultStudioRouteWithChildren = VaultStudioRoute._addFileChildren(
@@ -899,6 +1014,8 @@ interface VaultRouteChildren {
   VaultInvoicesRoute: typeof VaultInvoicesRoute
   VaultMediaRoute: typeof VaultMediaRoute
   VaultPagesRoute: typeof VaultPagesRoute
+  VaultProjectManagementRoute: typeof VaultProjectManagementRouteWithChildren
+  VaultResourcesRoute: typeof VaultResourcesRoute
   VaultSiteContentRoute: typeof VaultSiteContentRoute
   VaultStudioRoute: typeof VaultStudioRouteWithChildren
   VaultIndexRoute: typeof VaultIndexRoute
@@ -909,6 +1026,8 @@ const VaultRouteChildren: VaultRouteChildren = {
   VaultInvoicesRoute: VaultInvoicesRoute,
   VaultMediaRoute: VaultMediaRoute,
   VaultPagesRoute: VaultPagesRoute,
+  VaultProjectManagementRoute: VaultProjectManagementRouteWithChildren,
+  VaultResourcesRoute: VaultResourcesRoute,
   VaultSiteContentRoute: VaultSiteContentRoute,
   VaultStudioRoute: VaultStudioRouteWithChildren,
   VaultIndexRoute: VaultIndexRoute,
@@ -933,6 +1052,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiContentRoute: ApiContentRoute,
   ApiMediaCleanupRoute: ApiMediaCleanupRoute,
   ApiPrivateContentRoute: ApiPrivateContentRoute,
+  ApiProjectManagementRoute: ApiProjectManagementRoute,
+  ApiResourcesRoute: ApiResourcesRoute,
   ApiStudioRoute: ApiStudioRoute,
   ApiStudioDigestRoute: ApiStudioDigestRoute,
   ApiStudioExportRoute: ApiStudioExportRoute,

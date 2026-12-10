@@ -1,6 +1,12 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { sendTelegram } from "./telegram-api.server";
 import {
+  addResourceButton,
+  resourceTelegramCallback,
+  resourceTelegramMessage,
+  searchResourcesButton,
+} from "./resources-telegram.server";
+import {
   activeProject,
   financeTotals,
   localDay,
@@ -13,8 +19,12 @@ import {
   type Task,
   type TaskRecord,
   type Transaction,
-} from "./studio-model";
-import { signStudioExport, studioExport, type ExportFormat } from "./studio-export.server";
+} from "./project-management-model";
+import {
+  signProjectManagementExport,
+  projectManagementExport,
+  type ExportFormat,
+} from "./project-management-export.server";
 import {
   getProject,
   getSettings,
@@ -22,14 +32,14 @@ import {
   projectTasks,
   result,
   stagePayment,
-  studioRows,
-  studioWrite,
+  projectManagementRows,
+  projectManagementWrite,
   table,
   takeRateLimit,
   taskMutation,
-  type StudioDb,
-} from "./studio.server";
-import { StudioInputError, date, uuid } from "./studio-validation";
+  type ProjectManagementDb,
+} from "./project-management.server";
+import { ProjectManagementInputError, date, uuid } from "./project-management-validation";
 
 export function sameSecret(expected: string | undefined, supplied: string | null) {
   if (!expected || !supplied) return false;
@@ -52,10 +62,12 @@ export function webhookSecret() {
   );
 }
 
-async function telegram(db: StudioDb) {
+async function telegram(db: ProjectManagementDb) {
   const token = botToken();
   if (!token)
-    throw new StudioInputError("Configure a Telegram bot token in the server environment.");
+    throw new ProjectManagementInputError(
+      "Configure a Telegram bot token in the server environment.",
+    );
   const binding = result<{ telegram_owner_chat: string | null } | null>(
     await db
       .from("studio_settings")
@@ -68,9 +80,13 @@ async function telegram(db: StudioDb) {
     binding?.telegram_owner_chat ||
     (process.env.STUDIO_TELEGRAM_BOT_TOKEN && process.env.STUDIO_TELEGRAM_CHAT_ID?.trim());
   if (!chat || !/^[1-9]\d*$/.test(chat))
-    throw new StudioInputError("Open Studio Settings and connect your private Telegram chat.");
+    throw new ProjectManagementInputError(
+      "Open Project Management Settings and connect your private Telegram chat.",
+    );
   if (!binding?.telegram_owner_chat && process.env.STUDIO_TELEGRAM_USER_ID?.trim() !== chat)
-    throw new StudioInputError("Connect your private chat in Studio Settings.");
+    throw new ProjectManagementInputError(
+      "Connect your private chat in Project Management Settings.",
+    );
   return { token, chat };
 }
 
@@ -87,22 +103,24 @@ async function botApi<T>(
   });
   const reply = await response.json();
   if (!response.ok || !reply.ok)
-    throw new StudioInputError(
+    throw new ProjectManagementInputError(
       "Telegram rejected " + method + ". Check the bot token and site address.",
     );
   return reply.result;
 }
 
-export async function connectStudioTelegram(db: StudioDb) {
+export async function connectProjectManagementTelegram(db: ProjectManagementDb) {
   const token = botToken();
   if (!token)
-    throw new StudioInputError("Configure a Telegram bot token in the server environment.");
+    throw new ProjectManagementInputError(
+      "Configure a Telegram bot token in the server environment.",
+    );
   const base =
     process.env.STUDIO_SITE_URL?.trim() ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL &&
       "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL);
   if (!base?.startsWith("https://") || process.env.VERCEL_ENV === "preview")
-    throw new StudioInputError(
+    throw new ProjectManagementInputError(
       "Connect Telegram from the production site with its HTTPS address configured.",
     );
   const url = new URL("/api/studio-telegram", base).href;
@@ -111,8 +129,8 @@ export async function connectStudioTelegram(db: StudioDb) {
     botApi<{ url: string }>(token, "getWebhookInfo"),
   ]);
   if (hook.url && hook.url !== url)
-    throw new StudioInputError(
-      "This bot already has a webhook at another address. Configure a dedicated Studio bot or correct STUDIO_SITE_URL.",
+    throw new ProjectManagementInputError(
+      "This bot already has a webhook at another address. Configure a dedicated Project Management bot or correct STUDIO_SITE_URL.",
     );
   await botApi(token, "setWebhook", {
     url,
@@ -133,7 +151,11 @@ export async function connectStudioTelegram(db: StudioDb) {
 }
 
 const botKeyboard = {
-  keyboard: [[{ text: "Projects" }, { text: "My tasks" }]],
+  keyboard: [
+    [{ text: "Projects" }, { text: "My tasks" }],
+    [{ text: addResourceButton }],
+    [{ text: searchResourcesButton }],
+  ],
   resize_keyboard: true,
   is_persistent: true,
 };
@@ -163,10 +185,10 @@ function pageButtons<T>(
   return buttons;
 }
 
-async function projectMenu(db: StudioDb, id: string, page: string) {
+async function projectMenu(db: ProjectManagementDb, id: string, page: string) {
   const project = await getProject(db, uuid(id));
   const state = await projectTasks(db, project.id);
-  if (state.taskError) throw new StudioInputError(state.taskError);
+  if (state.taskError) throw new ProjectManagementInputError(state.taskError);
   const tasks = state.tasks
     .flatMap((task) => [task, ...task.subtasks])
     .sort(
@@ -196,7 +218,11 @@ async function projectMenu(db: StudioDb, id: string, page: string) {
   };
 }
 
-export async function notifyStudioNote(db: StudioDb, id: string, projectId: string) {
+export async function notifyProjectManagementNote(
+  db: ProjectManagementDb,
+  id: string,
+  projectId: string,
+) {
   const { token, chat } = await telegram(db);
   const project = await getProject(db, projectId);
   const note = result<{ title: string; body: string }>(
@@ -226,8 +252,8 @@ export async function notifyStudioNote(db: StudioDb, id: string, projectId: stri
 const taskListButton = { text: "My tasks", callback_data: "tasks:0" };
 const completeButton = (id: string, text = "Mark done") => ({ text, callback_data: "done:" + id });
 
-export async function notifyStudioTask(
-  db: StudioDb,
+export async function notifyProjectManagementTask(
+  db: ProjectManagementDb,
   task: Pick<TaskRecord, "id" | "name" | "project_id" | "due_date" | "kind">,
 ) {
   const { token, chat } = await telegram(db);
@@ -262,11 +288,12 @@ const showTasks = (list: Task[]) =>
     ? list
         .slice(0, 22)
         .map((task) => "• " + task.name + (task.due_date ? " (" + task.due_date + ")" : ""))
-        .join("\n") + (list.length > 22 ? "\n+" + (list.length - 22) + " more in Studio" : "")
+        .join("\n") +
+      (list.length > 22 ? "\n+" + (list.length - 22) + " more in Project Management" : "")
     : "No matching tasks.";
 
 function uniqueMatch<T>(rows: T[], query: string, name: (row: T) => string, noun: string) {
-  if (!query.trim()) throw new StudioInputError("Enter a " + noun + " name.");
+  if (!query.trim()) throw new ProjectManagementInputError("Enter a " + noun + " name.");
   const normalize = (text: string) => text.normalize("NFKC").trim().toLocaleLowerCase();
   const target = normalize(query);
   const exact = rows.filter((row) => normalize(name(row)) === target);
@@ -275,8 +302,10 @@ function uniqueMatch<T>(rows: T[], query: string, name: (row: T) => string, noun
     : rows.filter((row) => normalize(name(row)).includes(target));
   if (matches.length === 1) return matches[0];
   if (matches.length)
-    throw new StudioInputError("Which " + noun + "? " + matches.slice(0, 8).map(name).join(" · "));
-  throw new StudioInputError("Could not find that " + noun + ".");
+    throw new ProjectManagementInputError(
+      "Which " + noun + "? " + matches.slice(0, 8).map(name).join(" · "),
+    );
+  throw new ProjectManagementInputError("Could not find that " + noun + ".");
 }
 
 const help = [
@@ -290,10 +319,23 @@ const help = [
 ].join("\n");
 
 type BotResponse =
-  | { text: string; buttons?: { text: string; callback_data: string }[][]; file?: undefined }
-  | { file: Awaited<ReturnType<typeof studioExport>>; text?: undefined; buttons?: undefined };
-export async function telegramCommand(db: StudioDb, message: string): Promise<BotResponse> {
-  if (message.length > 4000) throw new StudioInputError("Send a shorter message.");
+  | {
+      text: string;
+      buttons?: { text: string; callback_data: string }[][];
+      file?: undefined;
+      messages?: string[];
+      resource?: boolean;
+    }
+  | {
+      file: Awaited<ReturnType<typeof projectManagementExport>>;
+      text?: undefined;
+      buttons?: undefined;
+    };
+export async function telegramCommand(
+  db: ProjectManagementDb,
+  message: string,
+): Promise<BotResponse> {
+  if (message.length > 4000) throw new ProjectManagementInputError("Send a shorter message.");
   let input = message.trim();
   if (input === "Projects") input = "/projects";
   if (input === "My tasks") input = "/tasks";
@@ -324,7 +366,8 @@ export async function telegramCommand(db: StudioDb, message: string): Promise<Bo
     }
   }
   const match = /^\/(\w+)(?:@\w+)?(?:\s+([\s\S]*))?$/.exec(input);
-  if (!match || match[1] === "start")
+  if (match?.[1] === "start") return { text: "Choose an option below." };
+  if (!match)
     return {
       text: "Choose a project or check your tasks.",
       buttons: [[projectsButton, taskListButton]],
@@ -332,11 +375,11 @@ export async function telegramCommand(db: StudioDb, message: string): Promise<Bo
   if (match[1] === "help") return { text: help, buttons: [[projectsButton, taskListButton]] };
   const [, command, raw = ""] = match;
   if (command === "capture") {
-    await studioWrite(db, "inbox", { body: raw });
+    await projectManagementWrite(db, "inbox", { body: raw });
     return { text: "Saved to Inbox." };
   }
   const [projects, settings] = await Promise.all([
-    studioRows<Project>(db, "projects"),
+    projectManagementRows<Project>(db, "projects"),
     getSettings(db),
   ]);
   const projectFor = (value: string) =>
@@ -344,7 +387,7 @@ export async function telegramCommand(db: StudioDb, message: string): Promise<Bo
   const today = localDay(settings.timezone);
   const tasksFor = async () => {
     const state = await projectTasks(db);
-    if (state.taskError) throw new StudioInputError(state.taskError);
+    if (state.taskError) throw new ProjectManagementInputError(state.taskError);
     const ids = new Set(projects.filter(activeProject).map((project) => project.id));
     return state.tasks
       .filter((task) => ids.has(task.project_id))
@@ -456,7 +499,7 @@ export async function telegramCommand(db: StudioDb, message: string): Promise<Bo
     }
     case "finance": {
       const project = projectFor(raw);
-      const transactions = await studioRows<Transaction>(db, "transactions", project.id);
+      const transactions = await projectManagementRows<Transaction>(db, "transactions", project.id);
       const invoices = (await invoiceSummaries(db, transactions, today)).filter(
         (item) => item.project_id === project.id,
       );
@@ -491,7 +534,7 @@ export async function telegramCommand(db: StudioDb, message: string): Promise<Bo
       };
     }
     case "invoice": {
-      const transactions = await studioRows<Transaction>(db, "transactions");
+      const transactions = await projectManagementRows<Transaction>(db, "transactions");
       const invoices = await invoiceSummaries(db, transactions, today);
       const invoice = uniqueMatch(invoices, raw, (item) => item.number, "invoice");
       return {
@@ -509,13 +552,13 @@ export async function telegramCommand(db: StudioDb, message: string): Promise<Bo
     case "add": {
       const [projectName, name, due, extra] = raw.split("|").map((part) => part.trim());
       if (!name || extra || /\bdue\s+/i.test(name))
-        throw new StudioInputError(
+        throw new ProjectManagementInputError(
           "Which project and date? Use /add PROJECT | TITLE | YYYY-MM-DD. The date is optional.",
         );
       const project = projectFor(projectName);
       const dueDay = due && /^[A-Za-z]+$/.test(due) ? nextWeekday(today, due) : date(due);
       if (due && !dueDay)
-        throw new StudioInputError(
+        throw new ProjectManagementInputError(
           "Which date did you mean? Use /add PROJECT | TITLE | YYYY-MM-DD.",
         );
       const task = await taskMutation(
@@ -549,7 +592,7 @@ export async function telegramCommand(db: StudioDb, message: string): Promise<Bo
           .maybeSingle(),
       );
       if (!recent || recent.status !== "Recorded") {
-        throw new StudioInputError("There is no recent Telegram transaction to undo.");
+        throw new ProjectManagementInputError("There is no recent Telegram transaction to undo.");
       }
       const pending = result<{ id: string }>(
         await table(db, "telegram_pending")
@@ -589,12 +632,18 @@ export async function telegramCommand(db: StudioDb, message: string): Promise<Bo
           money.replaceAll("٬", ","),
         );
       if (!parsed)
-        throw new StudioInputError("Use /" + command + " PROJECT | AMOUNT CURRENCY | DESCRIPTION.");
+        throw new ProjectManagementInputError(
+          "Use /" + command + " PROJECT | AMOUNT CURRENCY | DESCRIPTION.",
+        );
       const unit = parsed[2].toUpperCase();
       const code = unit === "ریال" || unit === "RIAL" ? "IRR" : unit === "تومان" ? "TOMAN" : unit;
       let invoiceId: string | undefined;
       if (invoiceNumber) {
-        const transactions = await studioRows<Transaction>(db, "transactions", project.id);
+        const transactions = await projectManagementRows<Transaction>(
+          db,
+          "transactions",
+          project.id,
+        );
         const invoices = (await invoiceSummaries(db, transactions, today)).filter(
           (invoice) => invoice.project_id === project.id,
         );
@@ -631,16 +680,17 @@ export async function telegramCommand(db: StudioDb, message: string): Promise<Bo
     }
     case "export": {
       const parts = /^(.+?)\s+(pdf|html)$/i.exec(raw);
-      if (!parts) throw new StudioInputError("Use /export PROJECT pdf or /export PROJECT html.");
+      if (!parts)
+        throw new ProjectManagementInputError("Use /export PROJECT pdf or /export PROJECT html.");
       const project = projectFor(parts[1]);
       const format = parts[2].toLowerCase() as ExportFormat;
-      const file = await studioExport(db, project.id, format, "internal");
+      const file = await projectManagementExport(db, project.id, format, "internal");
       if (file.bytes.byteLength < 48_000_000) return { file };
       const base = process.env.STUDIO_SITE_URL;
       if (!base || !base.startsWith("https://"))
-        throw new StudioInputError("Private export links are not configured.");
+        throw new ProjectManagementInputError("Private export links are not configured.");
       const url = new URL("/api/studio-export", base);
-      const signed = signStudioExport(project.id, format);
+      const signed = signProjectManagementExport(project.id, format);
       url.search = new URLSearchParams({ project: project.id, format, ...signed }).toString();
       return { text: "Download within 15 minutes: " + url.toString() };
     }
@@ -649,8 +699,8 @@ export async function telegramCommand(db: StudioDb, message: string): Promise<Bo
   }
 }
 
-export async function receiveStudioTelegram(
-  db: StudioDb,
+export async function receiveProjectManagementTelegram(
+  db: ProjectManagementDb,
   update: {
     update_id?: number;
     message?: { text?: string; from?: { id: number }; chat?: { id: number; type: string } };
@@ -671,6 +721,7 @@ export async function receiveStudioTelegram(
     chat.type !== "private" ||
     !Number.isSafeInteger(sender) ||
     sender !== chat.id ||
+    typeof update.update_id !== "number" ||
     !Number.isSafeInteger(update.update_id)
   )
     return;
@@ -696,7 +747,7 @@ export async function receiveStudioTelegram(
     if (owner)
       await sendTelegram(token, "sendMessage", {
         chat_id: chat.id,
-        text: "Studio connected. Use My tasks to see your work.",
+        text: "Project Management connected. Use My tasks to see your work.",
         reply_markup: botKeyboard,
       });
     return;
@@ -705,7 +756,7 @@ export async function receiveStudioTelegram(
   try {
     configured = await telegram(db);
   } catch (error) {
-    if (error instanceof StudioInputError) return;
+    if (error instanceof ProjectManagementInputError) return;
     throw error;
   }
   if (configured.chat !== String(sender)) return;
@@ -718,7 +769,9 @@ export async function receiveStudioTelegram(
   try {
     if (callback) {
       const [action, id, page = "0"] = (callback.data ?? "").split(":");
-      if (action === "pay" || action === "undo") {
+      if (action.startsWith("resource-")) {
+        response = await resourceTelegramCallback(db, chatId, action, id, page);
+      } else if (action === "pay" || action === "undo") {
         const confirmed = result<boolean>(
           await db.rpc("studio_confirm_payment", { command_id: uuid(id) }),
         );
@@ -738,7 +791,7 @@ export async function receiveStudioTelegram(
         response = await projectMenu(db, id, page);
       } else if (action === "notes") {
         const project = await getProject(db, uuid(id));
-        const notes = (await studioRows<Entry>(db, "entries", project.id)).filter(
+        const notes = (await projectManagementRows<Entry>(db, "entries", project.id)).filter(
           (e) => e.kind === "note",
         );
         const buttons = pageButtons(notes, page, "notes:" + project.id + ":", (note) => ({
@@ -757,7 +810,7 @@ export async function receiveStudioTelegram(
             .eq("kind", "note")
             .maybeSingle(),
         );
-        if (!note) throw new StudioInputError("This note was removed.");
+        if (!note) throw new ProjectManagementInputError("This note was removed.");
         response = {
           text: note.body.startsWith(note.title)
             ? note.body
@@ -773,7 +826,7 @@ export async function receiveStudioTelegram(
         const task = result<TaskRecord | null>(
           await table(db, "tasks").select().eq("id", uuid(id)).maybeSingle(),
         );
-        if (!task) throw new StudioInputError("This task was removed.");
+        if (!task) throw new ProjectManagementInputError("This task was removed.");
         const project = await getProject(db, task.project_id);
         response = {
           text: [
@@ -798,7 +851,7 @@ export async function receiveStudioTelegram(
         const task = result<Pick<TaskRecord, "id" | "project_id" | "name"> | null>(
           await table(db, "tasks").select("id,project_id,name").eq("id", uuid(id)).maybeSingle(),
         );
-        if (!task) throw new StudioInputError("Task was not found.");
+        if (!task) throw new ProjectManagementInputError("Task was not found.");
         const data = { project_id: task.project_id, id: task.id };
         if (action === "done") {
           await taskMutation(db, { ...data, status: "completed" }, "status");
@@ -816,14 +869,16 @@ export async function receiveStudioTelegram(
         }
       } else return;
     } else if (typeof message?.text === "string") {
-      response = await telegramCommand(db, message.text);
+      response =
+        (await resourceTelegramMessage(db, chatId, update.update_id, message.text)) ??
+        (await telegramCommand(db, message.text));
     } else return;
   } catch (error) {
     response = {
       text:
-        error instanceof StudioInputError
+        error instanceof ProjectManagementInputError
           ? error.message
-          : "Studio could not finish the request. Check its current state before retrying.",
+          : "Project Management could not finish the request. Check its current state before retrying.",
     };
   }
   if (callback?.id) {
@@ -844,18 +899,26 @@ export async function receiveStudioTelegram(
     );
     await sendTelegram(token, "sendDocument", form);
   } else {
+    for (const text of response.messages ?? []) {
+      await sendTelegram(token, "sendMessage", {
+        chat_id: chatId,
+        text,
+        link_preview_options: { is_disabled: true },
+      });
+    }
     await sendTelegram(token, "sendMessage", {
       chat_id: chatId,
       text: response.text.slice(0, 3900),
       reply_markup: response.buttons ? { inline_keyboard: response.buttons } : botKeyboard,
+      ...(response.resource ? { link_preview_options: { is_disabled: true } } : {}),
     });
   }
 }
 
-export async function sendStudioDigest(db: StudioDb, test = false) {
+export async function sendProjectManagementDigest(db: ProjectManagementDb, test = false) {
   const { token, chat } = await telegram(db);
   const [projects, settings] = await Promise.all([
-    studioRows<Project>(db, "projects"),
+    projectManagementRows<Project>(db, "projects"),
     getSettings(db),
   ]);
   const today = localDay(settings.timezone);
@@ -870,7 +933,7 @@ export async function sendStudioDigest(db: StudioDb, test = false) {
     .sort((a, b) => a.deadline!.localeCompare(b.deadline!))
     .slice(0, 4);
   const lines = [
-    test ? "Test briefing · " + today : "Studio briefing · " + today,
+    test ? "Test briefing · " + today : "Project Management briefing · " + today,
     "Overdue (" +
       overdue.length +
       "): " +
@@ -918,7 +981,7 @@ export async function sendStudioDigest(db: StudioDb, test = false) {
         {
           text: "Open project",
           url: new URL(
-            "/vault/studio/projects/" + project.id,
+            "/vault/project-management/projects/" + project.id,
             process.env.STUDIO_SITE_URL,
           ).toString(),
         },
@@ -954,7 +1017,7 @@ export async function sendStudioDigest(db: StudioDb, test = false) {
           .update({ status: definitive ? "failed" : "uncertain" })
           .eq("id", today),
       );
-    throw new StudioInputError(
+    throw new ProjectManagementInputError(
       definitive
         ? "Telegram rejected the briefing. Fix configuration, then retry."
         : "Telegram delivery is uncertain. Check the private chat before resetting the delivery record.",

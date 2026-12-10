@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { permitsStudioExport, studioExport } from "@/lib/studio-export.server";
-import { studioDb } from "@/lib/studio.server";
-import { choice, uuid } from "@/lib/studio-validation";
+import {
+  permitsProjectManagementExport,
+  projectManagementExport,
+} from "@/lib/project-management-export.server";
+import { projectManagementDb } from "@/lib/project-management.server";
+import { choice, uuid } from "@/lib/project-management-validation";
 
 export const Route = createFileRoute("/api/studio-export")({
   server: {
@@ -13,7 +16,7 @@ export const Route = createFileRoute("/api/studio-export")({
           project = uuid(query.get("project"));
           format = choice(query.get("format"), ["pdf", "html"], "export format");
           if (
-            !permitsStudioExport(
+            !permitsProjectManagementExport(
               project,
               format,
               Number(query.get("expires")),
@@ -26,7 +29,12 @@ export const Route = createFileRoute("/api/studio-export")({
           return new Response(null, { status: 401 });
         }
         try {
-          const report = await studioExport(studioDb(), project, format, "internal");
+          const report = await projectManagementExport(
+            projectManagementDb(),
+            project,
+            format,
+            "internal",
+          );
           const body = new Blob([new Uint8Array(report.bytes)]).stream();
           return new Response(body, {
             headers: {

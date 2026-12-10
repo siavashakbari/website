@@ -7,7 +7,7 @@ registerHooks({
   resolve(specifier, context, next) {
     if (
       context.parentURL?.includes("/src/lib/") &&
-      /^\.\/studio-(model|validation)$/.test(specifier)
+      /^\.\/project-management-(model|validation)$/.test(specifier)
     ) {
       return next(specifier + ".ts", context);
     }
@@ -15,10 +15,94 @@ registerHooks({
   },
 });
 const { cents, decimal, financeTotals, localDay, nextAction, nextWeekday, utcReminderSchedule } =
-  await import("../src/lib/studio-model.ts");
-const { amount, date, webLink } = await import("../src/lib/studio-validation.ts");
+  await import("../src/lib/project-management-model.ts");
+const { amount, date, webLink } = await import("../src/lib/project-management-validation.ts");
 
-test("Studio money stays exact and currencies remain separate", () => {
+test(
+  "Resources search crosses fields and Telegram confirmation saves only once",
+  {
+    skip: !process.env.STUDIO_TEST_PGLITE,
+  },
+  async () => {
+    const { PGlite } = await import(process.env.STUDIO_TEST_PGLITE);
+    const db = new PGlite();
+    try {
+      await db.exec(
+        "create role anon; create role authenticated; create role service_role bypassrls;",
+      );
+      await db.exec(
+        await readFile(
+          new URL("../supabase/migrations/20261210000400_vault_resources.sql", import.meta.url),
+          "utf8",
+        ),
+      );
+      await db.exec("set role authenticated");
+      await assert.rejects(db.query("select * from public.vault_resources"), /permission denied/);
+      await assert.rejects(
+        db.query("select * from public.vault_search_resources('',0,24)"),
+        /permission denied/,
+      );
+      await db.exec("set role service_role");
+      const scalar = async (sql, params = []) =>
+        Object.values((await db.query(sql, params)).rows[0])[0];
+      assert.equal(
+        await scalar("select public.vault_start_resource_prompt('123','name',10)"),
+        true,
+      );
+      assert.equal(
+        await scalar("select public.vault_start_resource_prompt('123','search',9)"),
+        false,
+      );
+      const draftId = await scalar(
+        "select id from public.vault_resource_telegram_sessions where chat_id = '123'",
+      );
+      assert.equal(
+        await scalar("select public.vault_confirm_resource('123',$1)", [draftId]),
+        false,
+      );
+      await db.exec(`update public.vault_resource_telegram_sessions
+      set stage = 'preview', name = 'Example reel', url = 'https://example.com/reel',
+      description = 'A long note about using natural light. 100% useful', tags = array['Short films', 'Reference']
+      where chat_id = '123'`);
+      assert.equal(
+        await scalar("select public.vault_confirm_resource('456',$1)", [draftId]),
+        false,
+      );
+      assert.equal(await scalar("select public.vault_confirm_resource('123',$1)", [draftId]), true);
+      assert.equal(
+        await scalar("select public.vault_confirm_resource('123',$1)", [draftId]),
+        false,
+      );
+      assert.equal(
+        await scalar("select url from public.vault_search_resources('NATURAL films 100%',0,24)"),
+        "https://example.com/reel",
+      );
+      const resourceId = await scalar(
+        "select id from public.vault_search_resources('example reel',0,24)",
+      );
+      await db.query("update public.vault_resources set description = 'New notes' where id = $1", [
+        resourceId,
+      ]);
+      assert.equal(
+        await scalar("select count(*)::int from public.vault_search_resources('natural',0,24)"),
+        0,
+      );
+      assert.equal(
+        await scalar("select count(*)::int from public.vault_search_resources('NEW',0,24)"),
+        1,
+      );
+      await db.query("delete from public.vault_resources where id = $1", [resourceId]);
+      assert.equal(
+        await scalar("select count(*)::int from public.vault_search_resources('',0,24)"),
+        0,
+      );
+    } finally {
+      await db.close();
+    }
+  },
+);
+
+test("Project Management money stays exact and currencies remain separate", () => {
   assert.equal(decimal(cents("9999999999999999.99") + 1n), "10000000000000000.00");
   assert.equal(decimal(cents("-0.09")), "-0.09");
   const row = (currency, kind, amount, status = "Recorded") => ({ currency, kind, amount, status });
@@ -39,7 +123,7 @@ test("Studio money stays exact and currencies remain separate", () => {
   assert.throws(() => amount("0.00", true));
 });
 
-test("Studio validates dates and link schemes, and schedules Tehran in UTC", () => {
+test("Project Management validates dates and link schemes, and schedules Tehran in UTC", () => {
   assert.throws(() => date("2026-02-30", true));
   assert.throws(() => webLink("javascript:alert(1)"));
   assert.equal(date("2028-02-29", true), "2028-02-29");

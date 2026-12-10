@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { sameSecret, sendStudioDigest } from "@/lib/studio-telegram.server";
-import { studioDb } from "@/lib/studio.server";
+import { sameSecret, sendProjectManagementDigest } from "@/lib/project-management-telegram.server";
+import { projectManagementDb } from "@/lib/project-management.server";
 
 export const Route = createFileRoute("/api/studio-digest")({
   server: {
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api/studio-digest")({
           return new Response(null, { status: 401 });
         }
         try {
-          return Response.json(await sendStudioDigest(studioDb()), {
+          return Response.json(await sendProjectManagementDigest(projectManagementDb()), {
             headers: { "cache-control": "no-store" },
           });
         } catch {

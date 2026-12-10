@@ -1,6 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getStudio, studioDownload, studioRequest } from "@/lib/studio-client";
+import {
+  getProjectManagement,
+  projectManagementDownload,
+  projectManagementRequest,
+} from "@/lib/project-management-client";
 import {
   activeProject,
   financeTotals,
@@ -9,17 +13,24 @@ import {
   openTask,
   priorities,
   projectStatuses,
-  studioSections,
+  projectManagementSections,
   taskStatusLabels,
   utcReminderSchedule,
   type Entry,
   type Project,
-  type StudioData,
+  type ProjectManagementData,
   type TaskRecord,
-} from "@/lib/studio-model";
+} from "@/lib/project-management-model";
 import { ProjectFlow } from "./ProjectFlow";
 import { TransactionEdit } from "./FlowRecord";
-import { RemoveRecord, Editor, Field, button, studioLink, type Submit } from "./StudioFields";
+import {
+  RemoveRecord,
+  Editor,
+  Field,
+  button,
+  projectManagementLink,
+  type Submit,
+} from "./ProjectManagementFields";
 
 const projectOptions = (projects: Project[]) => [
   { value: "", label: "Choose a project" },
@@ -30,15 +41,15 @@ const panel = "space-y-4 rounded-xl border border-white/10 p-4 sm:p-5";
 const muted = "text-sm text-neutral-400";
 const titleClass = "text-lg font-semibold";
 const emptyOption = { value: "", label: "None" };
-const todayLabel = (data: StudioData) => localDay(data.settings.timezone);
+const todayLabel = (data: ProjectManagementData) => localDay(data.settings.timezone);
 const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : "Studio request failed.";
+  error instanceof Error ? error.message : "Project Management request failed.";
 
 function ProjectLink({ project }: { project: Project }) {
   return (
     <Link
-      className={studioLink}
-      to="/vault/studio/projects/$projectId"
+      className={projectManagementLink}
+      to="/vault/project-management/projects/$projectId"
       params={{ projectId: project.id }}
     >
       {project.name}
@@ -55,13 +66,19 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-type ViewProps = { data: StudioData; submit: Submit; busy: boolean };
+type ViewProps = { data: ProjectManagementData; submit: Submit; busy: boolean };
 type Download = (query: string, filename?: string) => Promise<void>;
 
-export function StudioWorkspace({ section, projectId }: { section: string; projectId?: string }) {
+export function ProjectManagementWorkspace({
+  section,
+  projectId,
+}: {
+  section: string;
+  projectId?: string;
+}) {
   const navigate = useNavigate();
   const [newClientId, setNewClientId] = useState("");
-  const [data, setData] = useState<StudioData | null>(null);
+  const [data, setData] = useState<ProjectManagementData | null>(null);
   const [telegramUrl, setTelegramUrl] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -74,7 +91,7 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
       const controller = new AbortController();
       refresh.current = controller;
       try {
-        const snapshot = await getStudio(section, projectId, controller.signal);
+        const snapshot = await getProjectManagement(section, projectId, controller.signal);
         if (!controller.signal.aborted) setData(snapshot);
         return true;
       } catch (error) {
@@ -111,16 +128,19 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
     setError("");
     try {
       const request = body instanceof FormData ? body : { ...body, action };
-      const result = await (await studioRequest("", request)).json();
+      const result = await (await projectManagementRequest("", request)).json();
       if (action === "project" && !(body instanceof FormData) && !body.id && result?.id) {
         void navigate({
-          to: "/vault/studio/projects/$projectId",
+          to: "/vault/project-management/projects/$projectId",
           params: { projectId: result.id },
         });
         return true;
       }
       if (action === "project-remove" && projectId) {
-        void navigate({ to: "/vault/studio/$section", params: { section: "projects" } });
+        void navigate({
+          to: "/vault/project-management/$section",
+          params: { section: "projects" },
+        });
         return true;
       }
       if (action === "client" && !(body instanceof FormData) && !body.id && result?.id)
@@ -158,7 +178,7 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
   const download: Download = async (query, filename) => {
     setError("");
     try {
-      await studioDownload(query, filename);
+      await projectManagementDownload(query, filename);
     } catch (error) {
       setError(errorText(error));
     }
@@ -166,7 +186,10 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
 
   const project = data?.projects.find((item) => item.id === projectId);
   const props = data ? { data, submit, busy } : null;
-  const heading = project?.name ?? studioSections.find(([key]) => key === section)?.[1] ?? "Studio";
+  const heading =
+    project?.name ??
+    projectManagementSections.find(([key]) => key === section)?.[1] ??
+    "Project Management";
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -184,7 +207,7 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
         </button>
       </div>
       {telegramUrl && section === "settings" && (
-        <a className={studioLink} href={telegramUrl} target="_blank" rel="noreferrer">
+        <a className={projectManagementLink} href={telegramUrl} target="_blank" rel="noreferrer">
           Open my bot in Telegram
         </a>
       )}
@@ -200,7 +223,7 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
       )}
       {!data && !error && (
         <p role="status" className={muted}>
-          Loading Studio…
+          Loading Project Management…
         </p>
       )}
       {props &&
@@ -264,7 +287,11 @@ function Overview(props: ViewProps) {
         ) : (
           <p className={muted}>No tasks due.</p>
         )}
-        <Link className={studioLink} to="/vault/studio/$section" params={{ section: "tasks" }}>
+        <Link
+          className={projectManagementLink}
+          to="/vault/project-management/$section"
+          params={{ section: "tasks" }}
+        >
           Open Tasks
         </Link>
         <details>
@@ -332,12 +359,16 @@ function TaskEditor({
   project,
   task,
   clientRequest = false,
-}: ViewProps & { project?: Project; task?: StudioData["tasks"][number]; clientRequest?: boolean }) {
+}: ViewProps & {
+  project?: Project;
+  task?: ProjectManagementData["tasks"][number];
+  clientRequest?: boolean;
+}) {
   const eligible = data.projects.filter((item) => item.status !== "Archived");
   if (data.taskError)
     return <p className={muted}>Tasks will be editable when the database is available.</p>;
   if (!project && !eligible.length)
-    return <p className={muted}>Create a Studio project to start adding tasks.</p>;
+    return <p className={muted}>Create a Project Management project to start adding tasks.</p>;
   if (project?.status === "Archived" && !task)
     return <p className={muted}>Reopen this project to add tasks.</p>;
   return (
@@ -794,7 +825,7 @@ function Projects(props: ViewProps & { download: Download }) {
             ))}
           </ul>
         ) : (
-          <p className={muted}>No Studio projects yet.</p>
+          <p className={muted}>No Project Management projects yet.</p>
         )}
       </Section>
       <Section title="New project">
@@ -819,10 +850,10 @@ function ProjectDetail(props: ViewProps & { project: Project; download: Download
     <div className="space-y-4">
       <p className={muted}>
         <Link
-          to="/vault/studio/$section"
+          to="/vault/project-management/$section"
           params={{ section: "clients" }}
           hash={client?.id}
-          className={studioLink}
+          className={projectManagementLink}
         >
           {client?.name ?? "Clients"}
         </Link>
@@ -944,7 +975,7 @@ function BoardImage({ item }: { item: Entry }) {
   useEffect(() => {
     const controller = new AbortController();
     let url = "";
-    void studioRequest("?asset=" + item.id, undefined, controller.signal)
+    void projectManagementRequest("?asset=" + item.id, undefined, controller.signal)
       .then((response) => response.blob())
       .then((blob) => {
         if (controller.signal.aborted) return;
@@ -1025,7 +1056,12 @@ function ProjectEntries({
                 </p>
               )}
               {item.kind === "reference" ? (
-                <a href={item.body} target="_blank" rel="noreferrer" className={studioLink}>
+                <a
+                  href={item.body}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={projectManagementLink}
+                >
                   Open reference
                 </a>
               ) : (
@@ -1163,7 +1199,7 @@ function ClientEditor({
   submit,
   busy,
   client,
-}: ViewProps & { client?: StudioData["clients"][number] }) {
+}: ViewProps & { client?: ProjectManagementData["clients"][number] }) {
   return (
     <Editor
       action="client"
@@ -1376,7 +1412,7 @@ function Finance({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        <Link to="/vault/studio/finance/invoices" className={button}>
+        <Link to="/vault/project-management/finance/invoices" className={button}>
           Invoice generator
         </Link>
         <button
@@ -1715,7 +1751,7 @@ function SettingsView({ data, submit, busy, download }: ViewProps & { download: 
           files separately.
         </p>
         <button type="button" className={button} onClick={() => void download("backup=1")}>
-          Download Studio backup
+          Download Project Management backup
         </button>
       </Section>
       <Section title="Project templates">

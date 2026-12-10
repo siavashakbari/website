@@ -10,10 +10,10 @@ import {
   type FlowRecord,
   type Priority,
   type Project,
-  type StudioData,
+  type ProjectManagementData,
   type ProjectFlowItem,
-} from "@/lib/studio-model";
-import { Editor, Field, RemoveRecord, button, control, type Submit } from "./StudioFields";
+} from "@/lib/project-management-model";
+import { Editor, Field, RemoveRecord, button, control, type Submit } from "./ProjectManagementFields";
 import { FlowViewport } from "./FlowViewport";
 import { FlowRecordInspector } from "./FlowRecord";
 
@@ -31,7 +31,7 @@ export function ProjectFlow({
   busy,
   download,
 }: {
-  data: StudioData;
+  data: ProjectManagementData;
   project: Project;
   submit: Submit;
   busy: boolean;

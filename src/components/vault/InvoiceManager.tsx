@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { trashButton } from "./StudioFields";
+import { trashButton } from "./ProjectManagementFields";
 import {
   Download,
   Plus,
@@ -253,7 +253,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
   return (
     <div className="space-y-6">
       {projectId && (
-        <Link className="inline-block text-[#2CE3C0] hover:underline" to="/vault/studio/projects/$projectId" params={{ projectId }}>
+        <Link className="inline-block text-[#2CE3C0] hover:underline" to="/vault/project-management/projects/$projectId" params={{ projectId }}>
           Back to project flow
         </Link>
       )}

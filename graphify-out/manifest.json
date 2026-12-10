@@ -615,9 +615,9 @@
     "semantic_hash": ""
   },
   "src/routeTree.gen.ts": {
-    "mtime": 1796729850.2943075,
-    "seen": 1796730087.0841947,
-    "ast_hash": "6999ca93a9718e1392d4fda567892596",
+    "mtime": 1796928986.8562388,
+    "seen": 1796929232.7258017,
+    "ast_hash": "222919e9b49b243253c9b0bacceef087",
     "semantic_hash": ""
   },
   "src/router.tsx": {
@@ -687,9 +687,9 @@
     "semantic_hash": "83c3d212f8551c0badbdf14d201585c5"
   },
   "src/routes/admin.invoices.tsx": {
-    "mtime": 1796730114.4755547,
-    "seen": 1796730549.7531867,
-    "ast_hash": "931b9ad0e6aef49844928bddf64f781a",
+    "mtime": 1796928876.1500235,
+    "seen": 1796929232.7268739,
+    "ast_hash": "3fd71e540e8f93c25a89c430f753c658",
     "semantic_hash": ""
   },
   "src/routes/admin.projects.tsx": {
@@ -801,9 +801,9 @@
     "semantic_hash": "b75dc86d37a128adcfa9f2f5f77e5276"
   },
   "src/routes/vault.invoices.tsx": {
-    "mtime": 1796729915.2409117,
-    "seen": 1796730087.0856555,
-    "ast_hash": "0e6ad56652d8b06585686e05d75f1fb6",
+    "mtime": 1796928981.4373677,
+    "seen": 1796929232.7280982,
+    "ast_hash": "0709b948ed68f2c74d4fa68f8dbd26fe",
     "semantic_hash": ""
   },
   "src/routes/vault.media.tsx": {
@@ -825,9 +825,9 @@
     "semantic_hash": ""
   },
   "src/routes/vault.tsx": {
-    "mtime": 1796889865.3829477,
-    "seen": 1796890262.846958,
-    "ast_hash": "9d5665558b88526df9675abfea45f9cb",
+    "mtime": 1796928981.4518845,
+    "seen": 1796929232.7283363,
+    "ast_hash": "f81f3ab09981607647ce0d7e85fb09db",
     "semantic_hash": ""
   },
   "src/server.ts": {
@@ -1017,117 +1017,45 @@
     "semantic_hash": ""
   },
   "scripts/test-studio.mjs": {
-    "mtime": 1796913169.2191017,
-    "seen": 1796913194.4333587,
-    "ast_hash": "71769983a118b113b95c9db5a948232f",
+    "mtime": 1796929175.615698,
+    "seen": 1796929232.7188315,
+    "ast_hash": "1685317f0fabcb4a787d7b157b8511c6",
     "semantic_hash": ""
   },
   "src/components/vault/InvoiceManager.tsx": {
-    "mtime": 1796913153.9350207,
-    "seen": 1796913194.4334316,
-    "ast_hash": "40630da3bb61eeae7b8af900b85c41ba",
-    "semantic_hash": ""
-  },
-  "src/components/vault/StudioFields.tsx": {
-    "mtime": 1796913153.5549023,
-    "seen": 1796913194.4334388,
-    "ast_hash": "66064eb8d77a4475945909e2990f0932",
-    "semantic_hash": ""
-  },
-  "src/components/vault/StudioWorkspace.tsx": {
-    "mtime": 1796913302.9561806,
-    "seen": 1796913318.1147008,
-    "ast_hash": "82c5a36527feb10de6fe0bbd96a43baf",
-    "semantic_hash": ""
-  },
-  "src/lib/studio-client.ts": {
-    "mtime": 1796730390.605014,
-    "seen": 1796730549.7531579,
-    "ast_hash": "d6fc57c756348c7df04d5462bcc11561",
-    "semantic_hash": ""
-  },
-  "src/lib/studio-export.server.ts": {
-    "mtime": 1796913315.2284853,
-    "seen": 1796913318.1147385,
-    "ast_hash": "58a9004df74dbd14e172a6cb40552fe3",
-    "semantic_hash": ""
-  },
-  "src/lib/studio-model.ts": {
-    "mtime": 1796913123.757798,
-    "seen": 1796913194.4335067,
-    "ast_hash": "ef069f2a7a1c8a0822460c24f14b04a7",
-    "semantic_hash": ""
-  },
-  "src/lib/studio-telegram.server.ts": {
-    "mtime": 1796894924.5138097,
-    "seen": 1796894950.1270714,
-    "ast_hash": "5e2f8c36c1cdc551830d5628dfd34b19",
-    "semantic_hash": ""
-  },
-  "src/lib/studio-validation.ts": {
-    "mtime": 1796730390.6882772,
-    "seen": 1796730549.7531624,
-    "ast_hash": "7c61b7104de6598d3d307ccac623c8ac",
-    "semantic_hash": ""
-  },
-  "src/lib/studio.server.ts": {
-    "mtime": 1796913014.0064614,
-    "seen": 1796913194.433513,
-    "ast_hash": "a2637e21a1f57869194445f18f96ee86",
+    "mtime": 1796929207.2064035,
+    "seen": 1796929232.7221158,
+    "ast_hash": "77c28630760690b518e3033201498d02",
     "semantic_hash": ""
   },
   "src/routes/api.studio-digest.ts": {
-    "mtime": 1796730390.7344851,
-    "seen": 1796730549.7531965,
-    "ast_hash": "fcc2d63fb233846f80ef957f0b380a8e",
+    "mtime": 1796928875.6405363,
+    "seen": 1796929232.7274435,
+    "ast_hash": "a2ed4e47b66bfebb93b41024ab89c53f",
     "semantic_hash": ""
   },
   "src/routes/api.studio-export.ts": {
-    "mtime": 1796730390.7369015,
-    "seen": 1796730549.7531972,
-    "ast_hash": "5755136a8a2e476fa2b1300d30e4425d",
+    "mtime": 1796928981.4266744,
+    "seen": 1796929232.7274446,
+    "ast_hash": "96690fbfa1f2651864371db52590e68a",
     "semantic_hash": ""
   },
   "src/routes/api.studio-telegram.ts": {
-    "mtime": 1796892655.6405673,
-    "seen": 1796893030.2719483,
-    "ast_hash": "db6be4606e60deed6b49020961009b6b",
+    "mtime": 1796928981.4306648,
+    "seen": 1796929232.727446,
+    "ast_hash": "8e086a6e2a0fd02a55a951fa137863ac",
     "semantic_hash": ""
   },
   "src/routes/api.studio.ts": {
-    "mtime": 1796896186.1039753,
-    "seen": 1796896287.1653724,
-    "ast_hash": "ee4114af1e81100f9d31fb2421b37deb",
-    "semantic_hash": ""
-  },
-  "src/routes/vault.studio.$section.tsx": {
-    "mtime": 1796730460.8350053,
-    "seen": 1796730549.753213,
-    "ast_hash": "f8ba0d3fb7402dab604b6d7b35a909d4",
-    "semantic_hash": ""
-  },
-  "src/routes/vault.studio.finance.invoices.tsx": {
-    "mtime": 1796895785.498405,
-    "seen": 1796895856.5246542,
-    "ast_hash": "3a1dd3db2a63ad40bea08b3550bde822",
-    "semantic_hash": ""
-  },
-  "src/routes/vault.studio.index.tsx": {
-    "mtime": 1796889865.3829477,
-    "seen": 1796890262.8469527,
-    "ast_hash": "6d131feff191812542e0e4f4486bdfe3",
-    "semantic_hash": ""
-  },
-  "src/routes/vault.studio.projects.$projectId.tsx": {
-    "mtime": 1796730461.18737,
-    "seen": 1796730549.7532156,
-    "ast_hash": "b4be65c5fece09bca4169aa196b6e54e",
+    "mtime": 1796928981.434366,
+    "seen": 1796929232.727447,
+    "ast_hash": "deabdc166dc04a2947bf42938203c2bc",
     "semantic_hash": ""
   },
   "src/routes/vault.studio.tsx": {
-    "mtime": 1796729622.143714,
-    "seen": 1796730087.08581,
-    "ast_hash": "70fbc51b4f601ad59d70b0e68c6a91b0",
+    "mtime": 1796928981.4393787,
+    "seen": 1796929232.7283347,
+    "ast_hash": "66d30612a2ec00133d387c898df57999",
     "semantic_hash": ""
   },
   "docs/implementation-audit.md": {
@@ -1185,15 +1113,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796731396.3952498,
-    "seen": 1796731676.8130128,
-    "ast_hash": "62a0c28815cd46d13bb07c451360d92b",
-    "semantic_hash": ""
-  },
-  "docs/studio-operations.md": {
-    "mtime": 1796893135.709419,
-    "seen": 1796893190.4034765,
-    "ast_hash": "f7299eba0a3b2293191719a6200cc31f",
+    "mtime": 1796928969.0470693,
+    "seen": 1796929232.7301614,
+    "ast_hash": "694c34e94d5b79eee6d185bb27ae1ad8",
     "semantic_hash": ""
   },
   "supabase/migrations/20261208000400_studio_tasks.sql": {
@@ -1209,9 +1131,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/ProjectFlow.tsx": {
-    "mtime": 1796913123.86719,
-    "seen": 1796913194.4334354,
-    "ast_hash": "a77fe675197375929a4a0844898a4c60",
+    "mtime": 1796929342.137836,
+    "seen": 1796929360.523536,
+    "ast_hash": "9b5a610e35a99af28c2ea7c0484dbf9e",
     "semantic_hash": ""
   },
   "supabase/migrations/20261210000200_studio_flow.sql": {
@@ -1221,21 +1143,153 @@
     "semantic_hash": ""
   },
   "src/components/vault/FlowViewport.tsx": {
-    "mtime": 1796895328.2612011,
-    "seen": 1796895346.4439552,
-    "ast_hash": "c6b6edf260f6a9605a345ded10501789",
+    "mtime": 1796929207.2639315,
+    "seen": 1796929232.7221131,
+    "ast_hash": "a74f7e610ceac04557129570d4305e69",
     "semantic_hash": ""
   },
   "src/components/vault/FlowRecord.tsx": {
-    "mtime": 1796895874.7840512,
-    "seen": 1796895920.8129592,
-    "ast_hash": "486b8b71db4cc4b7cc5c096f13d1dde1",
+    "mtime": 1796929342.1368423,
+    "seen": 1796929360.5233512,
+    "ast_hash": "44d30d64a496abaaba028bacaf4687af",
     "semantic_hash": ""
   },
   "supabase/migrations/20261210000300_studio_flow_descriptions.sql": {
     "mtime": 1796913013.5904748,
     "seen": 1796913194.433629,
     "ast_hash": "3344213ef38cc86e9aa5db5b100b157f",
+    "semantic_hash": ""
+  },
+  "src/components/vault/ProjectManagementFields.tsx": {
+    "mtime": 1796928876.8670013,
+    "seen": 1796929232.7222142,
+    "ast_hash": "284b5d7c8863cdeaaed9344cef4095dd",
+    "semantic_hash": ""
+  },
+  "src/components/vault/ProjectManagementWorkspace.tsx": {
+    "mtime": 1796928981.0376396,
+    "seen": 1796929232.7222166,
+    "ast_hash": "314a9da2b892b618b0b57df22c3160ab",
+    "semantic_hash": ""
+  },
+  "src/lib/project-management-api.server.ts": {
+    "mtime": 1796928981.0556567,
+    "seen": 1796929232.7245266,
+    "ast_hash": "ea368c49ed3eb915a8a9ad932c0aee00",
+    "semantic_hash": ""
+  },
+  "src/lib/project-management-client.ts": {
+    "mtime": 1796928981.0631702,
+    "seen": 1796929232.7245293,
+    "ast_hash": "fb922fb1a399dd4d14fbdaf2ef608c9f",
+    "semantic_hash": ""
+  },
+  "src/lib/project-management-export.server.ts": {
+    "mtime": 1796928981.1055286,
+    "seen": 1796929232.7245312,
+    "ast_hash": "56a6ff57a256cf834824bd5fb55d2e19",
+    "semantic_hash": ""
+  },
+  "src/lib/project-management-model.ts": {
+    "mtime": 1796928875.357108,
+    "seen": 1796929232.7245333,
+    "ast_hash": "c1c23501a4a0bd76077354f46e917795",
+    "semantic_hash": ""
+  },
+  "src/lib/project-management-telegram.server.ts": {
+    "mtime": 1796929062.6492653,
+    "seen": 1796929232.724535,
+    "ast_hash": "b8318186fa0a8da333315318106314ab",
+    "semantic_hash": ""
+  },
+  "src/lib/project-management-validation.ts": {
+    "mtime": 1796928875.4162862,
+    "seen": 1796929232.7245367,
+    "ast_hash": "783f67243157e7ba89445b4d23ee374c",
+    "semantic_hash": ""
+  },
+  "src/lib/project-management.server.ts": {
+    "mtime": 1796928981.2309241,
+    "seen": 1796929232.7245386,
+    "ast_hash": "ad0a9090b64c3575c99d993c0d5a1822",
+    "semantic_hash": ""
+  },
+  "src/lib/resources-telegram.server.ts": {
+    "mtime": 1796929175.7072835,
+    "seen": 1796929232.7248566,
+    "ast_hash": "6da664a349171b2328fc43215f964d17",
+    "semantic_hash": ""
+  },
+  "src/lib/resources.server.ts": {
+    "mtime": 1796929062.223201,
+    "seen": 1796929232.7248585,
+    "ast_hash": "69297d0a71a65f80b0c287ad38f33f4c",
+    "semantic_hash": ""
+  },
+  "src/lib/resources.ts": {
+    "mtime": 1796928724.2958393,
+    "seen": 1796929232.7248669,
+    "ast_hash": "92870e405ce1b3c0f7c15664c80df794",
+    "semantic_hash": ""
+  },
+  "src/routes/api.project-management.ts": {
+    "mtime": 1796928981.259941,
+    "seen": 1796929232.7274399,
+    "ast_hash": "0de490e980a2f5cf92cb49d804b2127e",
+    "semantic_hash": ""
+  },
+  "src/routes/api.resources.ts": {
+    "mtime": 1796929064.101055,
+    "seen": 1796929232.7274413,
+    "ast_hash": "521edf7b0ffe48cb4694ecbb9bddece8",
+    "semantic_hash": ""
+  },
+  "src/routes/vault.project-management.$section.tsx": {
+    "mtime": 1796928876.5036473,
+    "seen": 1796929232.728256,
+    "ast_hash": "e410e5299e198bb71b438b2b3bd71078",
+    "semantic_hash": ""
+  },
+  "src/routes/vault.project-management.finance.invoices.tsx": {
+    "mtime": 1796928876.5046492,
+    "seen": 1796929232.7282586,
+    "ast_hash": "5aa6b051b2473fcfbebff184ff465e12",
+    "semantic_hash": ""
+  },
+  "src/routes/vault.project-management.index.tsx": {
+    "mtime": 1796928876.5046492,
+    "seen": 1796929232.7282605,
+    "ast_hash": "432e226b3c22595c32d95ddcde46b236",
+    "semantic_hash": ""
+  },
+  "src/routes/vault.project-management.projects.$projectId.tsx": {
+    "mtime": 1796928876.5046492,
+    "seen": 1796929232.728262,
+    "ast_hash": "5d55a455720f4588fbc8723ef94d1892",
+    "semantic_hash": ""
+  },
+  "src/routes/vault.project-management.tsx": {
+    "mtime": 1796928941.0611694,
+    "seen": 1796929232.7282636,
+    "ast_hash": "84af3a272b859bd1c787ea28587df3e7",
+    "semantic_hash": ""
+  },
+  "src/routes/vault.resources.tsx": {
+    "mtime": 1796928981.296297,
+    "seen": 1796929232.7282648,
+    "ast_hash": "ce3520e41d382727fba459a5aa4c0874",
+    "semantic_hash": ""
+  },
+  "src/routes/vault.studio.$.tsx": {
+    "mtime": 1796928904.6115048,
+    "seen": 1796929232.728332,
+    "ast_hash": "ae03d8056bf6775ee43176833535c15c",
+    "semantic_hash": ""
+  },
+  "docs/project-management-operations.md": {
+    "mtime": 1796928969.0480616,
+    "seen": 1796929232.730502,
+    "ast_hash": "4134708602d95a66672a428cd96516d3",
     "semantic_hash": ""
   },
   "package-lock.json": {

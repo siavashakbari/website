@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Maximize, Minus, Plus } from "lucide-react";
-import { button } from "./StudioFields";
+import { button } from "./ProjectManagementFields";
 
 const initialView = { x: 0, y: 0, scale: 1 };
 const zoomLimit = (scale: number) => Math.max(0.03, Math.min(3, scale));

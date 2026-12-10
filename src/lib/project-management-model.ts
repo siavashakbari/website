@@ -1,6 +1,6 @@
 import type { InvoiceData } from "@/types/invoice";
 
-export const studioSections = [
+export const projectManagementSections = [
   ["overview", "Overview"],
   ["projects", "Projects"],
   ["tasks", "Tasks"],
@@ -121,7 +121,7 @@ export type FlowNode = {
   parent_id: string | null;
   priority: Priority;
 };
-export type StudioData = {
+export type ProjectManagementData = {
   flow: FlowNode[];
   projects: Project[];
   clients: Client[];
@@ -367,7 +367,7 @@ export function layoutFlow<T extends Pick<ProjectFlowItem, "id" | "parent" | "la
     rows: Math.max(1, ...counts),
   };
 }
-export function projectFlowItems(project: Project, data: StudioData) {
+export function projectFlowItems(project: Project, data: ProjectManagementData) {
   const items = new Map<string, ProjectFlowItem>();
   const metadata = new Map(data.flow.map((node) => [node.id, node]));
   function add(id: string, label: string, type: string, record: FlowRecord) {

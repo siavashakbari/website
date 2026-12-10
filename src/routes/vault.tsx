@@ -39,11 +39,20 @@ function VaultLayout() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!supabase) { setCheckingAuth(false); return; }
+    if (!supabase) {
+      setCheckingAuth(false);
+      return;
+    }
     const apply = (user: import("@supabase/supabase-js").User | undefined) => {
-      setSession(user?.app_metadata.vault_admin === true ? {
-        authenticated: true, username: user.email || "Admin", loginTime: new Date().toISOString(),
-      } : null);
+      setSession(
+        user?.app_metadata.vault_admin === true
+          ? {
+              authenticated: true,
+              username: user.email || "Admin",
+              loginTime: new Date().toISOString(),
+            }
+          : null,
+      );
       setCheckingAuth(false);
     };
     void supabase.auth.getSession().then(({ data }) => apply(data.session?.user));
@@ -52,17 +61,25 @@ function VaultLayout() {
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault(); setIsSubmitting(true); setErrorMsg("");
+    e.preventDefault();
+    setIsSubmitting(true);
+    setErrorMsg("");
     try {
       if (!supabase) throw new Error("Supabase is not configured.");
-      const { data, error } = await supabase.auth.signInWithPassword({ email: username.trim(), password: passphrase });
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: username.trim(),
+        password: passphrase,
+      });
       if (error) throw error;
       if (data.user?.app_metadata.vault_admin !== true) {
         await supabase.auth.signOut();
         throw new Error("This account does not have Vault administrator access.");
       }
-    } catch (error) { setErrorMsg(error instanceof Error ? error.message : "Could not sign in."); }
-    finally { setIsSubmitting(false); }
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "Could not sign in.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -111,11 +128,9 @@ function VaultLayout() {
               <div className="w-12 h-12 rounded-xl bg-[#2CE3C0]/10 border border-[#2CE3C0]/30 flex items-center justify-center mb-4 text-[#2CE3C0]">
                 <Lock className="w-6 h-6" />
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-white mb-2">
-                Studio Vault Gate
-              </h1>
+              <h1 className="text-2xl font-bold tracking-tight text-white mb-2">Vault</h1>
               <p className="text-xs text-neutral-400 leading-relaxed">
-                Sign in to manage your website and Studio.
+                Sign in to access Website, Project Management, and Resources.
               </p>
             </div>
 
@@ -127,7 +142,10 @@ function VaultLayout() {
 
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label htmlFor="vault-email" className="block text-xs font-mono uppercase tracking-wider text-neutral-400 mb-1.5">
+                <label
+                  htmlFor="vault-email"
+                  className="block text-xs font-mono uppercase tracking-wider text-neutral-400 mb-1.5"
+                >
                   Email
                 </label>
                 <input
@@ -144,7 +162,10 @@ function VaultLayout() {
               </div>
 
               <div>
-                <label htmlFor="vault-password" className="block text-xs font-mono uppercase tracking-wider text-neutral-400 mb-1.5 flex items-center justify-between">
+                <label
+                  htmlFor="vault-password"
+                  className="block text-xs font-mono uppercase tracking-wider text-neutral-400 mb-1.5 flex items-center justify-between"
+                >
                   <span>Password</span>
                   <Key className="w-3.5 h-3.5 text-[#2CE3C0]" />
                 </label>
@@ -176,13 +197,15 @@ function VaultLayout() {
 
         {/* Footer */}
         <div className="text-center text-xs text-neutral-500 z-10 font-mono">
-          Siavash Akbari Creative Studio · Studio Vault
+          Siavash Akbari Creative Studio
         </div>
       </div>
     );
   }
 
-  const isStudio = pathname === "/vault/invoices" || pathname.startsWith("/vault/studio");
+  const isProjectManagement = pathname.startsWith("/vault/project-management");
+  const isResources = pathname === "/vault/resources" || pathname === "/vault/resources/";
+  const isWebsite = !isProjectManagement && !isResources;
   const websiteTabs = [
     { label: "Blog", path: "/vault/blog", icon: FileText },
     { label: "Pages", path: "/vault/pages", icon: FolderTree },
@@ -195,16 +218,37 @@ function VaultLayout() {
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col selection:bg-[#2CE3C0] selection:text-black">
       <header className="border-b border-white/10 bg-[#0F0F0F]/95">
-        <a href="#vault-workspace" className="sr-only focus:not-sr-only focus:p-3">Skip to workspace</a>
-        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-          <div className="flex items-center gap-2 sm:gap-5">
+        <a href="#vault-workspace" className="sr-only focus:not-sr-only focus:p-3">
+          Skip to workspace
+        </a>
+        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-1 px-2 sm:gap-2 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-5">
             <Link to="/vault/pages" aria-label="Vault home" className="hidden sm:block">
               <Logo className="h-5 w-auto text-white" />
             </Link>
-            <nav aria-label="Workspaces" className="flex gap-1">
-              <Link to="/vault/pages" aria-current={!isStudio ? "page" : undefined} className={navLink}>Website</Link>
-              <Link to="/vault/studio/$section" params={{ section: "clients" }}
-                aria-current={isStudio ? "page" : undefined} className={navLink}>Studio</Link>
+            <nav aria-label="Workspaces" className="flex flex-wrap gap-1 py-1">
+              <Link
+                to="/vault/pages"
+                aria-current={isWebsite ? "page" : undefined}
+                className={navLink}
+              >
+                Website
+              </Link>
+              <Link
+                to="/vault/project-management/$section"
+                params={{ section: "clients" }}
+                aria-current={isProjectManagement ? "page" : undefined}
+                className={navLink}
+              >
+                Project Management
+              </Link>
+              <Link
+                to="/vault/resources"
+                aria-current={isResources ? "page" : undefined}
+                className={navLink}
+              >
+                Resources
+              </Link>
             </nav>
           </div>
           <div className="flex items-center gap-2">
@@ -213,33 +257,84 @@ function VaultLayout() {
                 Live Site <ExternalLink aria-hidden="true" className="size-3" />
               </Link>
             </div>
-            <button type="button" onClick={handleLogout} className={navLink} aria-label="Lock Vault" title="Lock Vault">
-              <LogOut aria-hidden="true" className="size-4" /> <span className="hidden sm:inline">Lock Vault</span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className={navLink}
+              aria-label="Lock Vault"
+              title="Lock Vault"
+            >
+              <LogOut aria-hidden="true" className="size-4" />{" "}
+              <span className="hidden sm:inline">Lock Vault</span>
             </button>
           </div>
         </div>
-        <nav aria-label={isStudio ? "Studio navigation" : "Website navigation"}
-          className="mx-auto flex max-w-7xl flex-wrap gap-1 border-t border-white/5 px-4 py-2 sm:px-6">
-          {isStudio ? <>
-            {[["clients", "Clients"], ["projects", "Projects"], ["inbox", "Inbox"], ["settings", "Settings"]].map(([section, label]) => (
-            <Link key={section} to="/vault/studio/$section" params={{ section }} className={navLink}
-              aria-current={pathname.startsWith("/vault/studio/" + section) || (section === "finance" && pathname === "/vault/invoices") ? "page" : undefined}>
-              {label}
-            </Link>
-          ))}
-            <Link to="/vault/studio/finance/invoices" className={navLink}
-              aria-current={pathname === "/vault/studio/finance/invoices" ? "page" : undefined}>
-              Invoice generator
-            </Link>
-          </> : websiteTabs.map(({ path, label, icon: Icon }) => (
-            <Link key={path} to={path} className={navLink} aria-current={pathname === path ? "page" : undefined}>
-              <Icon aria-hidden="true" className="size-4" /> {label}
-            </Link>
-          ))}
-        </nav>
+        {!isResources && (
+          <nav
+            aria-label={
+              isProjectManagement ? "Project Management navigation" : "Website navigation"
+            }
+            className="mx-auto flex max-w-7xl flex-wrap gap-1 border-t border-white/5 px-4 py-2 sm:px-6"
+          >
+            {isProjectManagement ? (
+              <>
+                {[
+                  ["clients", "Clients"],
+                  ["projects", "Projects"],
+                  ["inbox", "Inbox"],
+                  ["settings", "Settings"],
+                ].map(([section, label]) => (
+                  <Link
+                    key={section}
+                    to="/vault/project-management/$section"
+                    params={{ section }}
+                    className={navLink}
+                    aria-current={
+                      pathname.startsWith("/vault/project-management/" + section)
+                        ? "page"
+                        : undefined
+                    }
+                  >
+                    {label}
+                  </Link>
+                ))}
+                <Link
+                  to="/vault/project-management/finance/invoices"
+                  className={navLink}
+                  aria-current={
+                    pathname === "/vault/project-management/finance/invoices" ? "page" : undefined
+                  }
+                >
+                  Invoice generator
+                </Link>
+              </>
+            ) : (
+              websiteTabs.map(({ path, label, icon: Icon }) => (
+                <Link
+                  key={path}
+                  to={path}
+                  className={navLink}
+                  aria-current={pathname === path ? "page" : undefined}
+                >
+                  <Icon aria-hidden="true" className="size-4" /> {label}
+                </Link>
+              ))
+            )}
+          </nav>
+        )}
       </header>
-      <main id="vault-workspace" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-8">
-        {isStudio ? <Outlet /> : <PublishStatus><Outlet /></PublishStatus>}
+      <main
+        id="vault-workspace"
+        tabIndex={-1}
+        className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-8"
+      >
+        {isWebsite ? (
+          <PublishStatus>
+            <Outlet />
+          </PublishStatus>
+        ) : (
+          <Outlet />
+        )}
       </main>
     </div>
   );
