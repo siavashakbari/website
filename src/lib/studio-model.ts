@@ -1,3 +1,5 @@
+import type { InvoiceData } from "@/types/invoice";
+
 export const studioSections = [
   ["overview", "Overview"],
   ["projects", "Projects"],
@@ -56,6 +58,7 @@ export type Entry = {
   asset_path: string | null;
   asset_type: string | null;
   position: number;
+  created_at?: string;
 };
 export type Transaction = {
   id: string;
@@ -69,6 +72,7 @@ export type Transaction = {
   status: "Recorded" | "Expected" | "Cancelled";
   category: string;
   description: string;
+  created_at?: string;
 };
 export type InvoiceSummary = {
   id: string;
@@ -83,6 +87,17 @@ export type InvoiceSummary = {
   status: string;
   recorded_status: string;
   issued: string;
+  details?: Pick<
+    InvoiceData,
+    | "createdAt"
+    | "issueDateShamsi"
+    | "issueDateGregorian"
+    | "notes"
+    | "items"
+    | "advancePayment"
+    | "bankInfo"
+    | "includeSignature"
+  >;
 };
 export type TaskRecord = {
   id: string;
@@ -95,6 +110,7 @@ export type TaskRecord = {
   due_date: string | null;
   status: TaskStatus;
   priority: Priority;
+  created_at?: string;
 };
 export type Task = TaskRecord & { subtasks: TaskRecord[] };
 export type Settings = { timezone: string; reminder_hour: number };
@@ -209,4 +225,94 @@ export function financeTotals(transactions: Transaction[]) {
     expected: decimal(row.expected),
     net: decimal(row.income - row.expense),
   }));
+}
+
+export type FlowRecord = TaskRecord | Entry | InvoiceSummary | Transaction;
+
+export function flowDetails(record: FlowRecord, invoices: InvoiceSummary[]) {
+  if ("issued" in record) {
+    const details = record.details;
+    return {
+      status: record.status,
+      timing: [
+        details?.createdAt && "Created " + details.createdAt.slice(0, 10),
+        record.issued && "Issued " + record.issued,
+        record.due_date && "Due " + record.due_date,
+      ],
+      amount: record.outstanding + " " + record.currency + " outstanding",
+      due: record.due_date,
+      upcoming:
+        !["Draft", "Paid", "Cancelled"].includes(record.status) && Number(record.outstanding) > 0,
+      facts: [
+        ["Invoice number", record.number],
+        ["Client", record.client],
+        ["Created", details?.createdAt],
+        ["Issued", record.issued],
+        ["Shamsi issue date", details?.issueDateShamsi],
+        ["Due", record.due_date],
+        ["Billing status", record.recorded_status],
+        ["Payment status", record.status],
+        ["Total", record.total + " " + record.currency],
+        ["Paid", record.paid + " " + record.currency],
+        ["Outstanding", record.outstanding + " " + record.currency],
+        ["Advance payment", details && details.advancePayment + " " + record.currency],
+        ["Notes", details?.notes],
+        ["Bank", details?.bankInfo?.bankName],
+        ["Account holder", details?.bankInfo?.accountHolder],
+        ["Card number", details?.bankInfo?.cardNumber],
+        ["IBAN (Shaba)", details?.bankInfo?.shebaNumber],
+        ["Signature", details && (details.includeSignature ? "Included" : "Omitted")],
+      ],
+    };
+  }
+  if ("amount" in record)
+    return {
+      status: record.status,
+      timing: [record.date, record.expected_date && "Expected " + record.expected_date],
+      amount: record.amount + " " + record.currency,
+      due: record.expected_date ?? record.date,
+      upcoming: record.status === "Expected",
+      facts: [
+        ["Type", record.kind === "income" ? "Income" : "Expense"],
+        ["Status", record.status],
+        ["Amount", record.amount + " " + record.currency],
+        ["Date", record.date],
+        ["Created", record.created_at],
+        ["Expected date", record.expected_date],
+        ["Category", record.category],
+        ["Description", record.description],
+        [
+          "Invoice",
+          invoices.find((invoice) => invoice.id === record.invoice_id)?.number ??
+            (record.invoice_id ? "Linked invoice unavailable" : null),
+        ],
+      ],
+    };
+  if ("note" in record)
+    return {
+      status: taskStatusLabels[record.status],
+      timing: [record.due_date && "Due " + record.due_date],
+      amount: "",
+      due: record.due_date,
+      upcoming: record.status !== "completed",
+      facts: [
+        ["Status", taskStatusLabels[record.status]],
+        ["Created", record.created_at],
+        ["Due", record.due_date],
+        ["Description", record.note],
+      ],
+    };
+  return {
+    status: "",
+    timing: [record.date, record.minutes && record.minutes + " min"],
+    amount: "",
+    due: record.date,
+    upcoming: record.kind === "milestone" && Boolean(record.date),
+    facts: [
+      ["Date", record.date],
+      ["Created", record.created_at],
+      ["Minutes", record.minutes],
+      ["Details", record.body],
+    ],
+  };
 }

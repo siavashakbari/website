@@ -18,6 +18,7 @@ import {
   type TaskRecord,
 } from "@/lib/studio-model";
 import { ProjectFlow } from "./ProjectFlow";
+import { TransactionEdit } from "./FlowRecord";
 import { RemoveRecord, Editor, Field, button, studioLink, type Submit } from "./StudioFields";
 
 const projectOptions = (projects: Project[]) => [
@@ -1606,19 +1607,12 @@ function Finance({
                       name={item.amount + " " + item.currency + " transaction"}
                     />
                     <div className="pt-2">
-                      <Editor
-                        action="transaction-status"
+                      <TransactionEdit
+                        key={JSON.stringify(item)}
+                        record={item}
+                        data={data}
                         submit={submit}
                         busy={busy}
-                        hidden={{ id: item.id }}
-                        fields={[
-                          {
-                            name: "status",
-                            label: "Status",
-                            options: ["Recorded", "Expected", "Cancelled"],
-                            value: item.status,
-                          },
-                        ]}
                       />
                     </div>
                   </details>

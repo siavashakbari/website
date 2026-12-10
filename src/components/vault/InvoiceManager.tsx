@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   Download,
   Plus,
@@ -31,7 +32,7 @@ function readLocalCollection<T>(key: string, fallback: T): T {
   }
 }
 
-export function AdminInvoicesView() {
+export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string; projectId?: string }) {
   const [invoices, setInvoices] = useState<InvoiceData[]>([]);
   const [currentInvoice, setCurrentInvoice] = useState<InvoiceData>(INITIAL_INVOICE_DATA);
   const [defaultPreset, setDefaultPreset] = useState<InvoiceData | null>(null);
@@ -55,12 +56,14 @@ export function AdminInvoicesView() {
         setInvoices(snapshot.data.invoices);
         setSavedCards(snapshot.data.savedCards);
         setDefaultPreset(snapshot.data.defaultPreset);
-        setCurrentInvoice(snapshot.data.defaultPreset || snapshot.data.invoices[0] || INITIAL_INVOICE_DATA);
+        const linked = invoiceId ? snapshot.data.invoices.find(invoice => invoice.id === invoiceId) : undefined;
+        setCurrentInvoice(invoiceId ? linked ?? INITIAL_INVOICE_DATA : snapshot.data.defaultPreset || snapshot.data.invoices[0] || INITIAL_INVOICE_DATA);
+        if (invoiceId && !linked) setPrivateError("This invoice is no longer in the archive.");
       }
     }).catch((error) => {
       setPrivateError(error instanceof Error ? error.message : "Could not load private Vault data.");
     }).finally(() => setPrivateReady(true));
-  }, []);
+  }, [invoiceId]);
 
   const savePrivate = async (data: PrivateVaultData, onSuccess: () => void) => {
     if (privateRevision === null) return;
@@ -248,6 +251,11 @@ export function AdminInvoicesView() {
 
   return (
     <div className="space-y-6">
+      {projectId && (
+        <Link className="inline-block text-[#2CE3C0] hover:underline" to="/vault/studio/projects/$projectId" params={{ projectId }}>
+          Back to project flow
+        </Link>
+      )}
       {(
         <div className="rounded-xl border border-white/10 bg-[#121212] p-4 text-xs text-neutral-300">
           {!privateReady ? "Loading private Vault data..." : privateRevision === null ? (
@@ -411,6 +419,15 @@ export function AdminInvoicesView() {
               </div>
             </div>
 
+            <label className="block text-[11px] text-neutral-400">
+              Date of issue (Gregorian)
+              <input
+                type="date"
+                value={currentInvoice.issueDateGregorian || ""}
+                onChange={(event) => setCurrentInvoice((prev) => ({ ...prev, issueDateGregorian: event.target.value }))}
+                className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
+              />
+            </label>
             <div>
               <label className="block text-[11px] text-neutral-400 mb-1">Currency</label>
               <div className="flex gap-2">

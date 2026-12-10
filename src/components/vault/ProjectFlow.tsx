@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { Check, Flag, GitBranch, ListChecks, Plus } from "lucide-react";
 import {
   priorities,
+  localDay,
+  flowDetails,
+  type FlowRecord,
   type Priority,
   type Project,
   type StudioData,
@@ -9,6 +12,7 @@ import {
 } from "@/lib/studio-model";
 import { Editor, Field, RemoveRecord, button, control, type Submit } from "./StudioFields";
 import { FlowViewport } from "./FlowViewport";
+import { FlowRecordInspector } from "./FlowRecord";
 
 type Item = {
   id: string;
@@ -17,18 +21,20 @@ type Item = {
   parent: string;
   priority: Priority;
   task?: TaskRecord;
+  record?: FlowRecord;
 };
 const root = "";
 const cardWidth = 210,
-  cardHeight = 76,
+  cardHeight = 140,
   column = 258,
-  row = 96;
+  row = 160;
 
 function projectItems(project: Project, data: StudioData) {
   const items = new Map<string, Item>();
   const metadata = new Map(data.flow.map((node) => [node.id, node]));
-  function add(id: string, label: string, type: string, task?: TaskRecord) {
+  function add(id: string, label: string, type: string, record: FlowRecord) {
     const node = metadata.get(id);
+    const task = "note" in record ? record : undefined;
     items.set(id, {
       id,
       label,
@@ -36,6 +42,7 @@ function projectItems(project: Project, data: StudioData) {
       parent: node ? (node.parent_id ?? root) : task?.parent_id ? "task:" + task.parent_id : root,
       priority: task?.priority ?? node?.priority ?? "medium",
       task,
+      record,
     });
   }
   for (const task of data.tasks) {
@@ -47,12 +54,17 @@ function projectItems(project: Project, data: StudioData) {
     );
     for (const step of task.subtasks) add("task:" + step.id, step.name, "Step", step);
   }
-  for (const e of data.entries) add("entry:" + e.id, e.title, e.kind);
+  for (const e of data.entries) add("entry:" + e.id, e.title, e.kind, e);
   for (const t of data.transactions)
-    add("transaction:" + t.id, t.description || t.amount + " " + t.currency, t.kind);
+    add(
+      "transaction:" + t.id,
+      t.description || t.category || (t.kind === "expense" ? "Expense" : "Payment"),
+      t.kind,
+      t,
+    );
   for (const i of data.invoices)
     if (i.project_id === project.id)
-      add("invoice:" + i.id, "#" + i.number + " · " + i.client, "Invoice");
+      add("invoice:" + i.id, "#" + i.number + " · " + i.client, "Invoice", i);
   return items;
 }
 
@@ -61,17 +73,39 @@ export function ProjectFlow({
   project,
   submit,
   busy,
+  download,
 }: {
   data: StudioData;
   project: Project;
   submit: Submit;
   busy: boolean;
+  download: (query: string, filename?: string) => Promise<void>;
 }) {
   const [selection, setSelection] = useState(root);
   const [adding, setAdding] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [draftParent, setDraftParent] = useState(root);
   const items = useMemo(() => projectItems(project, data), [project, data]);
+  const details = useMemo(
+    () =>
+      new Map(
+        Array.from(items.values(), (item) => [item.id, flowDetails(item.record!, data.invoices)]),
+      ),
+    [items, data.invoices],
+  );
+  const today = localDay(data.settings.timezone);
+  const upcoming = Array.from(items.values())
+    .filter((item) => {
+      const info = details.get(item.id)!;
+      return info.upcoming && (item.type !== "milestone" || (info.due ?? "") >= today);
+    })
+    .sort(
+      (a, b) =>
+        (details.get(a.id)?.due ?? "9999").localeCompare(details.get(b.id)?.due ?? "9999") ||
+        priorities.indexOf(b.priority) - priorities.indexOf(a.priority) ||
+        a.label.localeCompare(b.label),
+    )
+    .slice(0, 3);
   const selected = items.get(selection);
   const parent = selected?.id ?? root;
   const children = new Map<string, Item[]>();
@@ -151,6 +185,41 @@ export function ProjectFlow({
           Add node
         </button>
       </header>
+      {(project.next_action || project.deadline || upcoming.length > 0) && (
+        <div className="space-y-2 border-b border-white/10 px-4 py-3">
+          {project.deadline && (
+            <p className="text-xs text-neutral-400">Project deadline · {project.deadline}</p>
+          )}
+          {project.next_action && (
+            <p className="whitespace-pre-wrap text-sm">
+              <span className="text-neutral-400">Next action · </span>
+              {project.next_action}
+            </p>
+          )}
+          {upcoming.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2" aria-label="Due or next">
+              <span className="text-xs text-neutral-400">Due or next</span>
+              {upcoming.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={button + " min-w-0"}
+                  onClick={() => {
+                    setSelection(item.id);
+                    setAdding(false);
+                    setConnecting(false);
+                  }}
+                >
+                  <span className="truncate">{item.label}</span>
+                  <span className="shrink-0 text-xs text-neutral-400">
+                    {details.get(item.id)?.due ?? details.get(item.id)?.status}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <div className="grid min-w-0 xl:grid-cols-[minmax(0,1fr)_16rem]">
         <FlowViewport
           width={32 + Math.max(0, counts.length - 1) * column + cardWidth}
@@ -192,6 +261,7 @@ export function ProjectFlow({
           )}
           {cards.slice(1).map((card) => {
             const item = visible.get(card.id);
+            const info = details.get(card.id);
             return (
               <button
                 key={card.id}
@@ -212,9 +282,33 @@ export function ProjectFlow({
                   )}
                   {item?.task?.status === "completed" && <Check size={14} aria-label="Completed" />}
                 </span>
-                <span className="mt-1 line-clamp-2 text-sm font-medium">
+                <span className="mt-1 line-clamp-2 break-words text-sm font-medium">
                   {item?.label ?? project.name}
                 </span>
+                {info?.status && (
+                  <span className="mt-1 truncate text-xs text-[#2CE3C0]">{info.status}</span>
+                )}
+                {info?.timing.filter(Boolean).map((time, index) => (
+                  <span key={index} className="truncate text-xs text-neutral-400">
+                    {time}
+                  </span>
+                ))}
+                {info?.amount && (
+                  <span className="truncate text-xs text-neutral-300">{info.amount}</span>
+                )}
+                {item?.task?.note && (
+                  <span className="line-clamp-2 break-words text-xs text-neutral-400">
+                    {item.task.note}
+                  </span>
+                )}
+                {item?.record &&
+                  "body" in item.record &&
+                  item.record.kind !== "reference" &&
+                  item.record.body && (
+                    <span className="line-clamp-2 break-words text-xs text-neutral-400">
+                      {item.record.body}
+                    </span>
+                  )}
               </button>
             );
           })}
@@ -272,6 +366,16 @@ export function ProjectFlow({
             </>
           ) : selected ? (
             <>
+              {selected.record && (
+                <FlowRecordInspector
+                  key={JSON.stringify(selected.record)}
+                  record={selected.record}
+                  data={data}
+                  submit={submit}
+                  busy={busy}
+                  download={download}
+                />
+              )}
               <p className="text-sm text-neutral-400">
                 {selected.parent
                   ? "Connected to " + (items.get(selected.parent)?.label ?? "node")

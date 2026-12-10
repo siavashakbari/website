@@ -121,7 +121,12 @@ function legacyMoney(value: number) {
   return cents(value.toFixed(2));
 }
 
-export async function invoiceSummaries(db: StudioDb, transactions: Transaction[], today: string) {
+export async function invoiceSummaries(
+  db: StudioDb,
+  transactions: Transaction[],
+  today: string,
+  detailProjectId?: string,
+) {
   const [archive, links] = await Promise.all([
     readInvoiceArchive(),
     studioRows<InvoiceLink>(db, "invoice_links"),
@@ -173,6 +178,20 @@ export async function invoiceSummaries(db: StudioDb, transactions: Transaction[]
       project_id: link?.project_id ?? null,
       due_date: link?.due_date ?? null,
       issued: invoice.issueDateGregorian || invoice.issueDateShamsi,
+      ...(detailProjectId && link?.project_id === detailProjectId
+        ? {
+            details: {
+              createdAt: invoice.createdAt,
+              issueDateShamsi: invoice.issueDateShamsi,
+              issueDateGregorian: invoice.issueDateGregorian,
+              notes: invoice.notes,
+              items: invoice.items,
+              advancePayment: invoice.advancePayment,
+              bankInfo: invoice.bankInfo,
+              includeSignature: invoice.includeSignature,
+            },
+          }
+        : {}),
     };
   });
 }
@@ -240,7 +259,12 @@ export async function studioData(
   ]);
   const [invoiceState, taskState] = await Promise.all([
     section === "overview" || section === "finance" || projectId
-      ? invoiceSummaries(db, transactions, localDay(settings.timezone))
+      ? invoiceSummaries(
+          db,
+          transactions,
+          localDay(settings.timezone),
+          section === "projects" ? projectId : undefined,
+        )
           .then((invoices) => ({
             invoices: projectId
               ? invoices.filter(
@@ -328,6 +352,9 @@ export async function taskMutation(
             note: field(data.note, "task description", 8000),
             due_date: date(data.due_date),
             priority: choice(data.priority, priorities, "priority"),
+            ...(data.status !== undefined
+              ? { status: choice(data.status, taskStatuses, "task status") }
+              : {}),
           };
   let query = table(db, "tasks").update(patch).eq("id", taskId).eq("project_id", projectId);
   if (action === "snooze") query = query.neq("status", "completed");
@@ -520,19 +547,42 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
         id,
       );
     }
-    case "entry": {
-      const kind = choice(data.kind, ["note", "milestone", "reference", "time"], "entry type");
+    case "entry":
+    case "entry-edit": {
+      const projectId = uuid(data.project_id);
+      const existing =
+        action === "entry-edit"
+          ? result<Entry | null>(
+              await table(db, "entries")
+                .select()
+                .eq("id", uuid(data.id))
+                .eq("project_id", projectId)
+                .maybeSingle(),
+            )
+          : null;
+      if (action === "entry-edit" && !existing)
+        throw new StudioInputError("This entry is no longer in the project.");
+      const kind =
+        existing?.kind ??
+        choice(data.kind, ["note", "milestone", "reference", "time"], "entry type");
       const minutes = kind === "time" ? Number(field(data.minutes, "minutes", 6, true)) : null;
       if (minutes !== null && (!Number.isSafeInteger(minutes) || minutes <= 0 || minutes > 100000))
         throw new StudioInputError("Enter positive whole minutes.");
-      return save<Entry>(db, "entries", {
-        project_id: uuid(data.project_id),
-        kind,
+      const patch = {
         title: field(data.title, "title", 160, true),
         body: kind === "reference" ? webLink(data.body) : field(data.body, "details", 10000),
         date: date(data.date, kind === "time"),
         minutes,
-      });
+      };
+      if (!existing) return save<Entry>(db, "entries", { project_id: projectId, kind, ...patch });
+      return result<Entry>(
+        await table(db, "entries")
+          .update(patch)
+          .eq("id", existing.id)
+          .eq("project_id", projectId)
+          .select()
+          .single(),
+      );
     }
     case "board-caption":
       return result(
@@ -568,6 +618,33 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
       if (row.invoice_id) await validatePayment(db, row);
       return save<Transaction>(db, "transactions", row);
     }
+    case "transaction-edit": {
+      const row = transactionFields(data);
+      const id = uuid(data.id);
+      const previous = result<Transaction | null>(
+        await table(db, "transactions")
+          .select(selections.transactions!)
+          .eq("id", id)
+          .eq("project_id", row.project_id)
+          .maybeSingle(),
+      );
+      if (!previous) throw new StudioInputError("This transaction is no longer in the project.");
+      if (
+        row.invoice_id &&
+        (row.status === "Recorded" ||
+          row.invoice_id !== previous.invoice_id ||
+          row.currency !== previous.currency)
+      )
+        await validatePayment(db, row);
+      return result<Transaction>(
+        await table(db, "transactions")
+          .update(row)
+          .eq("id", id)
+          .eq("project_id", row.project_id)
+          .select(selections.transactions!)
+          .single(),
+      );
+    }
     case "transaction-status": {
       const id = uuid(data.id);
       const status = choice(data.status, ["Recorded", "Expected", "Cancelled"], "status");
@@ -587,7 +664,13 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
       const row = {
         invoice_id: id,
         project_id: uuid(data.project_id),
-        status: choice(data.status, ["Draft", "Sent", "Cancelled"], "invoice status"),
+        status: choice(
+          data.status,
+          action === "invoice-update"
+            ? ["Draft", "Sent", "Paid", "Cancelled"]
+            : ["Draft", "Sent", "Cancelled"],
+          "invoice status",
+        ),
         due_date: date(data.due_date),
       };
       const links = table(db, "invoice_links");

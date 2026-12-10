@@ -1023,9 +1023,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/InvoiceManager.tsx": {
-    "mtime": 1796730861.6430094,
-    "seen": 1796730864.92345,
-    "ast_hash": "45e78c4dcf923b72ad8953c64e8eb944",
+    "mtime": 1796895801.3173187,
+    "seen": 1796895856.5243168,
+    "ast_hash": "4a29eb7f3abc48f94f771cdd8b7d5c9f",
     "semantic_hash": ""
   },
   "src/components/vault/StudioFields.tsx": {
@@ -1035,9 +1035,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/StudioWorkspace.tsx": {
-    "mtime": 1796894779.7086396,
-    "seen": 1796894842.3333209,
-    "ast_hash": "7eb0d720bfa182b0e984db582930d943",
+    "mtime": 1796895766.8524375,
+    "seen": 1796895856.5243347,
+    "ast_hash": "67d13dd4c840aa432043fa6b9a825654",
     "semantic_hash": ""
   },
   "src/lib/studio-client.ts": {
@@ -1053,9 +1053,9 @@
     "semantic_hash": ""
   },
   "src/lib/studio-model.ts": {
-    "mtime": 1796892655.5136557,
-    "seen": 1796893030.271911,
-    "ast_hash": "1cf6bfda806a449ede6108088212d7d5",
+    "mtime": 1796895874.7840512,
+    "seen": 1796895920.8131263,
+    "ast_hash": "21b35c007a3c43fe762aaea9c0bb8e55",
     "semantic_hash": ""
   },
   "src/lib/studio-telegram.server.ts": {
@@ -1071,9 +1071,9 @@
     "semantic_hash": ""
   },
   "src/lib/studio.server.ts": {
-    "mtime": 1796892867.4162092,
-    "seen": 1796893030.2719145,
-    "ast_hash": "4e0f52e244f6b317fe8dbfadae8a2adf",
+    "mtime": 1796895766.9124768,
+    "seen": 1796895856.5244813,
+    "ast_hash": "33f0454d8cd4a55db4fb6933935d0aad",
     "semantic_hash": ""
   },
   "src/routes/api.studio-digest.ts": {
@@ -1107,9 +1107,9 @@
     "semantic_hash": ""
   },
   "src/routes/vault.studio.finance.invoices.tsx": {
-    "mtime": 1796730390.7569537,
-    "seen": 1796730549.7532136,
-    "ast_hash": "6b1c7e1a6103c5fe48dcf3f3c982558b",
+    "mtime": 1796895785.498405,
+    "seen": 1796895856.5246542,
+    "ast_hash": "3a1dd3db2a63ad40bea08b3550bde822",
     "semantic_hash": ""
   },
   "src/routes/vault.studio.index.tsx": {
@@ -1209,9 +1209,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/ProjectFlow.tsx": {
-    "mtime": 1796895328.238103,
-    "seen": 1796895346.443959,
-    "ast_hash": "98d93b6a7376d0f18a6c82c375e92c8f",
+    "mtime": 1796895874.7840512,
+    "seen": 1796895920.8129764,
+    "ast_hash": "4b58e2ac7dc3212fcd5599a1bbbbbc81",
     "semantic_hash": ""
   },
   "supabase/migrations/20261210000200_studio_flow.sql": {
@@ -1224,6 +1224,12 @@
     "mtime": 1796895328.2612011,
     "seen": 1796895346.4439552,
     "ast_hash": "c6b6edf260f6a9605a345ded10501789",
+    "semantic_hash": ""
+  },
+  "src/components/vault/FlowRecord.tsx": {
+    "mtime": 1796895874.7840512,
+    "seen": 1796895920.8129592,
+    "ast_hash": "486b8b71db4cc4b7cc5c096f13d1dde1",
     "semantic_hash": ""
   },
   "package-lock.json": {
