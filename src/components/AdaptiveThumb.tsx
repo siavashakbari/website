@@ -315,7 +315,3 @@ export function AdaptiveThumb({
     </div>
   );
 }
-
-export function resolveFullImageSrc(src: string): string {
-  return src;
-}

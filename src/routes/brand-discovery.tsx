@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useRef, useEffect } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import {
   ArrowRight,
   ArrowLeft,
@@ -138,7 +138,6 @@ const textareaPillClass =
   "w-full rounded-3xl border border-foreground/15 bg-background/60 p-4 text-sm font-normal text-foreground placeholder:text-foreground/35 placeholder:font-thin focus:border-secondary focus:outline-none transition-all";
 
 export function BrandDiscoveryPage() {
-  const reduceMotion = useReducedMotion();
   const lang = useLocale();
   const isFa = lang === "fa";
 

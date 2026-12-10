@@ -416,85 +416,12 @@ export function deleteStudioBlogPost(slug: string): void {
 // 4. Photo Inventory Metadata Store (Matching PHOTO_INVENTORY_VIEWER.html)
 export const STORAGE_INVENTORY_KEY = "siavash_portfolio_inventory_v3";
 export const STORAGE_CUSTOM_PHOTOS_KEY = "siavash_custom_photo_assets_v2";
-export const STORAGE_TAXONOMY_KEY = "siavash_custom_taxonomy_v2";
 
 import {
   PHOTO_INVENTORY,
   computeItemSeoSlug,
   type PhotoInventoryItem,
 } from "@/data/photo-inventory";
-
-// -------------------------------------------------------------
-// Dynamic Taxonomy Models & Defaults
-// -------------------------------------------------------------
-
-export interface TaxonomyDiscipline {
-  slug: string;
-  label: string;
-  code: string;
-}
-
-export interface TaxonomySpecialty {
-  slug: string;
-  label: string;
-  disciplineSlug: string;
-  code: string;
-}
-
-export interface TaxonomyProject {
-  slug: string;
-  title: string;
-  disciplineSlug: string;
-  specialtySlug: string;
-  code: string;
-  client?: string;
-  year?: string;
-  description?: string;
-}
-
-export const DEFAULT_TAXONOMY_DISCIPLINES: TaxonomyDiscipline[] = [
-  { slug: "photography", label: "Photography", code: "PHOT" },
-  { slug: "graphic-design", label: "Graphic Design", code: "DSGN" },
-  { slug: "video", label: "Video", code: "VIDO" },
-  { slug: "product-design", label: "Product Design", code: "PROD" },
-];
-
-export const DEFAULT_TAXONOMY_SPECIALTIES: TaxonomySpecialty[] = [
-  { slug: "fashion-photography", label: "Fashion Photography", disciplineSlug: "photography", code: "FASH" },
-  { slug: "food-photography", label: "Food Photography", disciplineSlug: "photography", code: "FOOD" },
-  { slug: "portrait-photography", label: "Portrait Photography", disciplineSlug: "photography", code: "PORT" },
-  { slug: "product-photography", label: "Product Photography", disciplineSlug: "photography", code: "PROD" },
-  { slug: "visual-identity", label: "Visual Identity", disciplineSlug: "graphic-design", code: "VIID" },
-  { slug: "book-covers", label: "Book Covers", disciplineSlug: "graphic-design", code: "BOOK" },
-  { slug: "posters", label: "Posters", disciplineSlug: "graphic-design", code: "POST" },
-  { slug: "videos", label: "Videos", disciplineSlug: "video", code: "VIDO" },
-  { slug: "products", label: "Products", disciplineSlug: "product-design", code: "PROD" },
-];
-
-interface CustomTaxonomyState {
-  disciplines: TaxonomyDiscipline[];
-  specialties: TaxonomySpecialty[];
-  projects: TaxonomyProject[];
-}
-
-export function getCustomTaxonomy(): CustomTaxonomyState {
-  if (!isContentReady()) {
-    return { disciplines: [], specialties: [], projects: [] };
-  }
-  try {
-    const raw = contentStorage.getItem(STORAGE_TAXONOMY_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    console.error("Error reading custom taxonomy:", e);
-  }
-  return { disciplines: [], specialties: [], projects: [] };
-}
-
-export function saveCustomTaxonomy(state: CustomTaxonomyState): void {
-  if (typeof window === "undefined") return;
-  contentStorage.setItem(STORAGE_TAXONOMY_KEY, JSON.stringify(state));
-  notifyStudioStoreUpdated({ type: "taxonomy_updated" });
-}
 
 // -------------------------------------------------------------
 // Custom Photos & Merged Inventory (with Robust Deduplication)
@@ -561,13 +488,6 @@ export function getCustomPhotoAssets(): PhotoInventoryItem[] {
     console.error("Error reading custom photos:", e);
   }
   return [];
-}
-
-export function deleteCustomPhotoAsset(code: string): void {
-  if (typeof window === "undefined") return;
-  const list = getCustomPhotoAssets().filter((p) => p.code !== code && p.standardCode !== code);
-  contentStorage.setItem(STORAGE_CUSTOM_PHOTOS_KEY, JSON.stringify(list));
-  notifyStudioStoreUpdated({ type: "photo_deleted", id: code });
 }
 
 export function getCustomPhotoMetadata(): Record<string, Partial<PhotoInventoryItem>> {

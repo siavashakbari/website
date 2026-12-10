@@ -37,8 +37,6 @@ export const DEFAULT_BANK_INFO: BankInfo = {
   shebaNumber: "",
 };
 
-export const PRESET_BANK_CARDS: BankInfo[] = [];
-
 export const INITIAL_INVOICE_DATA: InvoiceData = {
   id: "new-invoice",
   invoiceNumber: "",

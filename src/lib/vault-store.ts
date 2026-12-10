@@ -9,7 +9,7 @@ import { echoPrimeVideos } from "@/data/video-assets";
 import { PHOTO_INVENTORY } from "@/data/photo-inventory";
 import { projects as DEFAULT_PROJECTS } from "@/data/projects";
 import { resolveInventoryImage, resolveKnownAssetFile } from "@/lib/inventory-assets";
-import { deleteMediaBlob, isIndexedDbMediaUrl, listMediaBlobKeys } from "@/lib/local-media-db";
+import { deleteMediaBlob, isIndexedDbMediaUrl } from "@/lib/local-media-db";
 import { extFromMediaSrc, vercelMediaPath } from "@/lib/managed-media";
 import type { UITypeCode } from "@/components/ui-types";
 import type { KeyValuePair } from "@/components/vault/PairedBoxesEditor";
@@ -2111,77 +2111,4 @@ export function getGalleryMediaForRoute(
 export function getUsedMediaCodes(): Set<string> {
   const list = getVaultMedia();
   return new Set(list.map((m) => m.uniqueCode));
-}
-
-// -------------------------------------------------------------
-// Orphan Blob Purge & Vault Diagnostics
-// -------------------------------------------------------------
-
-export interface VaultDiagnostics {
-  pageCount: number;
-  mediaCount: number;
-  hiddenPages: number;
-  hiddenMedia: number;
-  orphanBlobCount: number;
-  orphanBlobKeys: string[];
-  tombstonedPages: number;
-  tombstonedMedia: number;
-  duplicateCodes: string[];
-  duplicateRoutes: string[];
-  customPages: number;
-  customMedia: number;
-}
-
-/**
- * Scans Vault state for inconsistencies: orphaned IndexedDB blobs (uploads whose
- * metadata no longer references them), duplicate unique codes, duplicate routes,
- * and tombstone counts. Read-only; never mutates state.
- */
-export function computeVaultDiagnostics(): Promise<VaultDiagnostics> {
-  return new Promise((resolve) => {
-    const pages = getVaultPages();
-    const media = getVaultMedia();
-    const codeCounts = new Map<string, number>();
-    media.forEach((m) => {
-      const c = (m.uniqueCode || "").trim();
-      if (c) codeCounts.set(c, (codeCounts.get(c) || 0) + 1);
-    });
-    const routeCounts = new Map<string, number>();
-    pages.forEach((p) => {
-      const r = normalizeRouteStr(p.route);
-      routeCounts.set(r, (routeCounts.get(r) || 0) + 1);
-    });
-
-    const activeIdbUrls = new Set<string>();
-    media.forEach((m) => {
-      [m.imgSrc, m.thumbSrc].forEach((s) => {
-        if (s && isIndexedDbMediaUrl(s)) activeIdbUrls.add(s);
-      });
-    });
-    pages.forEach((p) => {
-      if (p.coverPhoto && isIndexedDbMediaUrl(p.coverPhoto)) activeIdbUrls.add(p.coverPhoto);
-    });
-
-    listMediaBlobKeys().then((blobKeys) => {
-      const orphanBlobKeys = blobKeys.filter((k) => !activeIdbUrls.has(k));
-      resolve({
-        pageCount: pages.length,
-        mediaCount: media.length,
-        hiddenPages: pages.filter((p) => p.isHidden).length,
-        hiddenMedia: media.filter((m) => m.isHidden).length,
-        orphanBlobCount: orphanBlobKeys.length,
-        orphanBlobKeys,
-        tombstonedPages: getDeletedVaultPageKeys().size,
-        tombstonedMedia: getDeletedVaultMediaKeys().size,
-        duplicateCodes: Array.from(codeCounts.entries())
-          .filter(([, n]) => n > 1)
-          .map(([c]) => c),
-        duplicateRoutes: Array.from(routeCounts.entries())
-          .filter(([, n]) => n > 1)
-          .map(([r]) => r),
-        customPages: pages.filter((p) => p.id.startsWith("custom-page-")).length,
-        customMedia: media.filter((m) => m.id.startsWith("custom-media-")).length,
-      });
-    });
-  });
 }
