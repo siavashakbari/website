@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getStudio, studioDownload, studioRequest } from "@/lib/studio-client";
 import {
@@ -57,6 +57,8 @@ type ViewProps = { data: StudioData; submit: Submit; busy: boolean };
 type Download = (query: string, filename?: string) => Promise<void>;
 
 export function StudioWorkspace({ section, projectId }: { section: string; projectId?: string }) {
+  const navigate = useNavigate();
+  const [newClientId, setNewClientId] = useState("");
   const [data, setData] = useState<StudioData | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -101,11 +103,23 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
     try {
       const request = body instanceof FormData ? body : { ...body, action };
       const result = await (await studioRequest("", request)).json();
-      if (result?.status === "already claimed")
+      if (action === "project" && !(body instanceof FormData) && !body.id && result?.id) {
+        void navigate({
+          to: "/vault/studio/projects/$projectId",
+          params: { projectId: result.id },
+        });
+        return true;
+      }
+      if (action === "client" && !(body instanceof FormData) && !body.id && result?.id)
+        setNewClientId(result.id);
+      if (result?.telegramDelivered === false)
+        setStatus("Task saved. Telegram delivery could not be confirmed.");
+      else if (result?.telegramDelivered === true) setStatus("Task saved and sent to Telegram.");
+      else if (result?.status === "already claimed")
         setStatus("Today’s briefing already has a delivery record.");
       else if (action.startsWith("digest-")) setStatus("Briefing sent.");
       else setStatus("Saved.");
-      if (!(await load())) setStatus("Saved. Refresh to see the latest data.");
+      await load();
       return true;
     } catch (error) {
       setError(errorText(error));
@@ -172,7 +186,7 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
             {section === "projects" && <Projects {...props} download={download} />}
             {section === "tasks" && <Tasks {...props} />}
             {section === "finance" && <Finance {...props} download={download} />}
-            {section === "clients" && <Clients {...props} />}
+            {section === "clients" && <Clients {...props} newClientId={newClientId} />}
             {section === "inbox" && <Inbox {...props} />}
             {section === "settings" && <SettingsView {...props} download={download} />}
           </>
@@ -287,7 +301,8 @@ function TaskEditor({
   busy,
   project,
   task,
-}: ViewProps & { project?: Project; task?: StudioData["tasks"][number] }) {
+  clientRequest = false,
+}: ViewProps & { project?: Project; task?: StudioData["tasks"][number]; clientRequest?: boolean }) {
   const eligible = data.projects.filter((item) => item.status !== "Archived");
   if (data.taskError)
     return <p className={muted}>Tasks will be editable when the database is available.</p>;
@@ -300,17 +315,23 @@ function TaskEditor({
       action={task ? "task-edit" : "task-create"}
       submit={submit}
       busy={busy}
-      label={task ? "Save task" : "Add task"}
+      label={task ? "Save changes" : clientRequest ? "Add request" : "Add task"}
       reset={!task}
       hidden={{
         ...(project ? { project_id: project.id } : {}),
         ...(task ? { id: task.id } : {}),
+        ...(clientRequest && !task ? { kind: "client_request", status: "waiting" } : {}),
       }}
     >
       {!project && (
         <Field name="project_id" label="Project" options={projectOptions(eligible)} required />
       )}
-      <Field name="name" label="Task" value={task?.name} required />
+      <Field
+        name="name"
+        label={clientRequest ? "What do you need from the client?" : "Task"}
+        value={task?.name}
+        required
+      />
       <Field name="note" label="Description" value={task?.note} multiline />
       <div className="grid grid-cols-2 gap-3">
         <Field name="due_date" label="Due date" value={task?.due_date} type="date" />
@@ -321,7 +342,7 @@ function TaskEditor({
           options={priorities}
         />
       </div>
-      {!task && (
+      {!task && !clientRequest && (
         <>
           <Field
             name="status"
@@ -332,7 +353,7 @@ function TaskEditor({
               { value: "waiting", label: "Waiting" },
             ]}
           />
-          <Field name="subtasks" label="Subtasks (one per line)" multiline />
+          <Field name="subtasks" label="Steps (one per line)" multiline />
         </>
       )}
     </Editor>
@@ -378,7 +399,13 @@ function SubtaskCheckbox({
   );
 }
 
-function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project }) {
+function Tasks({
+  data,
+  submit,
+  busy,
+  project,
+  clientRequests = false,
+}: ViewProps & { project?: Project; clientRequests?: boolean }) {
   const [view, setView] = useState("Open");
   const [target, setTarget] = useState(project?.id ?? "");
   const projectId = project?.id ?? target;
@@ -390,6 +417,7 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
     projectId ? task.project_id === projectId : !archivedIds.has(task.project_id),
   );
   const tasks = relevant.filter((task) => {
+    if (project && (task.kind === "client_request") !== clientRequests) return false;
     if (view === "Completed") return task.status === "completed";
     if (!openTask(task)) return false;
     if (view === "Waiting") return task.status === "waiting";
@@ -399,11 +427,14 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
     return true;
   });
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <Section title="Task list">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <Section title={clientRequests ? "Client requests" : "Tasks"}>
         {data.taskError && <p className={muted}>{data.taskError}</p>}
         <div className="flex flex-wrap gap-2" role="group" aria-label="Task views">
-          {["Today", "Upcoming", "Overdue", "Waiting", "Open", "Completed"].map((name) => (
+          {(project
+            ? ["Open", "Completed"]
+            : ["Today", "Upcoming", "Overdue", "Waiting", "Open", "Completed"]
+          ).map((name) => (
             <button
               type="button"
               key={name}
@@ -411,7 +442,7 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
               aria-pressed={view === name}
               onClick={() => setView(name)}
             >
-              {name}
+              {clientRequests && name === "Completed" ? "Received" : name}
             </button>
           ))}
         </div>
@@ -453,7 +484,7 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {openTask(task) && (
+                      {!clientRequests && openTask(task) && (
                         <button
                           type="button"
                           className={button}
@@ -477,11 +508,19 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
                           void submit("task-status", {
                             id: task.id,
                             project_id: task.project_id,
-                            status: openTask(task) ? "completed" : "open",
+                            status: openTask(task)
+                              ? "completed"
+                              : clientRequests
+                                ? "waiting"
+                                : "open",
                           })
                         }
                       >
-                        {openTask(task) ? "Complete" : "Reopen"}
+                        {openTask(task)
+                          ? clientRequests
+                            ? "Mark received"
+                            : "Complete"
+                          : "Reopen"}
                       </button>
                     </div>
                   </div>
@@ -497,7 +536,9 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
                   )}
                   {owner && (
                     <details>
-                      <summary className="cursor-pointer text-sm">Edit task</summary>
+                      <summary className="cursor-pointer text-sm">
+                        Edit {clientRequests ? "request" : "task"}
+                      </summary>
                       <div className="pt-3">
                         <TaskEditor
                           key={JSON.stringify(task)}
@@ -505,6 +546,7 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
                           submit={submit}
                           busy={busy}
                           project={owner}
+                          clientRequest={task.kind === "client_request"}
                           task={task}
                         />
                       </div>
@@ -515,17 +557,31 @@ function Tasks({ data, submit, busy, project }: ViewProps & { project?: Project 
             })}
           </ul>
         ) : (
-          <p className={muted}>No tasks in this view.</p>
+          <p className={muted}>
+            {clientRequests ? "No requests in this view." : "No tasks in this view."}
+          </p>
         )}
       </Section>
-      <Section title="New task">
-        <TaskEditor data={data} submit={submit} busy={busy} project={project} />
+      <Section title={clientRequests ? "New request" : "New task"}>
+        <TaskEditor
+          data={data}
+          submit={submit}
+          busy={busy}
+          project={project}
+          clientRequest={clientRequests}
+        />
       </Section>
     </div>
   );
 }
 
-function ProjectEditor({ data, submit, busy, project }: ViewProps & { project?: Project }) {
+function ProjectEditor({
+  data,
+  submit,
+  busy,
+  project,
+  clientId,
+}: ViewProps & { project?: Project; clientId?: string }) {
   const [template, setTemplate] = useState("");
   const initial = data.templates.find((item) => item.id === template);
   const fields = data.clients.map((client) => ({ value: client.id, label: client.name }));
@@ -535,18 +591,20 @@ function ProjectEditor({ data, submit, busy, project }: ViewProps & { project?: 
       submit={submit}
       busy={busy}
       label={project ? "Save project" : "Create project"}
-      hidden={project ? { id: project.id } : undefined}
+      hidden={project ? { id: project.id } : clientId ? { client_id: clientId } : undefined}
       reset={!project}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field name="name" label="Project name" value={project?.name} required />
-        <Field
-          name="client_id"
-          label="Client"
-          value={project?.client_id}
-          required
-          options={[{ value: "", label: "Choose a client" }, ...fields]}
-        />
+        {!clientId && (
+          <Field
+            name="client_id"
+            label="Client"
+            value={project?.client_id}
+            required
+            options={[{ value: "", label: "Choose a client" }, ...fields]}
+          />
+        )}
         <Field name="project_type" label="Discipline" value={project?.project_type} required />
         <Field
           name="start_date"
@@ -692,19 +750,37 @@ function Projects(props: ViewProps & { download: Download }) {
 
 function ProjectDetail(props: ViewProps & { project: Project; download: Download }) {
   const { project, data, submit, busy } = props;
-  const [tab, setTab] = useState("Overview");
+  const [tab, setTab] = useState("Tasks");
   const client = data.clients.find((item) => item.id === project.client_id);
   return (
     <div className="space-y-4">
-      <Link to="/vault/studio/$section" params={{ section: "projects" }} className={studioLink}>
-        All projects
-      </Link>
+      <p className={muted}>
+        <Link
+          to="/vault/studio/$section"
+          params={{ section: "clients" }}
+          hash={client?.id}
+          className={studioLink}
+        >
+          {client?.name ?? "Clients"}
+        </Link>
+        {" / "}
+        {project.status}
+        {project.deadline && " / Due " + project.deadline}
+      </p>
       <div className="flex flex-wrap gap-2" aria-label="Project sections">
-        {["Overview", "Tasks", "Moodboard", "Files & Notes", "Timeline", "Finance"].map((name) => (
+        {[
+          "Tasks",
+          "Client requests",
+          "Timeline",
+          "Invoices & payments",
+          "Files & Notes",
+          "Moodboard",
+          "Details",
+        ].map((name) => (
           <button
             type="button"
             key={name}
-            className={button}
+            className={button + " aria-pressed:border-[#2CE3C0] aria-pressed:text-[#2CE3C0]"}
             aria-pressed={tab === name}
             onClick={() => setTab(name)}
           >
@@ -712,7 +788,7 @@ function ProjectDetail(props: ViewProps & { project: Project; download: Download
           </button>
         ))}
       </div>
-      {tab === "Overview" && (
+      {tab === "Details" && (
         <Section title="Project overview">
           <p className={muted}>
             {[
@@ -752,7 +828,8 @@ function ProjectDetail(props: ViewProps & { project: Project; download: Download
           )}
         </Section>
       )}
-      {tab === "Tasks" && <Tasks {...props} />}
+      {tab === "Tasks" && <Tasks key="tasks" {...props} />}
+      {tab === "Client requests" && <Tasks key="client-requests" {...props} clientRequests />}
       {tab === "Moodboard" && <ProjectEntries {...props} mode="board" />}
       {tab === "Files & Notes" && <ProjectEntries {...props} mode="files" />}
       {tab === "Timeline" && (
@@ -777,7 +854,7 @@ function ProjectDetail(props: ViewProps & { project: Project; download: Download
           </Section>
         </>
       )}
-      {tab === "Finance" && <Finance {...props} />}
+      {tab === "Invoices & payments" && <Finance {...props} />}
     </div>
   );
 }
@@ -840,7 +917,11 @@ function ProjectEntries({
       ).includes(item.kind),
     )
     .sort((a, b) =>
-      isBoard ? a.position - b.position : (b.date ?? "").localeCompare(a.date ?? ""),
+      isBoard
+        ? a.position - b.position
+        : mode === "timeline"
+          ? (a.date ?? "9999").localeCompare(b.date ?? "9999")
+          : 0,
     );
   return (
     <div className="space-y-4">
@@ -1025,23 +1106,61 @@ function ClientEditor({
   );
 }
 
-function Clients(props: ViewProps) {
+function Clients({ newClientId, ...props }: ViewProps & { newClientId: string }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <Section title="Client directory">
-        {props.data.clients.length ? (
-          props.data.clients.map((client) => (
-            <details key={client.id} className="border-b border-white/10 pb-3">
-              <summary className="cursor-pointer">{client.name}</summary>
-              <div className="mt-3">
-                <ClientEditor {...props} client={client} />
-              </div>
-            </details>
-          ))
-        ) : (
-          <p className={muted}>No clients yet.</p>
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="space-y-4">
+        {!props.data.clients.length && (
+          <p className={muted}>Add a client to start their first project.</p>
         )}
-      </Section>
+        {props.data.clients.map((client) => {
+          const projects = props.data.projects.filter((project) => project.client_id === client.id);
+          return (
+            <section
+              id={client.id}
+              key={client.id}
+              className={panel}
+              aria-labelledby={"client-" + client.id}
+            >
+              <div>
+                <h2 id={"client-" + client.id} className={titleClass}>
+                  {client.name}
+                </h2>
+                {client.email && <p className={muted}>{client.email}</p>}
+              </div>
+              {projects.length > 0 && (
+                <ul className="divide-y divide-white/10 border-y border-white/10">
+                  {projects.map((project) => (
+                    <li key={project.id} className="flex flex-wrap justify-between gap-2 py-2.5">
+                      <ProjectLink project={project} />
+                      <span className={muted}>
+                        {project.status}
+                        {project.deadline && " ? " + project.deadline}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <details open={client.id === newClientId ? true : undefined}>
+                <summary className="cursor-pointer text-sm font-medium text-[#2CE3C0]">
+                  New project
+                </summary>
+                <div className="pt-3">
+                  <ProjectEditor {...props} clientId={client.id} />
+                </div>
+              </details>
+              <details>
+                <summary className="cursor-pointer text-sm text-neutral-300">
+                  Edit client profile
+                </summary>
+                <div className="pt-3">
+                  <ClientEditor {...props} client={client} />
+                </div>
+              </details>
+            </section>
+          );
+        })}
+      </div>
       <Section title="New client">
         <ClientEditor {...props} />
       </Section>
@@ -1141,6 +1260,8 @@ function Finance({
   const target = project?.id || filter;
   const records = data.transactions.filter((item) => !target || item.project_id === target);
   const invoices = data.invoices.filter((item) => !target || item.project_id === target);
+  const unlinkedInvoices = data.invoices.filter((item) => !item.project_id);
+  const csvProject = project ? "&project=" + encodeURIComponent(project.id) : "";
   const allowedInvoices = data.invoices.filter(
     (item) =>
       item.project_id && item.status !== "Cancelled" && (!target || item.project_id === target),
@@ -1152,12 +1273,20 @@ function Finance({
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
         <Link to="/vault/studio/finance/invoices" className={button}>
-          Invoice manager
+          Invoice generator
         </Link>
-        <button type="button" className={button} onClick={() => void download("csv=invoices")}>
+        <button
+          type="button"
+          className={button}
+          onClick={() => void download("csv=invoices" + csvProject)}
+        >
           Invoices CSV
         </button>
-        <button type="button" className={button} onClick={() => void download("csv=transactions")}>
+        <button
+          type="button"
+          className={button}
+          onClick={() => void download("csv=transactions" + csvProject)}
+        >
           Transactions CSV
         </button>
       </div>
@@ -1259,6 +1388,45 @@ function Finance({
           </Editor>
         </Section>
         <Section title="Invoices">
+          {project && unlinkedInvoices.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-sm text-[#2CE3C0]">
+                Link an existing invoice
+              </summary>
+              <div className="pt-3">
+                <Editor
+                  action="invoice-attach"
+                  submit={submit}
+                  busy={busy}
+                  reset
+                  label="Link invoice"
+                  hidden={{ project_id: project.id, status: "Draft" }}
+                  fields={[
+                    {
+                      name: "invoice_id",
+                      label: "Invoice",
+                      required: true,
+                      options: [
+                        { value: "", label: "Choose an invoice" },
+                        ...unlinkedInvoices.map((item) => ({
+                          value: item.id,
+                          label:
+                            "#" +
+                            item.number +
+                            " ? " +
+                            item.client +
+                            " ? " +
+                            item.total +
+                            " " +
+                            item.currency,
+                        })),
+                      ],
+                    },
+                  ]}
+                />
+              </div>
+            </details>
+          )}
           {invoices.length ? (
             <ul className="space-y-3">
               {invoices.map((item) => (
@@ -1274,18 +1442,25 @@ function Finance({
                     <summary className="cursor-pointer text-sm">Project and payment status</summary>
                     <div className="pt-2">
                       <Editor
-                        action="invoice-link"
+                        action={project ? "invoice-update" : "invoice-link"}
                         submit={submit}
                         busy={busy}
-                        hidden={{ invoice_id: item.id }}
+                        hidden={{
+                          invoice_id: item.id,
+                          ...(project ? { project_id: project.id } : {}),
+                        }}
                         fields={[
-                          {
-                            name: "project_id",
-                            label: "Project",
-                            options: projectOptions(data.projects),
-                            value: item.project_id,
-                            required: true,
-                          },
+                          ...(!project
+                            ? [
+                                {
+                                  name: "project_id",
+                                  label: "Project",
+                                  options: projectOptions(data.projects),
+                                  value: item.project_id,
+                                  required: true,
+                                },
+                              ]
+                            : []),
                           {
                             name: "status",
                             label: "State",

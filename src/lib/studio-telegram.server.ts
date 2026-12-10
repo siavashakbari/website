@@ -14,6 +14,7 @@ import {
 } from "./studio-model";
 import { signStudioExport, studioExport, type ExportFormat } from "./studio-export.server";
 import {
+  getProject,
   getSettings,
   invoiceSummaries,
   projectTasks,
@@ -36,8 +37,8 @@ export function sameSecret(expected: string | undefined, supplied: string | null
 }
 
 function telegram() {
-  const token = process.env.STUDIO_TELEGRAM_BOT_TOKEN;
-  const chat = process.env.STUDIO_TELEGRAM_CHAT_ID;
+  const token = process.env.STUDIO_TELEGRAM_BOT_TOKEN?.trim();
+  const chat = process.env.STUDIO_TELEGRAM_CHAT_ID?.trim();
   if (!token || !chat) throw new StudioInputError("Studio Telegram is not configured.");
   return { token, chat };
 }
@@ -47,8 +48,42 @@ export function telegramOwner(from: unknown, chat: unknown, type: unknown) {
     type === "private" &&
     typeof from === "number" &&
     typeof chat === "number" &&
-    String(from) === process.env.STUDIO_TELEGRAM_USER_ID &&
-    String(chat) === process.env.STUDIO_TELEGRAM_CHAT_ID
+    String(from) === process.env.STUDIO_TELEGRAM_USER_ID?.trim() &&
+    String(chat) === process.env.STUDIO_TELEGRAM_CHAT_ID?.trim()
+  );
+}
+
+const botKeyboard = {
+  keyboard: [[{ text: "My tasks" }, { text: "Complete a task" }]],
+  resize_keyboard: true,
+  is_persistent: true,
+};
+const taskListButton = { text: "My tasks", callback_data: "tasks:0" };
+const completeButton = (id: string, text = "Mark done") => ({ text, callback_data: "done:" + id });
+
+export async function notifyStudioTask(
+  db: StudioDb,
+  task: Pick<TaskRecord, "id" | "name" | "project_id" | "due_date" | "kind">,
+) {
+  const { token, chat } = telegram();
+  const project = await getProject(db, task.project_id);
+  await sendTelegram(
+    token,
+    "sendMessage",
+    {
+      chat_id: chat,
+      text: [
+        task.kind === "client_request" ? "New client request" : "New task",
+        project.name,
+        task.name,
+        task.due_date && "Due " + task.due_date,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      reply_markup: { inline_keyboard: [[completeButton(task.id), taskListButton]] },
+    },
+    fetch,
+    5000,
   );
 }
 
@@ -75,7 +110,7 @@ function uniqueMatch<T>(rows: T[], query: string, name: (row: T) => string, noun
 }
 
 const help = [
-  "/today, /overdue, /projects, /project NAME, /next",
+  "/tasks, /complete, /today, /overdue, /projects, /project NAME, /next",
   "/finance PROJECT, /invoice NUMBER",
   "/add PROJECT | TITLE | YYYY-MM-DD, /done TASK",
   "/expense PROJECT | AMOUNT CURRENCY | DESCRIPTION",
@@ -87,6 +122,8 @@ const help = [
 export async function telegramCommand(db: StudioDb, message: string) {
   if (message.length > 4000) throw new StudioInputError("Send a shorter message.");
   let input = message.trim();
+  if (input === "My tasks") input = "/tasks";
+  if (input === "Complete a task") input = "/complete";
   const persianDigits = "۰۱۲۳۴۵۶۷۸۹";
   input = input.replace(/[۰-۹]/g, (digit) => String(persianDigits.indexOf(digit)));
   const aliases: [RegExp, string][] = [
@@ -133,6 +170,55 @@ export async function telegramCommand(db: StudioDb, message: string) {
     return state.tasks.filter((task) => ids.has(task.project_id));
   };
   switch (command) {
+    case "tasks":
+    case "complete": {
+      const tasks = (await tasksFor())
+        .filter(openTask)
+        .sort(
+          (a, b) =>
+            (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.id.localeCompare(b.id),
+        );
+      if (!tasks.length) return { text: "You have no unfinished tasks." };
+      const size = 8;
+      const page = Math.min(
+        /^\d+$/.test(raw) ? Number(raw) : 0,
+        Math.ceil(tasks.length / size) - 1,
+      );
+      const start = page * size;
+      const visible = tasks.slice(start, start + size);
+      const buttons =
+        command === "complete"
+          ? visible.map((task, index) => [
+              completeButton(task.id, "Mark " + (start + index + 1) + " done"),
+            ])
+          : [[{ text: "Complete a task", callback_data: "complete:" + page }]];
+      const paging = [];
+      if (page > 0) paging.push({ text: "Previous", callback_data: command + ":" + (page - 1) });
+      if (start + size < tasks.length)
+        paging.push({ text: "Next", callback_data: command + ":" + (page + 1) });
+      if (paging.length) buttons.push(paging);
+      const projectNames = new Map(projects.map((project) => [project.id, project.name]));
+      return {
+        text: [
+          `${tasks.length} unfinished · ${start + 1}–${start + visible.length}`,
+          ...visible.map((task, index) => {
+            const detail = [
+              projectNames.get(task.project_id),
+              task.due_date,
+              task.kind === "client_request"
+                ? "Client request"
+                : task.status === "waiting"
+                  ? "Waiting"
+                  : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return `${start + index + 1}. ${task.name}\n${detail}`;
+          }),
+        ].join("\n\n"),
+        buttons,
+      };
+    }
     case "projects":
       return {
         text:
@@ -424,6 +510,8 @@ export async function receiveStudioTelegram(
       } else if (action === "cancel") {
         result(await table(db, "telegram_pending").delete().eq("id", uuid(id)));
         response = { text: "Confirmation cancelled." };
+      } else if (action === "tasks" || action === "complete") {
+        response = await telegramCommand(db, "/" + action + " " + (id ?? "0"));
       } else if (action === "today") {
         response = await telegramCommand(db, "/today");
       } else if (["done", "snooze"].includes(action) && id) {
@@ -434,7 +522,7 @@ export async function receiveStudioTelegram(
         const data = { project_id: task.project_id, id: task.id };
         if (action === "done") {
           await taskMutation(db, { ...data, status: "completed" }, "status");
-          response = { text: "Completed: " + task.name };
+          response = { text: "Completed: " + task.name, buttons: [[taskListButton]] };
         } else {
           const settings = await getSettings(db);
           const tomorrow = new Date(localDay(settings.timezone) + "T00:00:00Z");
@@ -476,7 +564,7 @@ export async function receiveStudioTelegram(
     await sendTelegram(token, "sendMessage", {
       chat_id: chatId,
       text: response.text.slice(0, 3900),
-      ...(response.buttons ? { reply_markup: { inline_keyboard: response.buttons } } : {}),
+      reply_markup: response.buttons ? { inline_keyboard: response.buttons } : botKeyboard,
     });
   }
 }
@@ -535,9 +623,7 @@ export async function sendStudioDigest(db: StudioDb, test = false) {
     state.taskError || "/today for all due and overdue tasks",
   ];
   const lead = overdue[0] ?? due[0] ?? high[0];
-  const buttons: { text: string; callback_data?: string; url?: string }[][] = [
-    [{ text: "Full task list", callback_data: "today" }],
-  ];
+  const buttons: { text: string; callback_data?: string; url?: string }[][] = [[taskListButton]];
   if (lead) {
     buttons.unshift([
       { text: "Complete: " + lead.name.slice(0, 25), callback_data: "done:" + lead.id },

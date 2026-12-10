@@ -88,6 +88,7 @@ export type TaskRecord = {
   id: string;
   project_id: string;
   parent_id: string | null;
+  kind?: "task" | "client_request";
   position: number;
   name: string;
   note: string;
@@ -163,7 +164,10 @@ export const activeProject = (project: Project) =>
   !["Delivered", "Archived"].includes(project.status);
 
 export function nextAction(project: Project, tasks: Task[]) {
-  const open = tasks.filter((task) => task.project_id === project.id && task.status === "open");
+  const open = tasks.filter(
+    (task) =>
+      task.project_id === project.id && task.status === "open" && task.kind !== "client_request",
+  );
   open.sort(
     (a, b) =>
       (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") ||

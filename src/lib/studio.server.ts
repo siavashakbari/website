@@ -200,16 +200,19 @@ export async function studioData(
   db: StudioDb,
   section: string,
   projectId?: string,
+  { includeUnlinkedInvoices = false } = {},
 ): Promise<StudioData> {
   const [projects, clients, templates, settings, inbox, entries, transactions, digests, activity] =
     await Promise.all([
       studioRows<Project>(db, "projects"),
       studioRows<Client>(db, "clients"),
-      section === "projects" || section === "settings" ? studioRows<Template>(db, "templates") : [],
+      ["clients", "projects", "settings"].includes(section)
+        ? studioRows<Template>(db, "templates")
+        : [],
       getSettings(db),
       section === "inbox" ? studioRows<InboxItem>(db, "inbox") : [],
       projectId ? studioRows<Entry>(db, "entries", uuid(projectId)) : [],
-      ["overview", "finance", "projects"].includes(section)
+      section === "overview" || section === "finance" || projectId
         ? studioRows<Transaction>(db, "transactions", projectId)
         : [],
       section === "settings" ? studioRows<{ id: string; status: string }>(db, "daily_digests") : [],
@@ -223,11 +226,15 @@ export async function studioData(
         : [],
     ]);
   const [invoiceState, taskState] = await Promise.all([
-    ["overview", "finance", "projects"].includes(section)
+    section === "overview" || section === "finance" || projectId
       ? invoiceSummaries(db, transactions, localDay(settings.timezone))
           .then((invoices) => ({
             invoices: projectId
-              ? invoices.filter((invoice) => invoice.project_id === projectId)
+              ? invoices.filter(
+                  (invoice) =>
+                    invoice.project_id === projectId ||
+                    (includeUnlinkedInvoices && !invoice.project_id),
+                )
               : invoices,
             invoiceError: "",
           }))
@@ -266,23 +273,34 @@ export async function taskMutation(
       .filter(Boolean)
       .map((name) => field(name, "subtask", 240, true));
     if (children.length > 30) throw new StudioInputError("Add at most 30 subtasks.");
-    const response = await db.rpc("studio_create_task", {
-      target_project: projectId,
-      task_name: field(data.name, "task name", 240, true),
-      task_note: field(data.note, "task description", 8000),
-      task_due_date: date(data.due_date),
-      task_priority: choice(data.priority, priorities, "priority"),
-      task_status: choice(data.status ?? "open", taskStatuses, "task status"),
-      child_names: children,
-      capture_id: captureId ?? null,
-    });
+    const dueDate = date(data.due_date);
+    const kind = choice(data.kind ?? "task", ["task", "client_request"], "task type");
+    const response = await db.rpc(
+      kind === "client_request" ? "studio_create_client_request" : "studio_create_task",
+      {
+        target_project: projectId,
+        task_name: field(data.name, "task name", 240, true),
+        task_note: field(data.note, "task description", 8000),
+        task_due_date: dueDate,
+        task_priority: choice(data.priority, priorities, "priority"),
+        task_status: choice(data.status ?? "open", taskStatuses, "task status"),
+        child_names: children,
+        capture_id: captureId ?? null,
+      },
+    );
     if (response.error?.message === "studio_task_project_unavailable") {
       throw new StudioInputError("Choose an existing project that is not archived.");
     }
     if (response.error?.message === "studio_task_capture_processed") {
       throw new StudioInputError("This capture is already processed.");
     }
-    return { id: result<string>(response), name: String(data.name).trim() };
+    return {
+      id: result<string>(response),
+      name: String(data.name).trim(),
+      project_id: projectId,
+      due_date: dueDate,
+      kind,
+    };
   }
 
   const taskId = uuid(data.id);
@@ -459,22 +477,39 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
       if (row.invoice_id && status === "Recorded") await validatePayment(db, { ...row, status });
       return save<Transaction>(db, "transactions", { status }, id);
     }
+    case "invoice-attach":
+    case "invoice-update":
     case "invoice-link": {
       const id = field(data.invoice_id, "invoice ID", 128, true);
       const archive = await readInvoiceArchive();
       if (!archive?.data.invoices.some((invoice) => invoice.id === id))
         throw new StudioInputError("Invoice was not found.");
-      return result(
-        await table(db, "invoice_links")
-          .upsert({
-            invoice_id: id,
-            project_id: uuid(data.project_id),
-            status: choice(data.status, ["Draft", "Sent", "Cancelled"], "invoice status"),
-            due_date: date(data.due_date),
-          })
-          .select()
-          .single(),
-      );
+      const row = {
+        invoice_id: id,
+        project_id: uuid(data.project_id),
+        status: choice(data.status, ["Draft", "Sent", "Cancelled"], "invoice status"),
+        due_date: date(data.due_date),
+      };
+      const links = table(db, "invoice_links");
+      if (action === "invoice-update") {
+        const updated = result(
+          await links
+            .update({ status: row.status, due_date: row.due_date })
+            .eq("invoice_id", id)
+            .eq("project_id", row.project_id)
+            .select()
+            .maybeSingle(),
+        );
+        if (!updated)
+          throw new StudioInputError("This invoice is no longer linked to this project.");
+        return updated;
+      }
+      const saved = await (action === "invoice-attach" ? links.insert(row) : links.upsert(row))
+        .select()
+        .single();
+      if (saved.error?.code === "23505" && action === "invoice-attach")
+        throw new StudioInputError("This invoice is already linked to a project.");
+      return result(saved);
     }
     case "settings": {
       const timezone = field(data.timezone, "timezone", 96, true);

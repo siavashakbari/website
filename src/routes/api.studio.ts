@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireVaultAdmin } from "@/lib/vault-auth.server";
 import { csv, studioBackup, studioExport } from "@/lib/studio-export.server";
-import type { Entry } from "@/lib/studio-model";
+import type { Entry, TaskRecord } from "@/lib/studio-model";
 import {
   readStudioAsset,
   result,
@@ -12,7 +12,7 @@ import {
   table,
   takeRateLimit,
 } from "@/lib/studio.server";
-import { sendStudioDigest } from "@/lib/studio-telegram.server";
+import { notifyStudioTask, sendStudioDigest } from "@/lib/studio-telegram.server";
 import { choice, StudioInputError, uuid } from "@/lib/studio-validation";
 
 const headers = {
@@ -94,7 +94,9 @@ export const Route = createFileRoute("/api/studio")({
           }
           if (search.has("csv")) {
             const kind = choice(search.get("csv"), ["invoices", "transactions"], "CSV report");
-            const data = await studioData(db, "finance");
+            const project = search.get("project");
+            const projectId = project ? uuid(project) : undefined;
+            const data = await studioData(db, "finance", projectId);
             if (kind === "invoices" && data.invoiceError)
               return json({ error: data.invoiceError }, 503);
             const rows =
@@ -163,7 +165,11 @@ export const Route = createFileRoute("/api/studio")({
             "section",
           );
           const project = search.get("project");
-          return json(await studioData(db, section, project ? uuid(project) : undefined));
+          return json(
+            await studioData(db, section, project ? uuid(project) : undefined, {
+              includeUnlinkedInvoices: section === "projects" && Boolean(project),
+            }),
+          );
         }),
       POST: ({ request }) =>
         authorized(request, async () => {
@@ -191,7 +197,20 @@ export const Route = createFileRoute("/api/studio")({
             return json({ error: "Invalid Studio request." }, 400);
           if (data.action === "digest-test") return json(await sendStudioDigest(db, true));
           if (data.action === "digest-retry") return json(await sendStudioDigest(db));
-          return json(await studioWrite(db, data.action, data));
+          const saved = await studioWrite(db, data.action, data);
+          if (
+            data.action === "task-create" ||
+            (data.action === "inbox-convert" && data.kind === "task")
+          ) {
+            const task = saved as TaskRecord;
+            try {
+              await notifyStudioTask(db, task);
+              return json({ ...task, telegramDelivered: true });
+            } catch {
+              return json({ ...task, telegramDelivered: false });
+            }
+          }
+          return json(saved);
         }),
     },
   },

@@ -2,7 +2,7 @@
 
 ## Routes and data
 
-The Vault uses the existing single-owner Supabase login. The Website navigation contains Blog, Pages, Site Content, and Media. Studio contains Overview, Projects, Tasks, Finance, Clients, Inbox, and Settings. Finance links to the existing invoice editor and lists invoices and transactions. Both older invoice URLs redirect to the Finance invoice manager.
+The Vault uses the existing single-owner Supabase login. Studio opens in Clients. Each client profile lists its projects and has a New project form. Inside a project, use Tasks for work and steps, Client requests for things you need from the client, Timeline for milestones and time logs, and Invoices & payments for linked invoices and transactions. The Invoice generator is available directly from Studio navigation and can save standalone invoices. Use Link an existing invoice inside a project when the invoice belongs to that project.
 
 Studio metadata is stored in separate Supabase tables. Supabase RLS and grants block direct access from public and ordinary authenticated roles. The Vercel API validates the owner claim before using its server-only database key. Studio project IDs have no relationship to portfolio project IDs. Private Blob contains Studio files and moodboard images below `vault/studio/`. The reference board uses captions, numeric ordering, and image previews. Uploads are capped at 3 MB. Internal exports embed up to 16 images and 8 MB of source image bytes per project.
 
@@ -12,11 +12,12 @@ The moodboard uses the existing Vercel storage within its quota. Tornado would r
 
 ## Configuration
 
-Apply the versioned `20261208…` Studio migrations to a staging copy first. Existing Studio databases need `20261208000400_studio_tasks.sql` before using the new task controls. Configure `SUPABASE_SERVICE_ROLE_KEY` server-side and retain existing Supabase client configuration and Vercel private Blob credentials. Restrict Supabase registrations and keep the existing owner claim managed by Supabase. Sign-in uses Supabase Auth's login throttling. Studio writes and authorized Telegram updates additionally have database-backed rate limits. Vercel's existing HTTPS termination handles browser traffic.
+Apply the versioned Studio migrations to a staging copy first. Apply `20261210000100_studio_client_requests.sql` before deploying Client requests to an existing Studio database. Configure `SUPABASE_SERVICE_ROLE_KEY` server-side and retain existing Supabase client configuration and Vercel private Blob credentials. Restrict Supabase registrations and keep the existing owner claim managed by Supabase. Sign-in uses Supabase Auth's login throttling. Studio writes and authorized Telegram updates additionally have database-backed rate limits. Vercel's existing HTTPS termination handles browser traffic.
 
 Optional environment variables are listed in [the environment template](../.env.example).
 
 - Telegram uses `STUDIO_TELEGRAM_BOT_TOKEN`, `STUDIO_TELEGRAM_USER_ID`, `STUDIO_TELEGRAM_CHAT_ID`, and `STUDIO_TELEGRAM_WEBHOOK_SECRET`. Register `https://YOUR-ORIGIN/api/studio-telegram` with Bot API `setWebhook`, setting `secret_token` to the configured webhook secret and `allowed_updates` to `["message","callback_query"]`. Use a dedicated bot and private owner chat. Set `STUDIO_SITE_URL` to the HTTPS site, and `STUDIO_EXPORT_SECRET` to a random secret of at least 32 characters for expiring fallback downloads. The contact-form Telegram sender is separate. [Telegram webhook setup](https://core.telegram.org/bots/api#setwebhook)
+- Send `/start` in the private bot chat to show **My tasks** and **Complete a task**. Website task creation and Inbox-to-task conversion attempt immediate delivery with a **Mark done** button. If delivery cannot be confirmed, Studio still saves the task. Existing unfinished tasks are available through **My tasks**.
 - For the daily briefing, save the local time and IANA zone in Studio Settings, then set `STUDIO_DIGEST_CRON` to the displayed UTC expression and redeploy. `CRON_SECRET` protects the endpoint. Update the UTC expression if a timezone's offset changes. The Vercel Hobby schedule may run within the scheduled hour. A failed delivery can be retried from Settings. If a delivery is marked `sending` after an invocation timed out, or `uncertain`, check the Telegram chat and invocation logs before resetting that day's row to `failed`. The database claim prevents concurrent delivery. [Vercel Cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
 
 ## Invoice archive cutover

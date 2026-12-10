@@ -14,7 +14,6 @@ import {
   Key,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
-import { studioSections } from "@/lib/studio-model";
 
 export const Route = createFileRoute("/vault")({
   component: VaultLayout,
@@ -204,7 +203,7 @@ function VaultLayout() {
             </Link>
             <nav aria-label="Workspaces" className="flex gap-1">
               <Link to="/vault/pages" aria-current={!isStudio ? "page" : undefined} className={navLink}>Website</Link>
-              <Link to="/vault/studio/$section" params={{ section: "overview" }}
+              <Link to="/vault/studio/$section" params={{ section: "clients" }}
                 aria-current={isStudio ? "page" : undefined} className={navLink}>Studio</Link>
             </nav>
           </div>
@@ -221,12 +220,18 @@ function VaultLayout() {
         </div>
         <nav aria-label={isStudio ? "Studio navigation" : "Website navigation"}
           className="mx-auto flex max-w-7xl flex-wrap gap-1 border-t border-white/5 px-4 py-2 sm:px-6">
-          {isStudio ? studioSections.map(([section, label]) => (
+          {isStudio ? <>
+            {[["clients", "Clients"], ["projects", "Projects"], ["inbox", "Inbox"], ["settings", "Settings"]].map(([section, label]) => (
             <Link key={section} to="/vault/studio/$section" params={{ section }} className={navLink}
               aria-current={pathname.startsWith("/vault/studio/" + section) || (section === "finance" && pathname === "/vault/invoices") ? "page" : undefined}>
               {label}
             </Link>
-          )) : websiteTabs.map(({ path, label, icon: Icon }) => (
+          ))}
+            <Link to="/vault/studio/finance/invoices" className={navLink}
+              aria-current={pathname === "/vault/studio/finance/invoices" ? "page" : undefined}>
+              Invoice generator
+            </Link>
+          </> : websiteTabs.map(({ path, label, icon: Icon }) => (
             <Link key={path} to={path} className={navLink} aria-current={pathname === path ? "page" : undefined}>
               <Icon aria-hidden="true" className="size-4" /> {label}
             </Link>

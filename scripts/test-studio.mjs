@@ -120,14 +120,15 @@ test(
         "create role anon; create role authenticated; create role service_role bypassrls;",
       );
       for (const name of [
-        "000100_studio",
-        "000200_studio_capture",
-        "000300_studio_invoice_archive",
-        "000400_studio_tasks",
+        "20261208000100_studio",
+        "20261208000200_studio_capture",
+        "20261208000300_studio_invoice_archive",
+        "20261208000400_studio_tasks",
+        "20261210000100_studio_client_requests",
       ]) {
         await target.exec(
           await readFile(
-            new URL("../supabase/migrations/20261208" + name + ".sql", import.meta.url),
+            new URL("../supabase/migrations/" + name + ".sql", import.meta.url),
             "utf8",
           ),
         );
@@ -224,6 +225,21 @@ test(
       assert.equal(
         (await db.query("select status from studio_tasks where id=$1", [task])).rows[0].status,
         "waiting",
+      );
+      const requestSql =
+        "select studio_create_client_request($1,'Send logo','SVG preferred',null,'medium','waiting','{}',null) as id";
+      await db.exec("reset role; set role authenticated");
+      await assert.rejects(() => db.query(requestSql, [project]), /permission denied/);
+      await db.exec("reset role; set role service_role");
+      const [{ id: request }] = (await db.query(requestSql, [project])).rows;
+      assert.deepEqual(
+        (
+          await db.query(
+            "update studio_tasks set status = 'completed' where id = $1 returning kind,status",
+            [request],
+          )
+        ).rows,
+        [{ kind: "client_request", status: "completed" }],
       );
       await db.query("update studio_projects set status='Archived' where id=$1", [project]);
       await assert.rejects(

@@ -10,13 +10,14 @@ export async function sendTelegram<T extends TelegramResult>(
   method: "sendMessage" | "sendPhoto" | "sendMediaGroup" | "sendDocument",
   payload: Record<string, unknown> | FormData,
   fetcher: typeof fetch = fetch,
+  timeoutMs = 45_000,
 ): Promise<T> {
   const response = await fetcher(`https://api.telegram.org/bot${token}/${method}`, {
     method: "POST",
     ...(payload instanceof FormData
       ? { body: payload }
       : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   let body: { ok?: boolean; result?: T; description?: string };
   try {
