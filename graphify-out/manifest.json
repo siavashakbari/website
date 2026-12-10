@@ -429,9 +429,9 @@
     "semantic_hash": "84a330804171d3114d4804582a4d6c64"
   },
   "src/lib/cloud-storage.ts": {
-    "mtime": 1796915567.7441785,
-    "seen": 1796915706.610045,
-    "ast_hash": "979d947376bf0a03fae660e1cac9f232",
+    "mtime": 1796927690.85516,
+    "seen": 1796927732.5595818,
+    "ast_hash": "977377e5d5454a9980169cc52d764f59",
     "semantic_hash": ""
   },
   "src/lib/error-capture.ts": {
@@ -711,9 +711,9 @@
     "semantic_hash": ""
   },
   "src/routes/api.blob-upload.ts": {
-    "mtime": 1796915567.7633789,
-    "seen": 1796915706.6100984,
-    "ast_hash": "d7d4644850b57e85ee317846148b660d",
+    "mtime": 1796927690.8694396,
+    "seen": 1796927732.5596354,
+    "ast_hash": "737a471330abaf9921769fa30e513248",
     "semantic_hash": ""
   },
   "src/routes/api.brand-discovery.ts": {

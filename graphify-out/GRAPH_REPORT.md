@@ -1,7 +1,7 @@
 # Graph Report - Creative Showcase Studio  (2026-12-10)
 
 ## Corpus Check
-- 189 files · ~245,691 words
+- 189 files · ~245,669 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 20 file(s) not represented in the graph (top: .ttf 9, (none) 4, .woff2 3)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `755e0b10`
+- Built from commit: `421b77d2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

@@ -1,4 +1,4 @@
-﻿import { upload, uploadPresigned } from "@vercel/blob/client";
+﻿import { uploadPresigned } from "@vercel/blob/client";
 import { requireVaultToken } from "./supabase-client";
 
 function sanitizeFileName(name: string): string {
@@ -54,25 +54,27 @@ export async function uploadToCloudStorage(
   const uploadOptions = {
     access: "private" as const,
     contentType,
-    multipart: blob.size > 8 * 1024 * 1024,
+    // Below 100 MB, transfer the file directly without a multipart session.
+    multipart: blob.size > 100_000_000,
     handleUploadUrl: "/api/blob-upload",
     onUploadProgress: ({ percentage }: { percentage: number }) => {
       progress = Math.max(progress, Math.min(99, Math.round(percentage)));
       options.onProgress?.(progress);
     },
   };
-  const send = async (sendUpload: typeof upload) =>
-    sendUpload(pathname, body, {
+  const send = async () =>
+    uploadPresigned(pathname, body, {
       ...uploadOptions,
       headers: { authorization: "Bearer " + (await requireVaultToken()) },
     });
   let uploaded;
   try {
-    uploaded = await send(upload);
+    uploaded = await send();
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    if (!/access denied|token.*expired|retrieve the client token/i.test(message)) throw error;
-    uploaded = await send(uploadPresigned);
+    if (!/access denied|token.*expired|failed to retrieve the presigned url/i.test(message))
+      throw error;
+    uploaded = await send();
   }
   options.onProgress?.(100);
   return {
