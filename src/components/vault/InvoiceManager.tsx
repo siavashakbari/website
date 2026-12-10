@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
+import { trashButton } from "./StudioFields";
 import {
   Download,
   Plus,
@@ -477,8 +478,9 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
                     <button
                       type="button"
                       onClick={() => handleRemoveItem(item.id)}
-                      className="text-neutral-500 hover:text-red-400 p-1 cursor-pointer"
-                      title="Remove row"
+                      className={trashButton}
+                      aria-label={`Delete line item ${idx + 1}`}
+                      title="Delete line item"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>

@@ -4,6 +4,8 @@ import {
   priorities,
   localDay,
   flowDetails,
+  flowStatusColor,
+  layoutFlow,
   projectFlowItems,
   type FlowRecord,
   type Priority,
@@ -63,7 +65,6 @@ export function ProjectFlow({
     .slice(0, 3);
   const selected = items.get(selection);
   const parent = selected?.id ?? root;
-  const children = new Map<string, Item[]>();
   const draft: Item = {
     id: "draft",
     label: "New node",
@@ -72,32 +73,15 @@ export function ProjectFlow({
     priority: "medium",
   };
   const visible = adding ? new Map([...items, [draft.id, draft] as const]) : items;
-  for (const item of visible.values()) {
-    const key = items.has(item.parent) ? item.parent : root;
-    const group = children.get(key) ?? [];
-    group.push(item);
-    children.set(key, group);
-  }
-  for (const group of children.values())
-    group.sort(
-      (a, b) =>
-        priorities.indexOf(b.priority) - priorities.indexOf(a.priority) ||
-        a.label.localeCompare(b.label),
-    );
-  const cards = [{ id: root, x: 16 - column, y: 16 }];
-  const counts: number[] = [];
-  for (let i = 0; i < cards.length; i++) {
-    const card = cards[i];
-    const depth = (card.x - 16) / column + 1;
-    for (const child of children.get(card.id) ?? []) {
-      const index = counts[depth] ?? 0;
-      cards.push({ id: child.id, x: 16 + depth * column, y: 16 + index * row });
-      counts[depth] = index + 1;
-    }
-  }
+  const layout = layoutFlow(visible);
+  const cards = layout.cards.map((card) => ({
+    ...card,
+    x: 16 + card.column * column,
+    y: 16 + card.row * row,
+  }));
   const positions = new Map(cards.map((card) => [card.id, card]));
   const descendants = new Set([parent]);
-  for (const card of cards.slice(1))
+  for (const card of cards)
     if (descendants.has(visible.get(card.id)!.parent)) descendants.add(card.id);
   async function saveLink(parentId: string, priority = selected?.priority) {
     if (!selected || !priority) return false;
@@ -217,11 +201,11 @@ export function ProjectFlow({
       )}
       <div className="grid min-w-0 xl:grid-cols-[minmax(0,1fr)_16rem]">
         <FlowViewport
-          width={32 + Math.max(0, counts.length - 1) * column + cardWidth}
-          height={32 + Math.max(1, ...counts) * row}
+          width={32 + (layout.columns - 1) * column + cardWidth}
+          height={32 + layout.rows * row}
         >
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full">
-            {cards.slice(1).map((card) => {
+            {cards.map((card) => {
               const linked = visible.get(card.id)!.parent;
               if (!linked) return null;
               const from = positions.get(linked);
@@ -254,7 +238,7 @@ export function ProjectFlow({
               Add your first node
             </button>
           )}
-          {cards.slice(1).map((card) => {
+          {cards.map((card) => {
             const item = visible.get(card.id);
             const info = details.get(card.id);
             return (
@@ -265,7 +249,13 @@ export function ProjectFlow({
                 aria-pressed={(adding ? draftParent : parent) === card.id}
                 onClick={() => select(card.id)}
                 className="absolute flex flex-col justify-center rounded-lg border border-white/20 bg-[#171717] px-3 text-left hover:border-white/50 aria-pressed:border-[#2CE3C0] focus-visible:outline-[#2CE3C0]"
-                style={{ left: card.x, top: card.y, width: cardWidth, height: cardHeight }}
+                style={{
+                  left: card.x,
+                  top: card.y,
+                  width: cardWidth,
+                  height: cardHeight,
+                  boxShadow: "inset 4px 0 " + flowStatusColor(item?.record),
+                }}
               >
                 <span className="flex items-center gap-2 text-xs capitalize text-neutral-400">
                   {item?.type ?? "Project"}
@@ -291,9 +281,16 @@ export function ProjectFlow({
                 {info?.amount && (
                   <span className="truncate text-xs text-neutral-300">{info.amount}</span>
                 )}
-                {item?.task?.note && (
+                {(item?.task?.note ||
+                  (item?.record && "description" in item.record && item.record.description) ||
+                  (item?.record && "issued" in item.record && item.record.details?.notes)) && (
                   <span className="line-clamp-2 break-words text-xs text-neutral-400">
-                    {item.task.note}
+                    {item.task?.note ||
+                      (item.record && "description" in item.record
+                        ? item.record.description
+                        : item.record && "issued" in item.record
+                          ? item.record.details?.notes
+                          : "")}
                   </span>
                 )}
                 {item?.record &&
@@ -352,6 +349,7 @@ export function ProjectFlow({
                   ]}
                 />
                 <Field name="name" label="Name" required />
+                <Field name="description" label="Description" multiline />
                 <Field name="priority" label="Priority" options={priorities} value="medium" />
                 <Field name="date" label="Date" type="date" />
               </Editor>

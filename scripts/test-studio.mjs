@@ -126,6 +126,7 @@ test(
         "20261208000400_studio_tasks",
         "20261210000100_studio_client_requests",
         "20261210000200_studio_flow",
+        "20261210000300_studio_flow_descriptions",
       ]) {
         await target.exec(
           await readFile(
@@ -317,16 +318,25 @@ test(
       );
       await db.query("update studio_projects set status='In progress' where id=$1", [project]);
       const [{ id: note }] = (
-        await db.query("select studio_add_node($1,null,'note','Layout','high',null) as id", [
-          project,
-        ])
+        await db.query(
+          "select studio_add_described_node($1,null,'note','Layout','high',null,$2) as id",
+          [project, "Reference layout with wider margins"],
+        )
       ).rows;
       const [{ id: child }] = (
-        await db.query("select studio_add_node($1,$2,'task','Review layout','medium',null) as id", [
-          project,
-          "entry:" + note,
-        ])
+        await db.query(
+          "select studio_add_described_node($1,$2,'task','Review layout','medium',null,$3) as id",
+          [project, "entry:" + note, "Review typography before handoff"],
+        )
       ).rows;
+      assert.equal(
+        (await db.query("select body from studio_entries where id=$1", [note])).rows[0].body,
+        "Reference layout with wider margins",
+      );
+      assert.equal(
+        (await db.query("select note from studio_tasks where id=$1", [child])).rows[0].note,
+        "Review typography before handoff",
+      );
       await assert.rejects(
         () =>
           db.query("select studio_connect_node($1,$2,$3,'low')", [

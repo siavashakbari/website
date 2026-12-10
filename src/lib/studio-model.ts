@@ -326,6 +326,47 @@ export type ProjectFlowItem = {
   task?: TaskRecord;
   record: FlowRecord;
 };
+
+export function flowStatusColor(record?: FlowRecord) {
+  const status = record && "status" in record ? record.status : "";
+  if (["completed", "Recorded", "Paid"].includes(status)) return "#22c55e";
+  if (["waiting", "Expected", "Sent", "Partially paid", "Cancelled"].includes(status))
+    return "#808080";
+  return "#ef4444";
+}
+
+export function layoutFlow<T extends Pick<ProjectFlowItem, "id" | "parent" | "label" | "priority">>(
+  items: ReadonlyMap<string, T>,
+) {
+  const children = new Map<string, T[]>();
+  for (const item of items.values()) {
+    const parent = items.has(item.parent) ? item.parent : "";
+    const group = children.get(parent) ?? [];
+    group.push(item);
+    children.set(parent, group);
+  }
+  for (const group of children.values())
+    group.sort(
+      (a, b) =>
+        priorities.indexOf(b.priority) - priorities.indexOf(a.priority) ||
+        a.label.localeCompare(b.label),
+    );
+  const queue = [{ id: "", column: -1, row: 0 }];
+  const counts: number[] = [];
+  for (const card of queue) {
+    const column = card.column + 1;
+    for (const child of children.get(card.id) ?? []) {
+      const row = counts[column] ?? 0;
+      queue.push({ id: child.id, column, row });
+      counts[column] = row + 1;
+    }
+  }
+  return {
+    cards: queue.slice(1),
+    columns: Math.max(1, counts.length),
+    rows: Math.max(1, ...counts),
+  };
+}
 export function projectFlowItems(project: Project, data: StudioData) {
   const items = new Map<string, ProjectFlowItem>();
   const metadata = new Map(data.flow.map((node) => [node.id, node]));

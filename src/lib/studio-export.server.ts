@@ -6,12 +6,12 @@ import {
   financeTotals,
   flowDetails,
   localDay,
-  priorities,
+  layoutFlow,
+  flowStatusColor,
   projectFlowItems,
   taskStatusLabels,
   nextAction,
   openTask,
-  type ProjectFlowItem,
   type Project,
   type StudioData,
 } from "./studio-model";
@@ -37,14 +37,6 @@ type Snapshot = { title: string; type: string; bytes: Uint8Array };
 export type ExportFormat = "html" | "pdf";
 export type ExportMode = "internal" | "client";
 
-type PlannerRow = {
-  number: number;
-  depth: number;
-  title: string;
-  meta: string;
-  parent?: { number: number; title: string };
-};
-
 export function projectPlanner(project: Project, data: StudioData, mode: ExportMode) {
   const items = projectFlowItems(project, data);
   if (mode === "client") {
@@ -52,52 +44,175 @@ export function projectPlanner(project: Project, data: StudioData, mode: ExportM
       if (!item.task && item.type !== "milestone") items.delete(id);
     }
   }
-  const groups = new Map<string, ProjectFlowItem[]>();
-  for (const item of items.values()) {
-    const parentId = items.has(item.parent) ? item.parent : "";
-    const group = groups.get(parentId) ?? [];
-    group.push(item);
-    groups.set(parentId, group);
+  const layout = layoutFlow(items);
+  return {
+    ...layout,
+    cards: layout.cards.map((position) => {
+      const item = items.get(position.id)!;
+      const details = flowDetails(item.record, data.invoices);
+      const description = details.facts.find(([label]) =>
+        ["Description", "Details", "Notes"].includes(String(label)),
+      )?.[1];
+      return {
+        ...position,
+        parent: item.parent,
+        title: item.label,
+        color: flowStatusColor(item.record),
+        meta: [
+          item.type[0].toUpperCase() + item.type.slice(1),
+          details.status,
+          ...details.timing,
+          mode === "internal" && details.amount,
+        ]
+          .filter(Boolean)
+          .join(" | "),
+        description: mode === "internal" && typeof description === "string" ? description : "",
+      };
+    }),
+  };
+}
+
+type Diagram = ReturnType<typeof projectPlanner>;
+
+function flowHtml(diagram: Diagram) {
+  if (!diagram.cards.length)
+    return "<section><h2>Project flow</h2><p>No items in this flow yet.</p></section>";
+  const width = 216,
+    height = 134,
+    stepX = 268,
+    stepY = 154,
+    padding = 16;
+  const cards = diagram.cards.map((card, index) => ({
+    ...card,
+    index,
+    x: padding + card.column * stepX,
+    y: padding + card.row * stepY,
+  }));
+  const positions = new Map(cards.map((card) => [card.id, card]));
+  const canvasWidth = padding * 2 + (diagram.columns - 1) * stepX + width;
+  const canvasHeight = padding * 2 + (diagram.rows - 1) * stepY + height;
+  const paths = cards
+    .map((card) => {
+      const parent = positions.get(card.parent);
+      if (!parent) return "";
+      const x0 = parent.x + width,
+        y0 = parent.y + height / 2,
+        y1 = card.y + height / 2,
+        mid = (x0 + card.x) / 2;
+      return `<path d="M${x0} ${y0} C${mid} ${y0},${mid} ${y1},${card.x} ${y1}"/>`;
+    })
+    .join("");
+  const nodes = cards
+    .map((card) => {
+      const parent = positions.get(card.parent);
+      return `<article id="node-${card.index}" class="flow-node" style="left:${card.x}px;top:${card.y}px;width:${width}px;height:${height}px;border-left-color:${card.color}"><h3 dir="auto">${escapeHtml(card.title)}</h3><p dir="auto">${escapeHtml(card.meta)}</p>${card.description ? '<p dir="auto" class="node-description">' + escapeHtml(card.description) + "</p>" : ""}${parent ? '<a href="#node-' + parent.index + '">Connected to ' + escapeHtml(parent.title) + "</a>" : ""}</article>`;
+    })
+    .join("");
+  return `<section class="flow"><h2>Project flow</h2><div class="flow-scroll" role="region" aria-label="Project flow diagram" tabindex="0"><div class="flow-canvas" style="width:${canvasWidth}px;height:${canvasHeight}px"><svg aria-hidden="true" width="${canvasWidth}" height="${canvasHeight}" fill="none" stroke="#648681" stroke-width="1.5">${paths}</svg>${nodes}</div></div></section>`;
+}
+
+function flowPdf(doc: jsPDF, diagram: Diagram, name: string, title: string, timestamp: string) {
+  const columnsPerPage = 3,
+    rowsPerPage = 4;
+  const width = 79,
+    height = 34,
+    stepX = 92,
+    stepY = 39;
+  const tileKey = (column: number, row: number) =>
+    Math.floor(row / rowsPerPage) * Math.ceil(diagram.columns / columnsPerPage) +
+    Math.floor(column / columnsPerPage);
+  const groups = new Map<number, Diagram["cards"]>();
+  for (const card of diagram.cards) {
+    const key = tileKey(card.column, card.row);
+    const group = groups.get(key) ?? [];
+    group.push(card);
+    groups.set(key, group);
   }
-  for (const group of groups.values()) {
-    group.sort(
-      (a, b) =>
-        priorities.indexOf(b.priority) - priorities.indexOf(a.priority) ||
-        a.label.localeCompare(b.label),
-    );
+  const sections = [...groups.keys()].sort((a, b) => a - b);
+  if (!sections.length) sections.push(0);
+  const pages = new Map(sections.map((key, index) => [key, index + 1]));
+  const cards = new Map(
+    diagram.cards.map((card) => [
+      card.id,
+      {
+        ...card,
+        x: 17 + (card.column % columnsPerPage) * stepX,
+        y: 38 + (card.row % rowsPerPage) * stepY,
+        page: pages.get(tileKey(card.column, card.row))!,
+      },
+    ]),
+  );
+  const destinations = new Map<string, Set<number>>();
+  for (const card of cards.values()) {
+    const parent = cards.get(card.parent);
+    if (!parent || parent.page === card.page) continue;
+    const targets = destinations.get(parent.id) ?? new Set<number>();
+    targets.add(card.page);
+    destinations.set(parent.id, targets);
   }
-  const rows: PlannerRow[] = [];
-  const pending = [...(groups.get("") ?? [])]
-    .reverse()
-    .map((item) => ({ item, depth: 0, parent: undefined as PlannerRow["parent"] }));
-  while (pending.length) {
-    const { item, depth, parent } = pending.pop()!;
-    const details = flowDetails(item.record, data.invoices);
-    const row = {
-      number: rows.length + 1,
-      depth,
-      title: item.label,
-      meta: [
-        item.type[0].toUpperCase() + item.type.slice(1),
-        details.status,
-        ...details.timing,
-        mode === "internal" && details.amount,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      parent,
-    };
-    rows.push(row);
-    const children = groups.get(item.id) ?? [];
-    for (let index = children.length - 1; index >= 0; index--) {
-      pending.push({
-        item: children[index],
-        depth: depth + 1,
-        parent: { number: row.number, title: row.title },
-      });
+  function text(
+    value: string,
+    x: number,
+    y: number,
+    size: number,
+    maxWidth: number,
+    lines: number,
+  ) {
+    doc.setFontSize(size);
+    const wrapped: string[] = doc.splitTextToSize(value, maxWidth);
+    const display = wrapped.slice(0, lines);
+    if (wrapped.length > lines) {
+      let last = display[lines - 1];
+      while (last && doc.getTextWidth(last + "...") > maxWidth) last = last.slice(0, -1);
+      display[lines - 1] = last + "...";
     }
+    doc.text(display, x, y);
   }
-  return rows;
+  sections.forEach((key, index) => {
+    if (index > 0) doc.addPage("a4", "landscape");
+    text(name, 17, 17, 19, 260, 1);
+    text(title + " | " + timestamp, 17, 25, 11, 260, 1);
+    const group = groups.get(key) ?? [];
+    if (!group.length) text("No items in this flow yet.", 17, 45, 11, 260, 1);
+    doc.setDrawColor("#648681");
+    doc.setLineWidth(0.45);
+    for (const item of group) {
+      const card = cards.get(item.id)!;
+      const parent = cards.get(card.parent);
+      if (parent?.page !== card.page) continue;
+      const x = parent.x + width,
+        y = parent.y + height / 2,
+        mid = (x + card.x) / 2,
+        end = card.y + height / 2;
+      doc.lines(
+        [
+          [mid - x, 0],
+          [0, end - y],
+          [card.x - mid, 0],
+        ],
+        x,
+        y,
+      );
+    }
+    for (const item of group) {
+      const card = cards.get(item.id)!;
+      doc.setFillColor("#f4f7f6");
+      doc.setDrawColor("#bccac7");
+      doc.roundedRect(card.x, card.y, width, height, 2, 2, "FD");
+      doc.setFillColor(card.color);
+      doc.rect(card.x, card.y + 1, 1.3, height - 2, "F");
+      text(card.title, card.x + 4, card.y + 6, 10, width - 8, 2);
+      text(card.meta, card.x + 4, card.y + 15, 8, width - 8, 2);
+      if (card.description) text(card.description, card.x + 4, card.y + 23, 8, width - 8, 2);
+      const parent = cards.get(card.parent);
+      const links: string[] = [];
+      if (parent && parent.page !== card.page)
+        links.push("From p. " + parent.page + ": " + parent.title);
+      const targets = destinations.get(card.id);
+      if (targets) links.push("To p. " + [...targets].sort((a, b) => a - b).join(", "));
+      if (links.length) text(links.join(" | "), card.x + 4, card.y + 31, 8, width - 8, 1);
+    }
+  });
 }
 
 async function flowReport(db: StudioDb, id: string, mode: ExportMode) {
@@ -123,7 +238,7 @@ async function flowReport(db: StudioDb, id: string, mode: ExportMode) {
     sections,
     images: [],
     timestamp: localDay(data.settings.timezone),
-    rows: projectPlanner(project, data, mode),
+    diagram: projectPlanner(project, data, mode),
   };
 }
 
@@ -284,15 +399,15 @@ export async function studioExport(
   const planner = view === "flow" ? await flowReport(db, id, mode) : undefined;
   const report = planner ?? (await projectReport(db, id, mode));
   const { project, sections, images, timestamp } = report;
-  const rows = planner?.rows;
-  const title = rows
+  const diagram = planner?.diagram;
+  const title = diagram
     ? mode === "internal"
       ? "Internal project flow"
       : "Client project planner"
     : mode === "internal"
       ? "Internal archive"
       : "Client report";
-  const filename = rows
+  const filename = diagram
     ? "project-flow-" + project.id + "." + format
     : "studio-" + project.id + "." + format;
   if (format === "html") {
@@ -324,43 +439,14 @@ export async function studioExport(
           .join("") +
         "</div>"
       : "";
-    const flow = rows
-      ? '<section class="flow"><h2>Project flow</h2>' +
-        (rows.length
-          ? '<ol class="branches">' +
-            rows
-              .map(
-                (row) =>
-                  '<li id="node-' +
-                  row.number +
-                  '" style="--indent:' +
-                  Math.min(row.depth, 5) +
-                  '"><article><h3 dir="auto">' +
-                  escapeHtml(row.title) +
-                  "</h3><p>" +
-                  escapeHtml(row.meta) +
-                  "</p>" +
-                  (row.parent
-                    ? '<a href="#node-' +
-                      row.parent.number +
-                      '" dir="auto">Connected to ' +
-                      escapeHtml(row.parent.title) +
-                      "</a>"
-                    : "") +
-                  "</article></li>",
-              )
-              .join("") +
-            "</ol>"
-          : "<p>No items in this flow yet.</p>") +
-        "</section>"
-      : "";
+    const flow = diagram ? flowHtml(diagram) : "";
     return {
       filename,
       type: "text/html; charset=utf-8",
       bytes: Buffer.from(
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' +
           escapeHtml(project.name) +
-          "</title><style>body{font:1rem/1.65 system-ui;max-width:72ch;margin:auto;padding:clamp(1rem,5vw,2rem);color:#171717}h1,h2,h3{line-height:1.2}li{white-space:pre-wrap;overflow-wrap:anywhere}.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:1rem}figure{margin:0;break-inside:avoid}img{width:100%;height:160px;object-fit:contain}.branches{list-style:none;padding:0}.branches li{margin:0 0 .7rem;margin-inline-start:calc(var(--indent) * clamp(.45rem,2.5vw,1.25rem));border-inline-start:2px solid #199a81;padding:.65rem 1rem;background:#f4f7f6;break-inside:avoid}.branches h3,.branches p{margin:0}.branches a,.branches p{font-size:.85rem;color:#36544e}@media print{body{padding:0}h2{break-after:avoid}}</style><main><header><p>" +
+          "</title><style>body{font:1rem/1.65 system-ui;max-width:72ch;margin:auto;padding:clamp(1rem,5vw,2rem);color:#171717}h1,h2,h3{line-height:1.2}li{white-space:pre-wrap;overflow-wrap:anywhere}.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:1rem}figure{margin:0;break-inside:avoid}img{width:100%;height:160px;object-fit:contain}.flow{max-width:100%}.flow-scroll{overflow:auto;border:1px solid #ccd9d6;border-radius:10px;background:#eef3f1}.flow-canvas{position:relative}.flow-canvas svg{position:absolute;inset:0}.flow-node{position:absolute;box-sizing:border-box;overflow:auto;background:white;border:1px solid #c8d6d3;border-left:4px solid;border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;line-height:1.35}.flow-node h3,.flow-node p{margin:0 0 .25rem}.flow-node h3{font-size:.95rem}.flow-node p,.flow-node a{font-size:.75rem;color:#36544e}.node-description{white-space:pre-wrap}@media print{body{padding:0}h2{break-after:avoid}}</style><main><header><p>" +
           title +
           " · " +
           escapeHtml(timestamp) +
@@ -374,11 +460,15 @@ export async function studioExport(
       ),
     };
   }
-  const doc = new jsPDF({ compress: true });
+  const doc = new jsPDF({ compress: true, orientation: diagram ? "landscape" : "portrait" });
   doc.addFileToVFS("Peyda.ttf", PEYDA_BASE64);
   doc.addFont("Peyda.ttf", "Peyda", "normal");
   doc.setFont("Peyda");
   doc.setProperties({ title: project.name, subject: title });
+  if (diagram) {
+    flowPdf(doc, diagram, project.name, title, timestamp);
+    doc.addPage("a4", "portrait");
+  }
   let y = 20;
   const page = (space: number) => {
     if (y + space > 278) {
@@ -403,23 +493,6 @@ export async function studioExport(
     text(section.title, 15, 8);
     for (const line of section.lines) text(line, 10, 5);
   }
-  if (rows) {
-    page(28);
-    y += 3;
-    text("Project flow", 15, 9);
-    if (!rows.length) text("No items in this flow yet.", 10, 6);
-    for (const row of rows) {
-      const indent = Math.min(row.depth, 5) * 7 + 4;
-      page(24);
-      doc.setDrawColor(25, 154, 129);
-      doc.setLineWidth(0.6);
-      doc.line(14 + indent, y - 4, 14 + indent, y + 6);
-      text(row.title, 12, 6, indent);
-      text(row.meta, 9, 4.5, indent);
-      if (row.parent) text("Connected to " + row.parent.title, 9, 4.5, indent);
-      y += 4;
-    }
-  }
   for (const image of images) {
     page(67);
     try {
@@ -443,7 +516,12 @@ export async function studioExport(
   for (let pageNumber = 1; pageNumber <= pages; pageNumber++) {
     doc.setPage(pageNumber);
     doc.setFontSize(9);
-    doc.text(pageNumber + " / " + pages, 193, 289, { align: "right" });
+    doc.text(
+      pageNumber + " / " + pages,
+      doc.internal.pageSize.getWidth() - 17,
+      doc.internal.pageSize.getHeight() - 8,
+      { align: "right" },
+    );
   }
   return { filename, type: "application/pdf", bytes: Buffer.from(doc.output("arraybuffer")) };
 }

@@ -418,13 +418,15 @@ export async function studioWrite(db: StudioDb, action: string, data: Record<str
       const kind = choice(data.kind, ["task", "client_request", "note", "milestone"], "type");
       const name = field(data.name, "name", 160, true);
       const due_date = date(data.date);
-      const response = await db.rpc("studio_add_node", {
+      const description = field(data.description, "description", 8000);
+      const response = await db.rpc("studio_add_described_node", {
         target_project: project_id,
         parent_node: field(data.parent_id, "parent", 180) || null,
         node_kind: kind,
         node_name: name,
         node_priority: choice(data.priority, priorities, "priority"),
         node_date: due_date,
+        node_description: description,
       });
       if (response.error?.message === "studio_task_project_unavailable")
         throw new StudioInputError("Reopen the project to add a node.");

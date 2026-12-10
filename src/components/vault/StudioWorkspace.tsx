@@ -119,7 +119,7 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
         });
         return true;
       }
-      if (action === "project-remove") {
+      if (action === "project-remove" && projectId) {
         void navigate({ to: "/vault/studio/$section", params: { section: "projects" } });
         return true;
       }
@@ -768,11 +768,22 @@ function Projects(props: ViewProps & { download: Download }) {
           <ul className="divide-y divide-white/10">
             {props.data.projects.map((project) => (
               <li key={project.id} className="space-y-2 py-3">
-                <ProjectLink project={project} />{" "}
-                <span className={muted}>
-                  · {project.status}
-                  {project.deadline ? " · " + project.deadline : ""}
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <ProjectLink project={project} />{" "}
+                    <span className={muted}>
+                      · {project.status}
+                      {project.deadline ? " · " + project.deadline : ""}
+                    </span>
+                  </div>
+                  <RemoveRecord
+                    {...props}
+                    action="project-remove"
+                    id={project.id}
+                    name={project.name}
+                    consequence="Its tasks, requests, files, payments and invoice links will be removed."
+                  />
+                </div>
                 <details>
                   <summary className="cursor-pointer text-sm">Export</summary>
                   <div className="pt-2">
@@ -1065,17 +1076,13 @@ function ProjectEntries({
                   </div>
                 </details>
               )}
-              <button
-                type="button"
-                className={button}
-                disabled={busy}
-                onClick={() => {
-                  if (window.confirm("Remove " + item.title + "?"))
-                    void submit("entry-remove", { id: item.id });
-                }}
-              >
-                Remove
-              </button>
+              <RemoveRecord
+                busy={busy}
+                submit={submit}
+                action="entry-remove"
+                id={item.id}
+                name={item.title}
+              />
             </li>
           ))}
         </ul>
@@ -1190,11 +1197,26 @@ function Clients({ newClientId, ...props }: ViewProps & { newClientId: string })
               className={panel}
               aria-labelledby={"client-" + client.id}
             >
-              <div>
-                <h2 id={"client-" + client.id} className={titleClass}>
-                  {client.name}
-                </h2>
-                {client.email && <p className={muted}>{client.email}</p>}
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 id={"client-" + client.id} className={titleClass}>
+                    {client.name}
+                  </h2>
+                  {client.email && <p className={muted}>{client.email}</p>}
+                </div>
+                <RemoveRecord
+                  {...props}
+                  action="client-remove"
+                  id={client.id}
+                  name={client.name}
+                  consequence={
+                    projects.length
+                      ? "This also deletes all " +
+                        projects.length +
+                        " linked projects and their records."
+                      : ""
+                  }
+                />
               </div>
               {projects.length > 0 && (
                 <ul className="divide-y divide-white/10 border-y border-white/10">
@@ -1203,8 +1225,15 @@ function Clients({ newClientId, ...props }: ViewProps & { newClientId: string })
                       <ProjectLink project={project} />
                       <span className={muted}>
                         {project.status}
-                        {project.deadline && " ? " + project.deadline}
+                        {project.deadline && " · " + project.deadline}
                       </span>
+                      <RemoveRecord
+                        {...props}
+                        action="project-remove"
+                        id={project.id}
+                        name={project.name}
+                        consequence="Its tasks, requests, files, payments and invoice links will be removed."
+                      />
                     </li>
                   ))}
                 </ul>
@@ -1223,16 +1252,6 @@ function Clients({ newClientId, ...props }: ViewProps & { newClientId: string })
                 </summary>
                 <div className="pt-3">
                   <ClientEditor {...props} client={client} />
-                  <RemoveRecord
-                    {...props}
-                    action="client-remove"
-                    id={client.id}
-                    name={client.name}
-                    consequence={
-                      projects.length +
-                      " linked projects and all their work, files, payments and invoice links will be removed."
-                    }
-                  />
                 </div>
               </details>
             </section>
