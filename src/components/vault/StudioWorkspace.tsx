@@ -17,7 +17,8 @@ import {
   type StudioData,
   type TaskRecord,
 } from "@/lib/studio-model";
-import { Editor, Field, button, studioLink, type Submit } from "./StudioFields";
+import { ProjectFlow } from "./ProjectFlow";
+import { RemoveRecord, Editor, Field, button, studioLink, type Submit } from "./StudioFields";
 
 const projectOptions = (projects: Project[]) => [
   { value: "", label: "Choose a project" },
@@ -60,6 +61,7 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
   const navigate = useNavigate();
   const [newClientId, setNewClientId] = useState("");
   const [data, setData] = useState<StudioData | null>(null);
+  const [telegramUrl, setTelegramUrl] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,12 +89,18 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
       if (!inFlight.current) void load(false);
     };
     void load();
+    const timer = projectId
+      ? window.setInterval(() => {
+          if (!document.hidden) onFocus();
+        }, 20000)
+      : undefined;
     window.addEventListener("focus", onFocus);
     return () => {
       refresh.current?.abort();
+      window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [load]);
+  }, [load, projectId]);
 
   const submit: Submit = async (action, body) => {
     if (inFlight.current) return false;
@@ -110,13 +118,23 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
         });
         return true;
       }
+      if (action === "project-remove") {
+        void navigate({ to: "/vault/studio/$section", params: { section: "projects" } });
+        return true;
+      }
       if (action === "client" && !(body instanceof FormData) && !body.id && result?.id)
         setNewClientId(result.id);
       if (result?.telegramDelivered === false)
-        setStatus("Task saved. Telegram delivery could not be confirmed.");
+        setStatus(
+          "Task saved. " + (result.telegramMessage || "Telegram delivery could not be confirmed."),
+        );
       else if (result?.telegramDelivered === true) setStatus("Task saved and sent to Telegram.");
       else if (result?.status === "already claimed")
         setStatus("Today’s briefing already has a delivery record.");
+      else if (action === "telegram-connect") {
+        setTelegramUrl(result.url);
+        setStatus("Open Telegram and press Start within 10 minutes to connect your private chat.");
+      } else if (action.endsWith("-remove")) setStatus("Deleted.");
       else if (action.startsWith("digest-")) setStatus("Briefing sent.");
       else setStatus("Saved.");
       await load();
@@ -158,6 +176,11 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
           Refresh
         </button>
       </div>
+      {telegramUrl && section === "settings" && (
+        <a className={studioLink} href={telegramUrl} target="_blank" rel="noreferrer">
+          Open my bot in Telegram
+        </a>
+      )}
       {status && (
         <p role="status" className="text-sm text-[#2CE3C0]">
           {status}
@@ -416,6 +439,11 @@ function Tasks({
   const relevant = data.tasks.filter((task) =>
     projectId ? task.project_id === projectId : !archivedIds.has(task.project_id),
   );
+  relevant.sort(
+    (a, b) =>
+      priorities.indexOf(b.priority) - priorities.indexOf(a.priority) ||
+      (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"),
+  );
   const tasks = relevant.filter((task) => {
     if (project && (task.kind === "client_request") !== clientRequests) return false;
     if (view === "Completed") return task.status === "completed";
@@ -530,6 +558,14 @@ function Tasks({
                       {task.subtasks.map((item) => (
                         <li key={item.id}>
                           <SubtaskCheckbox task={item} busy={busy} submit={submit} />
+                          <RemoveRecord
+                            busy={busy}
+                            submit={submit}
+                            action="task-remove"
+                            id={item.id}
+                            projectId={item.project_id}
+                            name={item.name}
+                          />
                         </li>
                       ))}
                     </ul>
@@ -548,6 +584,15 @@ function Tasks({
                           project={owner}
                           clientRequest={task.kind === "client_request"}
                           task={task}
+                        />
+                        <RemoveRecord
+                          busy={busy}
+                          submit={submit}
+                          action="task-remove"
+                          id={task.id}
+                          projectId={task.project_id}
+                          name={task.name}
+                          consequence="Its steps will also be deleted."
                         />
                       </div>
                     </details>
@@ -750,7 +795,7 @@ function Projects(props: ViewProps & { download: Download }) {
 
 function ProjectDetail(props: ViewProps & { project: Project; download: Download }) {
   const { project, data, submit, busy } = props;
-  const [tab, setTab] = useState("Tasks");
+  const [tab, setTab] = useState("Flow");
   const client = data.clients.find((item) => item.id === project.client_id);
   return (
     <div className="space-y-4">
@@ -767,94 +812,110 @@ function ProjectDetail(props: ViewProps & { project: Project; download: Download
         {project.status}
         {project.deadline && " / Due " + project.deadline}
       </p>
-      <div className="flex flex-wrap gap-2" aria-label="Project sections">
-        {[
-          "Tasks",
-          "Client requests",
-          "Timeline",
-          "Invoices & payments",
-          "Files & Notes",
-          "Moodboard",
-          "Details",
-        ].map((name) => (
-          <button
-            type="button"
-            key={name}
-            className={button + " aria-pressed:border-[#2CE3C0] aria-pressed:text-[#2CE3C0]"}
-            aria-pressed={tab === name}
-            onClick={() => setTab(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      {tab === "Details" && (
-        <Section title="Project overview">
-          <p className={muted}>
-            {[
-              client?.name,
-              project.project_type,
-              project.status,
-              project.start_date,
-              project.deadline,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {project.brief && <p className="whitespace-pre-wrap">{project.brief}</p>}
-          {project.deliverables && (
-            <p className="whitespace-pre-wrap text-sm">{project.deliverables}</p>
-          )}
-          <p>Next action · {nextAction(project, data.tasks) || "None set"}</p>
-          <Exports project={project} download={props.download} />
-          <details>
-            <summary className="cursor-pointer text-sm">Edit project</summary>
-            <div className="pt-3">
-              <ProjectEditor key={JSON.stringify(project)} {...props} />
-            </div>
-          </details>
-          {project.status !== "Archived" && (
+      <div className="grid items-start gap-5 lg:grid-cols-[10rem_minmax(0,1fr)]">
+        <nav
+          className="flex gap-1 overflow-x-auto border-b border-white/10 pb-2 lg:flex-col lg:border-b-0 lg:border-r lg:pr-3"
+          aria-label="Project sections"
+        >
+          {[
+            "Flow",
+            "Tasks",
+            "Client requests",
+            "Timeline",
+            "Invoices & payments",
+            "Files & Notes",
+            "Moodboard",
+            "Details",
+          ].map((name) => (
             <button
               type="button"
-              disabled={busy}
-              className={button}
-              onClick={() => {
-                if (window.confirm("Archive " + project.name + "?"))
-                  void submit("project-archive", { id: project.id });
-              }}
+              key={name}
+              className="shrink-0 rounded-lg px-3 py-2.5 text-left text-sm text-neutral-400 hover:bg-white/5 aria-pressed:bg-[#2CE3C0]/10 aria-pressed:text-[#2CE3C0]"
+              aria-pressed={tab === name}
+              onClick={() => setTab(name)}
             >
-              Archive project
+              {name}
             </button>
+          ))}
+        </nav>
+        <div className="min-w-0">
+          {tab === "Flow" && <ProjectFlow {...props} />}
+          {tab === "Details" && (
+            <Section title="Project overview">
+              <p className={muted}>
+                {[
+                  client?.name,
+                  project.project_type,
+                  project.status,
+                  project.start_date,
+                  project.deadline,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {project.brief && <p className="whitespace-pre-wrap">{project.brief}</p>}
+              {project.deliverables && (
+                <p className="whitespace-pre-wrap text-sm">{project.deliverables}</p>
+              )}
+              <p>Next action · {nextAction(project, data.tasks) || "None set"}</p>
+              <Exports project={project} download={props.download} />
+              <details>
+                <summary className="cursor-pointer text-sm">Edit project</summary>
+                <div className="pt-3">
+                  <ProjectEditor key={JSON.stringify(project)} {...props} />
+                </div>
+              </details>
+              <RemoveRecord
+                {...props}
+                action="project-remove"
+                id={project.id}
+                name={project.name}
+                consequence="Its tasks, requests, files, payments and invoice links will be removed. Invoice documents stay in the generator."
+              />
+              {project.status !== "Archived" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={button}
+                  onClick={() => {
+                    if (window.confirm("Archive " + project.name + "?"))
+                      void submit("project-archive", { id: project.id });
+                  }}
+                >
+                  Archive project
+                </button>
+              )}
+            </Section>
           )}
-        </Section>
-      )}
-      {tab === "Tasks" && <Tasks key="tasks" {...props} />}
-      {tab === "Client requests" && <Tasks key="client-requests" {...props} clientRequests />}
-      {tab === "Moodboard" && <ProjectEntries {...props} mode="board" />}
-      {tab === "Files & Notes" && <ProjectEntries {...props} mode="files" />}
-      {tab === "Timeline" && (
-        <>
-          <ProjectEntries {...props} key="timeline" mode="timeline" />
-          <Section title="Recent activity">
-            {data.activity.length ? (
-              <ul className="space-y-2">
-                {data.activity.map((item) => (
-                  <li className={muted} key={item.id}>
-                    {item.created_at.slice(0, 10)} ·{" "}
-                    {item.action
-                      .replace(/^studio_/, "")
-                      .replace(":", " · ")
-                      .replaceAll("_", " ")}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className={muted}>No recorded activity.</p>
-            )}
-          </Section>
-        </>
-      )}
-      {tab === "Invoices & payments" && <Finance {...props} />}
+          {tab === "Tasks" && <Tasks key="tasks" {...props} />}
+          {tab === "Client requests" && <Tasks key="client-requests" {...props} clientRequests />}
+          {tab === "Moodboard" && <ProjectEntries {...props} mode="board" />}
+          {tab === "Files & Notes" && <ProjectEntries {...props} mode="files" />}
+          {tab === "Timeline" && (
+            <>
+              <ProjectEntries {...props} key="timeline" mode="timeline" />
+              <Section title="Recent activity">
+                {data.activity.length ? (
+                  <ul className="space-y-2">
+                    {data.activity.map((item) => (
+                      <li className={muted} key={item.id}>
+                        {item.created_at.slice(0, 10)} ·{" "}
+                        {item.action
+                          .replace(/^studio_/, "")
+                          .replace(":", " · ")
+                          .replaceAll("_", " ")}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className={muted}>No recorded activity.</p>
+                )}
+              </Section>
+            </>
+          )}
+          {tab === "Invoices & payments" && <Finance {...props} />}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1155,6 +1216,16 @@ function Clients({ newClientId, ...props }: ViewProps & { newClientId: string })
                 </summary>
                 <div className="pt-3">
                   <ClientEditor {...props} client={client} />
+                  <RemoveRecord
+                    {...props}
+                    action="client-remove"
+                    id={client.id}
+                    name={client.name}
+                    consequence={
+                      projects.length +
+                      " linked projects and all their work, files, payments and invoice links will be removed."
+                    }
+                  />
                 </div>
               </details>
             </section>
@@ -1239,6 +1310,13 @@ function Inbox({ data, submit, busy }: ViewProps) {
               >
                 Mark processed
               </button>
+              <RemoveRecord
+                busy={busy}
+                submit={submit}
+                action="inbox-remove"
+                id={item.id}
+                name="capture"
+              />
             </article>
           ))}
         {!data.inbox.some((item) => !item.processed_at) && <p className={muted}>Inbox is empty.</p>}
@@ -1440,6 +1518,16 @@ function Finance({
                   </p>
                   <details className="mt-2">
                     <summary className="cursor-pointer text-sm">Project and payment status</summary>
+                    {item.project_id && (
+                      <RemoveRecord
+                        busy={busy}
+                        submit={submit}
+                        action="invoice-unlink"
+                        id={item.id}
+                        projectId={item.project_id}
+                        name={"invoice #" + item.number}
+                      />
+                    )}
                     <div className="pt-2">
                       <Editor
                         action={project ? "invoice-update" : "invoice-link"}
@@ -1502,7 +1590,15 @@ function Finance({
                       .join(" · ")}
                   </p>
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-sm">Change transaction status</summary>
+                    <summary className="cursor-pointer text-sm">Manage transaction</summary>
+                    <RemoveRecord
+                      busy={busy}
+                      submit={submit}
+                      action="transaction-remove"
+                      id={item.id}
+                      projectId={item.project_id}
+                      name={item.amount + " " + item.currency + " transaction"}
+                    />
                     <div className="pt-2">
                       <Editor
                         action="transaction-status"
@@ -1535,7 +1631,15 @@ function Finance({
 function SettingsView({ data, submit, busy, download }: ViewProps & { download: Download }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Section title="Daily Telegram briefing">
+      <Section title="Telegram">
+        <button
+          type="button"
+          className={button}
+          disabled={busy}
+          onClick={() => void submit("telegram-connect", {})}
+        >
+          Connect private Telegram chat
+        </button>
         <Editor
           action="settings"
           submit={submit}
@@ -1600,6 +1704,13 @@ function SettingsView({ data, submit, busy, download }: ViewProps & { download: 
           <details key={template.id} className="border-b border-white/10 pb-3">
             <summary className="cursor-pointer">{template.name}</summary>
             <div className="pt-3">
+              <RemoveRecord
+                busy={busy}
+                submit={submit}
+                action="template-remove"
+                id={template.id}
+                name={template.name}
+              />
               <Editor
                 action="template"
                 submit={submit}

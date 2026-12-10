@@ -1,17 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { receiveStudioTelegram, sameSecret } from "@/lib/studio-telegram.server";
+import { receiveStudioTelegram, sameSecret, webhookSecret } from "@/lib/studio-telegram.server";
 import { studioDb } from "@/lib/studio.server";
 
 export const Route = createFileRoute("/api/studio-telegram")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (
-          !sameSecret(
-            process.env.STUDIO_TELEGRAM_WEBHOOK_SECRET,
-            request.headers.get("x-telegram-bot-api-secret-token"),
-          )
-        ) {
+        if (!sameSecret(webhookSecret(), request.headers.get("x-telegram-bot-api-secret-token"))) {
           return new Response(null, { status: 401 });
         }
         const raw = await request.text();

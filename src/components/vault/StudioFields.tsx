@@ -61,6 +61,41 @@ export function Field({
 
 export type Submit = (action: string, data: FormData | Record<string, unknown>) => Promise<boolean>;
 
+export function RemoveRecord({
+  action,
+  id,
+  projectId,
+  name,
+  consequence = "",
+  busy,
+  submit,
+}: {
+  action: string;
+  id: string;
+  projectId?: string;
+  name: string;
+  consequence?: string;
+  busy: boolean;
+  submit: Submit;
+}) {
+  const unlink = action === "invoice-unlink";
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      className="min-h-10 rounded px-2 text-sm text-neutral-400 hover:text-red-300 focus-visible:outline-[#2CE3C0]"
+      onClick={() => {
+        if (
+          window.confirm((unlink ? "Unlink " : "Permanently delete ") + name + "? " + consequence)
+        )
+          void submit(action, { id, project_id: projectId });
+      }}
+    >
+      {unlink ? "Unlink invoice" : "Delete " + name}
+    </button>
+  );
+}
+
 export function Editor({
   action,
   fields,

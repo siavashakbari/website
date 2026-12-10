@@ -12,7 +12,11 @@ import {
   table,
   takeRateLimit,
 } from "@/lib/studio.server";
-import { notifyStudioTask, sendStudioDigest } from "@/lib/studio-telegram.server";
+import {
+  connectStudioTelegram,
+  notifyStudioTask,
+  sendStudioDigest,
+} from "@/lib/studio-telegram.server";
 import { choice, StudioInputError, uuid } from "@/lib/studio-validation";
 
 const headers = {
@@ -195,19 +199,29 @@ export const Route = createFileRoute("/api/studio")({
           }
           if (!data || typeof data !== "object" || Array.isArray(data))
             return json({ error: "Invalid Studio request." }, 400);
+          if (data.action === "telegram-connect") return json(await connectStudioTelegram(db));
           if (data.action === "digest-test") return json(await sendStudioDigest(db, true));
           if (data.action === "digest-retry") return json(await sendStudioDigest(db));
           const saved = await studioWrite(db, data.action, data);
           if (
             data.action === "task-create" ||
+            data.action === "flow-convert" ||
+            (data.action === "flow-create" && ["task", "client_request"].includes(data.kind)) ||
             (data.action === "inbox-convert" && data.kind === "task")
           ) {
             const task = saved as TaskRecord;
             try {
               await notifyStudioTask(db, task);
               return json({ ...task, telegramDelivered: true });
-            } catch {
-              return json({ ...task, telegramDelivered: false });
+            } catch (error) {
+              return json({
+                ...task,
+                telegramDelivered: false,
+                telegramMessage:
+                  error instanceof StudioInputError
+                    ? error.message
+                    : "Check the bot connection in Studio Settings.",
+              });
             }
           }
           return json(saved);

@@ -125,6 +125,7 @@ test(
         "20261208000300_studio_invoice_archive",
         "20261208000400_studio_tasks",
         "20261210000100_studio_client_requests",
+        "20261210000200_studio_flow",
       ]) {
         await target.exec(
           await readFile(
@@ -313,6 +314,47 @@ test(
         JSON.stringify(
           (await db.query("select revision,data from studio_invoice_archive")).rows[0],
         ),
+      );
+      await db.query("update studio_projects set status='In progress' where id=$1", [project]);
+      const [{ id: note }] = (
+        await db.query("select studio_add_node($1,null,'note','Layout','high',null) as id", [
+          project,
+        ])
+      ).rows;
+      const [{ id: child }] = (
+        await db.query("select studio_add_node($1,$2,'task','Review layout','medium',null) as id", [
+          project,
+          "entry:" + note,
+        ])
+      ).rows;
+      await assert.rejects(
+        () =>
+          db.query("select studio_connect_node($1,$2,$3,'low')", [
+            project,
+            "entry:" + note,
+            "task:" + child,
+          ]),
+        /studio_flow_cycle/,
+      );
+      const [{ id: converted }] = (
+        await db.query("select id from studio_entry_to_task($1,$2)", [project, note])
+      ).rows;
+      const nodeFor = async (id) =>
+        (
+          await db.query("select parent_id from studio_flow_nodes where project_id=$1 and id=$2", [
+            project,
+            id,
+          ])
+        ).rows[0];
+      assert.deepEqual(await nodeFor("task:" + child), { parent_id: "task:" + converted });
+      await db.query("delete from studio_tasks where id=$1", [converted]);
+      assert.deepEqual(await nodeFor("task:" + child), { parent_id: null });
+      await db.query("select studio_remove_client($1)", [client]);
+      assert.equal((await db.query("select id from studio_flow_nodes")).rows.length, 0);
+      assert.equal((await db.query("select id from studio_projects")).rows.length, 0);
+      assert.equal(
+        (await db.query("select data from studio_invoice_archive")).rows[0].data.invoices[0].id,
+        "inv-1",
       );
       const restore = new PGlite();
       try {

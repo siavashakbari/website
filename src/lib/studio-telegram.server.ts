@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { sendTelegram } from "./telegram-api.server";
 import {
   activeProject,
@@ -7,6 +7,7 @@ import {
   nextAction,
   nextWeekday,
   openTask,
+  priorities,
   type Project,
   type Task,
   type TaskRecord,
@@ -36,21 +37,98 @@ export function sameSecret(expected: string | undefined, supplied: string | null
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function telegram() {
-  const token = process.env.STUDIO_TELEGRAM_BOT_TOKEN?.trim();
-  const chat = process.env.STUDIO_TELEGRAM_CHAT_ID?.trim();
-  if (!token || !chat) throw new StudioInputError("Studio Telegram is not configured.");
+function botToken() {
+  return process.env.STUDIO_TELEGRAM_BOT_TOKEN?.trim() || process.env.TELEGRAM_BOT_TOKEN?.trim();
+}
+
+export function webhookSecret() {
+  const token = botToken();
+  return (
+    process.env.STUDIO_TELEGRAM_WEBHOOK_SECRET?.trim() ||
+    (token
+      ? createHmac("sha256", token).update("studio/private-webhook/v1").digest("hex")
+      : undefined)
+  );
+}
+
+async function telegram(db: StudioDb) {
+  const token = botToken();
+  if (!token)
+    throw new StudioInputError("Configure a Telegram bot token in the server environment.");
+  const binding = result<{ telegram_owner_chat: string | null } | null>(
+    await db
+      .from("studio_settings")
+      .select("telegram_owner_chat")
+      .eq("id", 1)
+      .eq("telegram_bot_id", token.split(":")[0])
+      .maybeSingle(),
+  );
+  const chat =
+    binding?.telegram_owner_chat ||
+    (process.env.STUDIO_TELEGRAM_BOT_TOKEN && process.env.STUDIO_TELEGRAM_CHAT_ID?.trim());
+  if (!chat || !/^[1-9]\d*$/.test(chat))
+    throw new StudioInputError("Open Studio Settings and connect your private Telegram chat.");
+  if (!binding?.telegram_owner_chat && process.env.STUDIO_TELEGRAM_USER_ID?.trim() !== chat)
+    throw new StudioInputError("Connect your private chat in Studio Settings.");
   return { token, chat };
 }
 
-export function telegramOwner(from: unknown, chat: unknown, type: unknown) {
-  return (
-    type === "private" &&
-    typeof from === "number" &&
-    typeof chat === "number" &&
-    String(from) === process.env.STUDIO_TELEGRAM_USER_ID?.trim() &&
-    String(chat) === process.env.STUDIO_TELEGRAM_CHAT_ID?.trim()
+async function botApi<T>(
+  token: string,
+  method: string,
+  payload: Record<string, unknown> = {},
+): Promise<T> {
+  const response = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(8000),
+  });
+  const reply = await response.json();
+  if (!response.ok || !reply.ok)
+    throw new StudioInputError(
+      "Telegram rejected " + method + ". Check the bot token and site address.",
+    );
+  return reply.result;
+}
+
+export async function connectStudioTelegram(db: StudioDb) {
+  const token = botToken();
+  if (!token)
+    throw new StudioInputError("Configure a Telegram bot token in the server environment.");
+  const base =
+    process.env.STUDIO_SITE_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL &&
+      "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  if (!base?.startsWith("https://") || process.env.VERCEL_ENV === "preview")
+    throw new StudioInputError(
+      "Connect Telegram from the production site with its HTTPS address configured.",
+    );
+  const url = new URL("/api/studio-telegram", base).href;
+  const [bot, hook] = await Promise.all([
+    botApi<{ username: string }>(token, "getMe"),
+    botApi<{ url: string }>(token, "getWebhookInfo"),
+  ]);
+  if (hook.url && hook.url !== url)
+    throw new StudioInputError(
+      "This bot already has a webhook at another address. Configure a dedicated Studio bot or correct STUDIO_SITE_URL.",
+    );
+  await botApi(token, "setWebhook", {
+    url,
+    secret_token: webhookSecret(),
+    allowed_updates: ["message", "callback_query"],
+  });
+  const code = randomBytes(24).toString("hex");
+  result(
+    await db
+      .from("studio_settings")
+      .update({
+        telegram_pair_hash: createHash("sha256").update(code).digest("hex"),
+        telegram_pair_until: new Date(Date.now() + 600000).toISOString(),
+      })
+      .eq("id", 1),
   );
+  return { url: "https://t.me/" + bot.username + "?start=" + code };
 }
 
 const botKeyboard = {
@@ -65,7 +143,7 @@ export async function notifyStudioTask(
   db: StudioDb,
   task: Pick<TaskRecord, "id" | "name" | "project_id" | "due_date" | "kind">,
 ) {
-  const { token, chat } = telegram();
+  const { token, chat } = await telegram(db);
   const project = await getProject(db, task.project_id);
   await sendTelegram(
     token,
@@ -167,7 +245,9 @@ export async function telegramCommand(db: StudioDb, message: string) {
     const state = await projectTasks(db);
     if (state.taskError) throw new StudioInputError(state.taskError);
     const ids = new Set(projects.filter(activeProject).map((project) => project.id));
-    return state.tasks.filter((task) => ids.has(task.project_id));
+    return state.tasks
+      .filter((task) => ids.has(task.project_id))
+      .flatMap((task) => [task, ...task.subtasks.map((step) => ({ ...step, subtasks: [] }))]);
   };
   switch (command) {
     case "tasks":
@@ -176,7 +256,9 @@ export async function telegramCommand(db: StudioDb, message: string) {
         .filter(openTask)
         .sort(
           (a, b) =>
-            (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.id.localeCompare(b.id),
+            priorities.indexOf(b.priority) - priorities.indexOf(a.priority) ||
+            (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") ||
+            a.id.localeCompare(b.id),
         );
       if (!tasks.length) return { text: "You have no unfinished tasks." };
       const size = 8;
@@ -204,6 +286,7 @@ export async function telegramCommand(db: StudioDb, message: string) {
           ...visible.map((task, index) => {
             const detail = [
               projectNames.get(task.project_id),
+              task.priority + " priority",
               task.due_date,
               task.kind === "client_request"
                 ? "Client request"
@@ -482,16 +565,55 @@ export async function receiveStudioTelegram(
   const callback = update.callback_query;
   const message = update.message;
   const chat = callback ? callback.message?.chat : message?.chat;
+  const sender = (callback ?? message)?.from?.id;
   if (
-    !telegramOwner((callback ?? message)?.from?.id, chat?.id, chat?.type) ||
+    !chat ||
+    chat.type !== "private" ||
+    !Number.isSafeInteger(sender) ||
+    sender !== chat.id ||
     !Number.isSafeInteger(update.update_id)
   )
     return;
+  const code = /^\/start ([a-f0-9]{48})$/.exec(message?.text ?? "")?.[1];
+  if (code) {
+    const token = botToken();
+    if (!token) return;
+    const owner = result<{ id: number } | null>(
+      await db
+        .from("studio_settings")
+        .update({
+          telegram_owner_chat: String(sender),
+          telegram_bot_id: token.split(":")[0],
+          telegram_pair_hash: null,
+          telegram_pair_until: null,
+        })
+        .eq("id", 1)
+        .eq("telegram_pair_hash", createHash("sha256").update(code).digest("hex"))
+        .gt("telegram_pair_until", new Date().toISOString())
+        .select("id")
+        .maybeSingle(),
+    );
+    if (owner)
+      await sendTelegram(token, "sendMessage", {
+        chat_id: chat.id,
+        text: "Studio connected. Use My tasks to see your work.",
+        reply_markup: botKeyboard,
+      });
+    return;
+  }
+  let configured;
+  try {
+    configured = await telegram(db);
+  } catch (error) {
+    if (error instanceof StudioInputError) return;
+    throw error;
+  }
+  if (configured.chat !== String(sender)) return;
   if (!(await takeRateLimit(db, "telegram-owner", 35))) return;
   const claim = await table(db, "telegram_updates").insert({ id: update.update_id });
   if (claim.error?.code === "23505") return;
   result(claim);
-  const { token, chat: chatId } = telegram();
+  const { token, chat: chatId } = configured;
   let response: Awaited<ReturnType<typeof telegramCommand>>;
   try {
     if (callback) {
@@ -570,7 +692,7 @@ export async function receiveStudioTelegram(
 }
 
 export async function sendStudioDigest(db: StudioDb, test = false) {
-  const { token, chat } = telegram();
+  const { token, chat } = await telegram(db);
   const [projects, settings] = await Promise.all([
     studioRows<Project>(db, "projects"),
     getSettings(db),

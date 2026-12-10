@@ -10,6 +10,7 @@ import {
   priorities,
   taskStatuses,
   type Client,
+  type FlowNode,
   type Entry,
   type InboxItem,
   type InvoiceSummary,
@@ -54,6 +55,7 @@ export function result<T>(response: { data: unknown; error: { code?: string } | 
 }
 
 type Table =
+  | "flow_nodes"
   | "projects"
   | "tasks"
   | "clients"
@@ -202,29 +204,40 @@ export async function studioData(
   projectId?: string,
   { includeUnlinkedInvoices = false } = {},
 ): Promise<StudioData> {
-  const [projects, clients, templates, settings, inbox, entries, transactions, digests, activity] =
-    await Promise.all([
-      studioRows<Project>(db, "projects"),
-      studioRows<Client>(db, "clients"),
-      ["clients", "projects", "settings"].includes(section)
-        ? studioRows<Template>(db, "templates")
-        : [],
-      getSettings(db),
-      section === "inbox" ? studioRows<InboxItem>(db, "inbox") : [],
-      projectId ? studioRows<Entry>(db, "entries", uuid(projectId)) : [],
-      section === "overview" || section === "finance" || projectId
-        ? studioRows<Transaction>(db, "transactions", projectId)
-        : [],
-      section === "settings" ? studioRows<{ id: string; status: string }>(db, "daily_digests") : [],
-      projectId
-        ? table(db, "activity")
-            .select("id,action,created_at")
-            .eq("project_id", projectId)
-            .order("created_at", { ascending: false })
-            .limit(20)
-            .then(result<StudioData["activity"]>)
-        : [],
-    ]);
+  const [
+    projects,
+    clients,
+    templates,
+    settings,
+    inbox,
+    entries,
+    transactions,
+    digests,
+    activity,
+    flow,
+  ] = await Promise.all([
+    studioRows<Project>(db, "projects"),
+    studioRows<Client>(db, "clients"),
+    ["clients", "projects", "settings"].includes(section)
+      ? studioRows<Template>(db, "templates")
+      : [],
+    getSettings(db),
+    section === "inbox" ? studioRows<InboxItem>(db, "inbox") : [],
+    projectId ? studioRows<Entry>(db, "entries", uuid(projectId)) : [],
+    section === "overview" || section === "finance" || projectId
+      ? studioRows<Transaction>(db, "transactions", projectId)
+      : [],
+    section === "settings" ? studioRows<{ id: string; status: string }>(db, "daily_digests") : [],
+    projectId
+      ? table(db, "activity")
+          .select("id,action,created_at")
+          .eq("project_id", projectId)
+          .order("created_at", { ascending: false })
+          .limit(20)
+          .then(result<StudioData["activity"]>)
+      : [],
+    projectId ? studioRows<FlowNode>(db, "flow_nodes", projectId) : [],
+  ]);
   const [invoiceState, taskState] = await Promise.all([
     section === "overview" || section === "finance" || projectId
       ? invoiceSummaries(db, transactions, localDay(settings.timezone))
@@ -254,6 +267,7 @@ export async function studioData(
     transactions,
     digests,
     activity,
+    flow,
     ...invoiceState,
     ...taskState,
   };
@@ -357,6 +371,92 @@ async function save<T>(db: StudioDb, name: Table, row: object, id?: unknown) {
 
 export async function studioWrite(db: StudioDb, action: string, data: Record<string, unknown>) {
   switch (action) {
+    case "flow-convert": {
+      const converted = await db
+        .rpc("studio_entry_to_task", {
+          target_project: uuid(data.project_id),
+          entry_id: uuid(data.id),
+        })
+        .single();
+      if (converted.error?.message === "studio_note_too_long")
+        throw new StudioInputError(
+          "This note exceeds the task description limit of 8,000 characters.",
+        );
+      if (converted.error?.message === "studio_flow_missing")
+        throw new StudioInputError("This entry was already converted or deleted.");
+      return result<TaskRecord>(converted);
+    }
+    case "flow-create": {
+      const project_id = uuid(data.project_id);
+      const kind = choice(data.kind, ["task", "client_request", "note", "milestone"], "type");
+      const name = field(data.name, "name", 160, true);
+      const due_date = date(data.date);
+      const response = await db.rpc("studio_add_node", {
+        target_project: project_id,
+        parent_node: field(data.parent_id, "parent", 180) || null,
+        node_kind: kind,
+        node_name: name,
+        node_priority: choice(data.priority, priorities, "priority"),
+        node_date: due_date,
+      });
+      if (response.error?.message === "studio_task_project_unavailable")
+        throw new StudioInputError("Reopen the project to add a node.");
+      return { id: result<string>(response), project_id, kind, name, due_date };
+    }
+    case "flow-connect": {
+      const connected = await db.rpc("studio_connect_node", {
+        target_project: uuid(data.project_id),
+        node_id: field(data.id, "node", 180, true),
+        parent_node: field(data.parent_id, "parent", 180) || null,
+        node_priority: choice(data.priority, priorities, "priority"),
+      });
+      if (connected.error?.message === "studio_flow_cycle")
+        throw new StudioInputError("Choose a parent outside this branch.");
+      if (connected.error?.message === "studio_flow_missing")
+        throw new StudioInputError("This node was removed. Refresh the project.");
+      result(connected);
+      return { status: "saved" };
+    }
+    case "project-remove":
+    case "client-remove": {
+      const id = uuid(data.id);
+      const deleted =
+        action === "project-remove"
+          ? await db.rpc("studio_remove_project", { target_project: id })
+          : await db.rpc("studio_remove_client", { target_client: id });
+      const paths = result<string[]>(deleted);
+      if (paths.length) await del(paths, blobCredentials()).catch(() => undefined);
+      return { id };
+    }
+    case "task-remove":
+    case "transaction-remove":
+    case "inbox-remove":
+    case "template-remove": {
+      const names = {
+        "task-remove": "tasks",
+        "transaction-remove": "transactions",
+        "inbox-remove": "inbox",
+        "template-remove": "templates",
+      } as const;
+      const id = uuid(data.id);
+      let query = table(db, names[action]).delete().eq("id", id);
+      if (action === "task-remove" || action === "transaction-remove")
+        query = query.eq("project_id", uuid(data.project_id));
+      result(await query);
+      return { id };
+    }
+    case "invoice-unlink": {
+      const removed = await table(db, "invoice_links")
+        .delete()
+        .eq("project_id", uuid(data.project_id))
+        .eq("invoice_id", field(data.id, "invoice", 128, true));
+      if (removed.error?.code === "23503")
+        throw new StudioInputError(
+          "Remove this invoice’s linked transactions before unlinking it.",
+        );
+      result(removed);
+      return { status: "removed" };
+    }
     case "client": {
       const email = field(data.email, "email", 254);
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))

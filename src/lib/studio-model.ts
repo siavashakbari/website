@@ -99,7 +99,14 @@ export type TaskRecord = {
 export type Task = TaskRecord & { subtasks: TaskRecord[] };
 export type Settings = { timezone: string; reminder_hour: number };
 export type InboxItem = { id: string; body: string; processed_at: string | null };
+export type FlowNode = {
+  id: string;
+  project_id: string;
+  parent_id: string | null;
+  priority: Priority;
+};
 export type StudioData = {
+  flow: FlowNode[];
   projects: Project[];
   clients: Client[];
   templates: Template[];

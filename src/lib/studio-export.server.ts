@@ -313,6 +313,7 @@ export async function studioBackup(db: StudioDb) {
     "entries",
     "transactions",
     "invoice_links",
+    "flow_nodes",
     "inbox",
     "activity",
     "daily_digests",
@@ -320,7 +321,7 @@ export async function studioBackup(db: StudioDb) {
   ] as const;
   const [rows, settings, invoiceArchive] = await Promise.all([
     Promise.all(names.map((name) => studioRows(db, name))),
-    db.from("studio_settings").select().eq("id", 1).single(),
+    db.from("studio_settings").select("id,timezone,reminder_hour,created_at").eq("id", 1).single(),
     readInvoiceArchive(),
   ]);
   if (settings.error) throw new Error("Studio settings backup failed.");
