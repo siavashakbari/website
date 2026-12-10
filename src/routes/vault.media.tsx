@@ -230,7 +230,7 @@ function VaultMediaView() {
         const cloudName = sized.rawExt
           ? `media${sized.rawExt.toLowerCase()}`
           : "media.mp4";
-        setUploadProgress({ percent: 90, message: "Uploading compressed video to cloud storage..." });
+        setUploadProgress({ percent: 90, message: "Uploading video to cloud storage..." });
         try {
           const uploaded = await uploadToCloudStorage(sized.blob, cloudName, {
             contentType: sized.blob.type,

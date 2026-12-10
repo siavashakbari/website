@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState, useEffect } from "react";
+import React, { useCallback, useRef, useState, useEffect } from "react";
 import { X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -10,41 +10,6 @@ const formatTime = (seconds: number) => {
   const minutes = Math.floor(seconds / 60);
   const remainingSeconds = Math.floor(seconds % 60);
   return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
-};
-
-const CustomSlider = ({
-  value,
-  onChange,
-  className,
-}: {
-  value: number;
-  onChange: (value: number) => void;
-  className?: string;
-}) => {
-  return (
-    <div
-      className={cn(
-        "relative w-full h-1 bg-white/25 rounded-full cursor-pointer py-1.5 flex items-center",
-        className
-      )}
-      onClick={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const percentage = (x / rect.width) * 100;
-        onChange(Math.min(Math.max(percentage, 0), 100));
-      }}
-    >
-      <div className="relative w-full h-1 bg-white/20 rounded-full overflow-hidden">
-        <motion.div
-          className="absolute top-0 left-0 h-full bg-[#EFEFEF] rounded-full"
-          style={{ width: `${value}%` }}
-          initial={{ width: 0 }}
-          animate={{ width: `${value}%` }}
-          transition={{ type: "spring", stiffness: 300, damping: 30 }}
-        />
-      </div>
-    </div>
-  );
 };
 
 export interface VideoPlayerProps {
@@ -69,29 +34,34 @@ export const VideoPlayer = ({
   onRatioChange,
 }: VideoPlayerProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const scrubbing = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [showControls, setShowControls] = useState(true);
   const hideControlsTimer = useRef<NodeJS.Timeout | null>(null);
 
-  const resetHideTimer = () => {
+  const resetHideTimer = useCallback(() => {
     setShowControls(true);
     if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current);
     hideControlsTimer.current = setTimeout(() => {
-      if (isPlaying) {
+      if (
+        isPlaying &&
+        !scrubbing.current &&
+        !controlsRef.current?.contains(document.activeElement)
+      ) {
         setShowControls(false);
       }
     }, 3500);
-  };
+  }, [isPlaying]);
 
   useEffect(() => {
     resetHideTimer();
     return () => {
       if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current);
     };
-  }, [isPlaying]);
+  }, [resetHideTimer]);
 
   const togglePlay = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -105,61 +75,24 @@ export const VideoPlayer = ({
     }
   };
 
-  const handleLoadedMetadata = () => {
-    if (videoRef.current) {
-      const { videoWidth, videoHeight, duration: dur } = videoRef.current;
-      if (videoWidth && videoHeight) {
-        onRatioChange?.(videoWidth / videoHeight);
-      }
-      if (isFinite(dur) && dur > 0) {
-        setDuration(dur);
-      }
-    }
+  const syncTime = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const end = video.seekable.length ? video.seekable.end(video.seekable.length - 1) : 0;
+    setDuration(Number.isFinite(video.duration) ? video.duration : Number.isFinite(end) ? end : 0);
+    setCurrentTime(video.currentTime);
   };
 
-  const handleDurationChange = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    const dur = v.duration;
-    if (isFinite(dur) && dur > 0) {
-      setDuration(dur);
-    }
-  };
-
-  const handleTimeUpdate = () => {
-    if (videoRef.current) {
-      const cur = videoRef.current.currentTime;
-      const dur = videoRef.current.duration;
-      setCurrentTime(cur);
-      if (isFinite(dur) && dur > 0) {
-        if (dur !== duration) setDuration(dur);
-        setProgress((cur / dur) * 100);
-      }
-      // progress stays at 0 until a real duration is known — never NaN
-    }
-  };
-
-  const handleSeek = (value: number) => {
-    if (videoRef.current && videoRef.current.duration) {
-      const time = (value / 100) * videoRef.current.duration;
-      if (isFinite(time)) {
-        videoRef.current.currentTime = time;
-        setProgress(value);
-        resetHideTimer();
-      }
-    }
+  const handleSeek = (time: number) => {
+    const video = videoRef.current;
+    if (!video || !duration || !Number.isFinite(time)) return;
+    video.currentTime = Math.min(duration, Math.max(time, 0));
+    setCurrentTime(video.currentTime);
+    resetHideTimer();
   };
 
   const skipTime = (seconds: number) => {
-    if (videoRef.current) {
-      const curDur = Number.isFinite(videoRef.current.duration) ? videoRef.current.duration : Infinity;
-      const newTime = Math.min(
-        Math.max(videoRef.current.currentTime + seconds, 0),
-        curDur
-      );
-      videoRef.current.currentTime = newTime;
-      resetHideTimer();
-    }
+    if (videoRef.current) handleSeek(videoRef.current.currentTime + seconds);
   };
 
   // Keyboard navigation with stable ref handlers to avoid listener churn
@@ -168,6 +101,13 @@ export const VideoPlayer = ({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key !== "Escape" &&
+        (e.target as HTMLElement | null)?.closest(
+          "input, textarea, select, button, [contenteditable]",
+        )
+      )
+        return;
       if (e.key === " " || e.key === "k") {
         e.preventDefault();
         handlersRef.current.togglePlay();
@@ -189,7 +129,7 @@ export const VideoPlayer = ({
     <div
       className={cn(
         "relative w-full h-full mx-auto overflow-hidden bg-black select-none",
-        className
+        className,
       )}
       onMouseMove={resetHideTimer}
       onClick={resetHideTimer}
@@ -197,9 +137,20 @@ export const VideoPlayer = ({
       <video
         ref={videoRef}
         className="w-full h-full object-contain cursor-pointer"
-        onTimeUpdate={handleTimeUpdate}
-        onLoadedMetadata={handleLoadedMetadata}
-        onDurationChange={handleDurationChange}
+        onTimeUpdate={syncTime}
+        onSeeking={syncTime}
+        onSeeked={syncTime}
+        onProgress={syncTime}
+        onLoadedMetadata={(event) => {
+          const { videoWidth, videoHeight } = event.currentTarget;
+          if (videoWidth && videoHeight) onRatioChange?.(videoWidth / videoHeight);
+          syncTime();
+        }}
+        onDurationChange={syncTime}
+        onEmptied={() => {
+          setDuration(0);
+          setCurrentTime(0);
+        }}
         src={src}
         poster={poster}
         preload={autoPlay ? "auto" : "metadata"}
@@ -255,16 +206,35 @@ export const VideoPlayer = ({
             {/* Bottom dark vignette gradient */}
             <div className="absolute bottom-0 inset-x-0 h-48 bg-gradient-to-t from-black/90 via-black/45 to-transparent pointer-events-none" />
 
-            <div className="relative z-30 px-6 sm:px-8 pb-6 sm:pb-8 pointer-events-auto">
+            <div
+              ref={controlsRef}
+              onBlur={resetHideTimer}
+              className="relative z-30 px-6 sm:px-8 pb-6 sm:pb-8 pointer-events-auto"
+            >
               {/* Timeline Row */}
               <div className="flex items-center gap-3 sm:gap-4 mb-4">
                 <span className="text-[#EFEFEF] text-xs sm:text-sm font-medium tabular-nums drop-shadow">
                   {formatTime(currentTime)}
                 </span>
-                <CustomSlider
-                  value={progress}
-                  onChange={handleSeek}
-                  className="flex-1"
+                <input
+                  aria-label="Video timeline"
+                  aria-valuetext={formatTime(currentTime) + " of " + formatTime(duration)}
+                  className="min-w-0 flex-1 cursor-pointer accent-[#2CE3C0] focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-[#2CE3C0] disabled:cursor-default disabled:opacity-50"
+                  type="range"
+                  min={0}
+                  max={duration || 1}
+                  step={0.05}
+                  value={Math.min(currentTime, duration)}
+                  disabled={!duration}
+                  onPointerDown={(event) => {
+                    scrubbing.current = true;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onLostPointerCapture={() => {
+                    scrubbing.current = false;
+                    resetHideTimer();
+                  }}
+                  onChange={(event) => handleSeek(event.currentTarget.valueAsNumber)}
                 />
                 <span className="text-[#EFEFEF] text-xs sm:text-sm font-medium tabular-nums drop-shadow">
                   -{formatTime(Math.max((duration || 0) - currentTime, 0))}
@@ -374,4 +344,3 @@ export const VideoPlayer = ({
 };
 
 export default VideoPlayer;
-

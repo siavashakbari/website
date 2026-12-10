@@ -45,7 +45,7 @@ export interface ProcessMediaOptions {
 function resizeCanvas(
   source: CanvasImageSource,
   targetWidth: number,
-  targetHeight: number
+  targetHeight: number,
 ): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = targetWidth;
@@ -63,7 +63,7 @@ function resizeCanvas(
  */
 export async function processMediaUpload(
   file: File,
-  options: ProcessMediaOptions = {}
+  options: ProcessMediaOptions = {},
 ): Promise<SizedMediaResult> {
   const isVideo = file.type.startsWith("video/") || file.name.match(/\.(mp4|webm|mov)$/i) !== null;
 
@@ -148,309 +148,17 @@ async function processImageFile(file: File): Promise<SizedMediaResult> {
   });
 }
 
-function getVideoExt(file: File): string {
-  const lower = file.name.toLowerCase();
-  if (lower.endsWith(".webm") || file.type === "video/webm") return ".webm";
-  if (lower.endsWith(".mov") || file.type === "video/quicktime") return ".mov";
-  return ".mp4";
-}
-
-const STUDIO_VIDEO_TARGET_BITRATE = 1_500_000;
-const STUDIO_AUDIO_BITRATE = 128_000; // matches scripts/transcode-video.mjs 128k
-const STUDIO_MB_PER_30S = 6;
-const MAX_BROWSER_COMPRESS_DURATION_SEC = 60;
-
-/**
- * Caps the playback version at 720p without upscaling.
- */
-function computeStudioVideoDimensions(origW: number, origH: number): { width: number; height: number } {
-  const safeW = Math.max(2, origW || 1920);
-  const safeH = Math.max(2, origH || 1080);
-  const isPortrait = safeH > safeW;
-  const maxW = isPortrait ? 720 : 1280;
-  const maxH = isPortrait ? 1280 : 720;
-  const scale = Math.min(1, maxW / safeW, maxH / safeH);
-  // Keep even pixel dimensions for hardware/codec compatibility
-  const width = Math.max(2, Math.round((safeW * scale) / 2) * 2);
-  const height = Math.max(2, Math.round((safeH * scale) / 2) * 2);
-  return { width, height };
-}
-
-function pickRecorderMimeType(withAudio: boolean): { mimeType: string; ext: string } | null {
-  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
-    return null;
-  }
-  // Prefer H.264 for playback across browsers, with VP8 as the lightweight fallback.
-  const candidates: Array<{ mimeType: string; ext: string }> = withAudio
-    ? [
-        { mimeType: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", ext: ".mp4" },
-        { mimeType: "video/webm;codecs=vp8,opus", ext: ".webm" },
-        { mimeType: "video/webm;codecs=vp9,opus", ext: ".webm" },
-        { mimeType: "video/webm", ext: ".webm" },
-        { mimeType: "video/mp4", ext: ".mp4" },
-      ]
-    : [
-        { mimeType: "video/mp4;codecs=avc1.42E01E", ext: ".mp4" },
-        { mimeType: "video/webm;codecs=vp8", ext: ".webm" },
-        { mimeType: "video/webm;codecs=vp9", ext: ".webm" },
-        { mimeType: "video/webm", ext: ".webm" },
-        { mimeType: "video/mp4", ext: ".mp4" },
-      ];
-  for (const c of candidates) {
-    if (MediaRecorder.isTypeSupported(c.mimeType)) return c;
-  }
-  return null;
-}
-
-/**
- * Compresses oversized short videos in the browser using the studio target spec
- * (max 720p, 1.5 Mbps video + 128 kbps audio), keeping the smaller result.
- */
-async function compressVideoToStudioSpec(
-  fileUrl: string,
-  origW: number,
-  origH: number,
-  durationSec: number,
-  onProgress?: (percent: number, message: string) => void
-): Promise<{ blob: Blob; ext: string; width: number; height: number } | null> {
-  const probeCanvas = document.createElement("canvas");
-  if (typeof probeCanvas.captureStream !== "function") return null;
-  if (!pickRecorderMimeType(false)) return null;
-
-  const { width, height } = computeStudioVideoDimensions(origW, origH);
-
-  return new Promise((resolve) => {
-    const recVideo = document.createElement("video");
-    recVideo.preload = "auto";
-    recVideo.playsInline = true;
-    recVideo.crossOrigin = "anonymous";
-
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      resolve(null);
-      return;
-    }
-
-    let audioCtx: AudioContext | null = null;
-    let stream: MediaStream | null = null;
-    let recorder: MediaRecorder | null = null;
-    let rafId = 0;
-    let settled = false;
-    let hardTimeout: ReturnType<typeof setTimeout> | null = null;
-    let stallTimer: ReturnType<typeof setInterval> | null = null;
-    let lastTime = -1;
-    let stalledChecks = 0;
-    const chunks: Blob[] = [];
-
-    const cleanup = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      if (hardTimeout) clearTimeout(hardTimeout);
-      if (stallTimer) clearInterval(stallTimer);
-      try {
-        recVideo.onloadeddata = null;
-        recVideo.oncanplay = null;
-        recVideo.onended = null;
-        recVideo.onerror = null;
-        recVideo.pause();
-        recVideo.removeAttribute("src");
-        recVideo.load();
-      } catch {
-        // ignore
-      }
-      if (stream) {
-        for (const t of stream.getTracks()) {
-          try {
-            t.stop();
-          } catch {
-            // ignore
-          }
-        }
-      }
-      if (audioCtx) {
-        audioCtx.close().catch(() => {});
-      }
-    };
-
-    const finishNull = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(null);
-    };
-
-    hardTimeout = setTimeout(() => {
-      if (recorder && recorder.state === "recording") {
-        try {
-          recorder.stop();
-          return;
-        } catch {
-          // ignore
-        }
-      }
-      finishNull();
-    }, Math.min(65000, Math.ceil(durationSec * 1000) + 12000));
-
-    let started = false;
-    const startCapture = async () => {
-      if (settled || started) return;
-      started = true;
-      try {
-        ctx.drawImage(recVideo, 0, 0, width, height);
-        const videoStream = canvas.captureStream(30);
-        const tracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
-        let hasLiveAudio = false;
-
-        // Only attach audio track if AudioContext genuinely resumes (prevents headless/muted stall)
-        try {
-          const AudioCtx =
-            window.AudioContext ||
-            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-          if (AudioCtx) {
-            audioCtx = new AudioCtx();
-            if (audioCtx.state === "suspended") {
-              await Promise.race([
-                audioCtx.resume().catch(() => {}),
-                new Promise((r) => setTimeout(r, 250)),
-              ]);
-            }
-            if (audioCtx.state === "running") {
-              const source = audioCtx.createMediaElementSource(recVideo);
-              const dest = audioCtx.createMediaStreamDestination();
-              source.connect(dest);
-              const audioTracks = dest.stream.getAudioTracks();
-              if (audioTracks.length > 0) {
-                tracks.push(...audioTracks);
-                hasLiveAudio = true;
-              }
-            }
-          }
-        } catch {
-          hasLiveAudio = false;
-        }
-
-        if (!hasLiveAudio) {
-          recVideo.muted = true;
-        }
-
-        const recorderFormat = pickRecorderMimeType(hasLiveAudio) || pickRecorderMimeType(false);
-        if (!recorderFormat) {
-          finishNull();
-          return;
-        }
-
-        stream = new MediaStream(tracks);
-        recorder = new MediaRecorder(stream, {
-          mimeType: recorderFormat.mimeType,
-          videoBitsPerSecond: STUDIO_VIDEO_TARGET_BITRATE,
-          ...(hasLiveAudio ? { audioBitsPerSecond: STUDIO_AUDIO_BITRATE } : {}),
-        });
-
-        recorder.ondataavailable = (ev) => {
-          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-        };
-
-        recorder.onstop = () => {
-          if (settled) return;
-          settled = true;
-          cleanup();
-          if (chunks.length === 0) {
-            resolve(null);
-            return;
-          }
-          const blob = new Blob(chunks, { type: recorderFormat.mimeType });
-          resolve(blob.size > 0 ? { blob, ext: recorderFormat.ext, width, height } : null);
-        };
-
-        recorder.onerror = finishNull;
-
-        const drawLoop = () => {
-          if (settled) return;
-          if (recVideo.ended || (durationSec > 0 && recVideo.currentTime >= durationSec - 0.05)) {
-            ctx.drawImage(recVideo, 0, 0, width, height);
-            if (recorder && recorder.state === "recording") {
-              recorder.stop();
-            }
-            return;
-          }
-          ctx.drawImage(recVideo, 0, 0, width, height);
-          if (durationSec > 0) {
-            const pct = Math.min(96, Math.max(8, Math.round((recVideo.currentTime / durationSec) * 90) + 5));
-            onProgress?.(
-              pct,
-              `Compressing video for web playback (${width}x${height})... ${Math.min(100, Math.round((recVideo.currentTime / durationSec) * 100))}%`,
-            );
-          }
-          rafId = requestAnimationFrame(drawLoop);
-        };
-
-        recVideo.onended = () => {
-          ctx.drawImage(recVideo, 0, 0, width, height);
-          if (recorder && recorder.state === "recording") {
-            recorder.stop();
-          }
-        };
-
-        // Abort gracefully to IndexedDB if browser decoder freezes for >3s
-        stallTimer = setInterval(() => {
-          if (settled || recVideo.ended) return;
-          if (recVideo.currentTime > lastTime + 0.01) {
-            lastTime = recVideo.currentTime;
-            stalledChecks = 0;
-          } else {
-            stalledChecks += 1;
-            if (stalledChecks >= 3) {
-              finishNull();
-            }
-          }
-        }, 1200);
-
-        recorder.start(250);
-        rafId = requestAnimationFrame(drawLoop);
-        recVideo.play().catch(() => {
-          recVideo.muted = true;
-          recVideo.play().catch(finishNull);
-        });
-      } catch {
-        finishNull();
-      }
-    };
-
-    recVideo.onerror = finishNull;
-    recVideo.onloadeddata = () => {
-      void startCapture();
-    };
-    recVideo.oncanplay = () => {
-      void startCapture();
-    };
-    // Attach handlers BEFORE setting src so cached blob URLs cannot miss events
-    recVideo.src = fileUrl;
-  });
-}
-
-/**
- * Extracts a video poster/thumbnail and compresses the clip to studio spec
- * before returning the playback blob and thumbnail.
- *
- * Primary path: WebCodecs re-encode — works for ANY duration and runs faster
- * than real-time. Fallback: canvas/MediaRecorder capture (<= 60s clips only).
- */
 async function processVideoFile(
   file: File,
-  options: ProcessMediaOptions = {}
+  options: ProcessMediaOptions = {},
 ): Promise<SizedMediaResult> {
   const { onProgress, compressOversizedVideo = true } = options;
-  const rawExt = getVideoExt(file);
   const originalKb = Math.round(file.size / 1024);
 
-  onProgress?.(3, "Inspecting video dimensions & studio size budget...");
+  onProgress?.(3, "Checking video and generating a thumbnail...");
 
   const probe = await new Promise<{
     fileUrl: string;
-    origW: number;
-    origH: number;
     durationSec: number;
     thumbUrl: string;
     thumbSizeKb: number;
@@ -464,6 +172,7 @@ async function processVideoFile(
 
     let finished = false;
     let seekTimer: ReturnType<typeof setTimeout> | null = null;
+    const probeTimer = setTimeout(failProbe, 15000);
 
     const cleanupProbeVideo = () => {
       try {
@@ -481,6 +190,7 @@ async function processVideoFile(
     const finishWithFrame = () => {
       if (finished) return;
       finished = true;
+      clearTimeout(probeTimer);
       if (seekTimer) clearTimeout(seekTimer);
 
       const origW = video.videoWidth || 1920;
@@ -492,7 +202,7 @@ async function processVideoFile(
       let thumbSizeKb = 0;
       if (video.videoWidth > 0 && video.videoHeight > 0) {
         try {
-          const MAX_THUMB_EDGE = 450;
+          const MAX_THUMB_EDGE = Math.min(450, Math.max(origW, origH));
           let thumbW = origW;
           let thumbH = origH;
           if (origW >= origH) {
@@ -515,7 +225,7 @@ async function processVideoFile(
       }
 
       cleanupProbeVideo();
-      resolve({ fileUrl, origW, origH, durationSec, thumbUrl, thumbSizeKb });
+      resolve({ fileUrl, durationSec, thumbUrl, thumbSizeKb });
     };
 
     video.onloadeddata = () => {
@@ -537,9 +247,10 @@ async function processVideoFile(
 
     video.onseeked = finishWithFrame;
 
-    video.onerror = () => {
+    function failProbe() {
       if (finished) return;
       finished = true;
+      clearTimeout(probeTimer);
       if (seekTimer) clearTimeout(seekTimer);
       cleanupProbeVideo();
       URL.revokeObjectURL(fileUrl);
@@ -548,90 +259,38 @@ async function processVideoFile(
           "Could not decode this video format in the browser. Use MP4 (H.264) / WebM, or paste a hosted video URL.",
         ),
       );
-    };
+    }
+
+    video.onerror = failProbe;
 
     // Attach handlers BEFORE setting src so cached blob URLs cannot miss events
     video.src = fileUrl;
   });
 
-  const studioBudgetBytes =
-    probe.durationSec > 0
-      ? Math.max(2 * 1024 * 1024, (probe.durationSec / 30) * STUDIO_MB_PER_30S * 1024 * 1024)
-      : 15 * 1024 * 1024;
-
-  let activeBlob: Blob = file;
-  let activeExt = rawExt;
-  let activeUrl = probe.fileUrl;
-  let outW = probe.origW;
-  let outH = probe.origH;
-  let compressedFromKb: number | undefined;
-
-  const needsCompression =
-    compressOversizedVideo &&
-    file.size > studioBudgetBytes;
-
-  if (needsCompression) {
-    onProgress?.(
-      5,
-      `File ${(file.size / 1024 / 1024).toFixed(1)} MB exceeds studio budget (${(studioBudgetBytes / 1024 / 1024).toFixed(1)} MB). Compressing...`,
-    );
-
-    // Primary: WebCodecs re-encode (any duration, faster than real-time)
-    const { isWebCodecsSupported, transcodeToStudioSpec } = await import("@/lib/webcodecs-transcoder");
-    if (isWebCodecsSupported()) {
-      try {
-        const compressed = await transcodeToStudioSpec(file, { onProgress });
-        if (compressed && compressed.blob.size > 0 && compressed.blob.size < file.size * 0.92) {
-          URL.revokeObjectURL(probe.fileUrl);
-          activeBlob = compressed.blob;
-          activeExt = ".mp4";
-          activeUrl = URL.createObjectURL(compressed.blob);
-          outW = compressed.width;
-          outH = compressed.height;
-          compressedFromKb = originalKb;
-        }
-      } catch (err: any) {
-        onProgress?.(10, `WebCodecs compression failed (${err?.message ?? err}); trying fallback...`);
-      }
-    }
-
-    // Fallback: canvas/MediaRecorder capture — real-time, only for short clips
-    if (compressedFromKb === undefined && probe.durationSec > 0 && probe.durationSec <= MAX_BROWSER_COMPRESS_DURATION_SEC) {
-      const compressed = await compressVideoToStudioSpec(
-        probe.fileUrl,
-        probe.origW,
-        probe.origH,
-        probe.durationSec,
-        onProgress,
-      );
-      if (compressed && compressed.blob.size > 0 && compressed.blob.size < file.size * 0.92) {
-        URL.revokeObjectURL(probe.fileUrl);
-        activeBlob = compressed.blob;
-        activeExt = compressed.ext;
-        activeUrl = URL.createObjectURL(compressed.blob);
-        outW = compressed.width;
-        outH = compressed.height;
-        compressedFromKb = originalKb;
-      }
-    }
+  let prepared;
+  try {
+    const { prepareWebVideo } = await import("@/lib/webcodecs-transcoder");
+    prepared = await prepareWebVideo(file, probe.durationSec, compressOversizedVideo, onProgress);
+  } catch (error) {
+    URL.revokeObjectURL(probe.fileUrl);
+    throw error;
   }
-
-  onProgress?.(98, "Saving studio-sized video...");
-
-  const finalSizeKb = Math.round(activeBlob.size / 1024);
+  const converted = prepared.blob !== file;
+  const activeUrl = converted ? URL.createObjectURL(prepared.blob) : probe.fileUrl;
+  if (converted) URL.revokeObjectURL(probe.fileUrl);
 
   onProgress?.(100, "Video ready");
   return {
     fullUrl: activeUrl,
     thumbUrl: probe.thumbUrl,
-    width: outW,
-    height: outH,
-    fullSizeKb: finalSizeKb,
+    width: prepared.width,
+    height: prepared.height,
+    fullSizeKb: Math.round(prepared.blob.size / 1024),
     thumbSizeKb: probe.thumbSizeKb,
-    compressedFromKb,
-    durationSec: probe.durationSec || undefined,
+    compressedFromKb: converted && prepared.blob.size < file.size ? originalKb : undefined,
+    durationSec: prepared.duration,
     isVideo: true,
-    blob: activeBlob,
-    rawExt: activeExt,
+    blob: prepared.blob,
+    rawExt: prepared.extension,
   };
 }

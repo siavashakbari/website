@@ -2,7 +2,13 @@
 import { requireVaultToken } from "./supabase-client";
 
 function sanitizeFileName(name: string): string {
-  return name.trim().replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120) || "upload";
+  return (
+    name
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 120) || "upload"
+  );
 }
 
 export interface CloudUploadResult {
@@ -23,12 +29,25 @@ export async function uploadToCloudStorage(
   options: { contentType?: string; onProgress?: (percent: number) => void; blog?: boolean } = {},
 ): Promise<CloudUploadResult> {
   const extension = fileName.toLowerCase().split(".").pop();
-  const inferredVideo = extension === "mov" ? "video/quicktime" :
-    extension === "mp4" || extension === "webm" ? `video/${extension}` : undefined;
-  const contentType = options.contentType || blob.type || inferredVideo || "application/octet-stream";
+  const inferredVideo =
+    extension === "mov"
+      ? "video/quicktime"
+      : extension === "mp4" || extension === "webm"
+        ? `video/${extension}`
+        : undefined;
+  const contentType = (
+    options.contentType ||
+    blob.type ||
+    inferredVideo ||
+    "application/octet-stream"
+  )
+    .split(";", 1)[0]
+    .trim()
+    .toLowerCase();
   const kind = contentType.startsWith("video/") ? "videos" : "images";
   const pathname = `${options.blog ? "blog-" : ""}${kind}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
-  const uploaded = await uploadPresigned(pathname, blob, {
+  const body = blob.type === contentType ? blob : blob.slice(0, blob.size, contentType);
+  const uploaded = await uploadPresigned(pathname, body, {
     access: "private",
     contentType,
     multipart: blob.size > 8 * 1024 * 1024,
