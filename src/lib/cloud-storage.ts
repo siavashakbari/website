@@ -1,4 +1,4 @@
-﻿import { uploadPresigned } from "@vercel/blob/client";
+﻿import { upload, uploadPresigned } from "@vercel/blob/client";
 import { requireVaultToken } from "./supabase-client";
 
 function sanitizeFileName(name: string): string {
@@ -45,16 +45,35 @@ export async function uploadToCloudStorage(
     .trim()
     .toLowerCase();
   const kind = contentType.startsWith("video/") ? "videos" : "images";
+  const maximumMb = kind === "videos" ? 500 : 30;
+  if (blob.size > maximumMb * 1024 * 1024)
+    throw new Error("This file exceeds the " + maximumMb + " MB upload limit.");
   const pathname = `${options.blog ? "blog-" : ""}${kind}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
   const body = blob.type === contentType ? blob : blob.slice(0, blob.size, contentType);
-  const uploaded = await uploadPresigned(pathname, body, {
-    access: "private",
+  let progress = 0;
+  const uploadOptions = {
+    access: "private" as const,
     contentType,
     multipart: blob.size > 8 * 1024 * 1024,
     handleUploadUrl: "/api/blob-upload",
-    headers: { authorization: `Bearer ${await requireVaultToken()}` },
-    onUploadProgress: ({ percentage }) => options.onProgress?.(Math.round(percentage)),
-  });
+    onUploadProgress: ({ percentage }: { percentage: number }) => {
+      progress = Math.max(progress, Math.min(99, Math.round(percentage)));
+      options.onProgress?.(progress);
+    },
+  };
+  const send = async (sendUpload: typeof upload) =>
+    sendUpload(pathname, body, {
+      ...uploadOptions,
+      headers: { authorization: "Bearer " + (await requireVaultToken()) },
+    });
+  let uploaded;
+  try {
+    uploaded = await send(upload);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (!/access denied|token.*expired|retrieve the client token/i.test(message)) throw error;
+    uploaded = await send(uploadPresigned);
+  }
   options.onProgress?.(100);
   return {
     url: `/api/blob-media?pathname=${encodeURIComponent(uploaded.pathname)}`,

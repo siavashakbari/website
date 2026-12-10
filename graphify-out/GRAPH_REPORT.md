@@ -1,7 +1,7 @@
 # Graph Report - Creative Showcase Studio  (2026-12-10)
 
 ## Corpus Check
-- 189 files · ~245,485 words
+- 189 files · ~245,691 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 20 file(s) not represented in the graph (top: .ttf 9, (none) 4, .woff2 3)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a7336143`
+- Built from commit: `755e0b10`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -91,12 +91,12 @@
 10. `currentLocale()` - 33 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Overview()` --indirect_call--> `activeProject()`  [INFERRED]
-  src/components/vault/StudioWorkspace.tsx → src/lib/studio-model.ts
 - `PageNodeCardProps` --references--> `VaultPageItem`  [EXTRACTED]
   src/routes/vault.pages.tsx → src/lib/vault-store.ts
 - `getCustomTaxonomy()` --calls--> `isContentReady()`  [EXTRACTED]
   src/lib/studio-store.ts → src/lib/published-store.ts
+- `Overview()` --indirect_call--> `activeProject()`  [INFERRED]
+  src/components/vault/StudioWorkspace.tsx → src/lib/studio-model.ts
 - `notifyStudioNote()` --indirect_call--> `fetch()`  [INFERRED]
   src/lib/studio-telegram.server.ts → src/server.ts
 - `notifyStudioTask()` --indirect_call--> `fetch()`  [INFERRED]
@@ -346,15 +346,15 @@ Nodes (30): buildLivePhotoViewState(), computeClientPhotoState(), computeInitial
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `@tanstack/react-router` connect `@tanstack/react-router` to `getVaultPages`, `InvoiceManager.tsx`, `ProjectFlow.tsx`, `vault.media.tsx`, `routeTree.gen.ts`, `about.tsx`, `studio-export.server.ts`, `dependencies`, `vault.site-content.tsx`, `react`, `$discipline.$specialty.$project.index.tsx`, `published-store.ts`, `__root.tsx`, `package.json`, `StudioInputError`, `AdaptiveThumb.tsx`, `vault.pages.tsx`, `brand-discovery.tsx`, `withLocale`, `studioDb`, `telegram-api.server.ts`, `FileRoutesByPath`, `StudioWorkspace.tsx`, `DedicatedPhotoView.tsx`?**
-  _High betweenness centrality (0.092) - this node is a cross-community bridge._
+  _High betweenness centrality (0.093) - this node is a cross-community bridge._
 - **Should `projects.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.006711409395973154 - nodes in this community are weakly interconnected._
 - **Why does `react` connect `react` to `InvoiceManager.tsx`, `ProjectFlow.tsx`, `vault.media.tsx`, `about.tsx`, `dependencies`, `vault-store.ts`, `@tanstack/react-router`, `vault.site-content.tsx`, `$discipline.$specialty.$project.index.tsx`, `cn`, `published-store.ts`, `__root.tsx`, `package.json`, `AdaptiveThumb.tsx`, `expandable-gallery.tsx`, `vault.pages.tsx`, `brand-discovery.tsx`, `withLocale`, `StudioWorkspace.tsx`, `DedicatedPhotoView.tsx`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
+  _High betweenness centrality (0.093) - this node is a cross-community bridge._
 - **Should `studio-store.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.07207207207207207 - nodes in this community are weakly interconnected._
 - **Why does `@vercel/blob` connect `InvoiceManager.tsx` to `migrate-videos-to-vercel.mjs`, `published-store.ts`, `package.json`, `dependencies`, `vault.pages.tsx`, `ref_node_fs`, `studio.server.ts`?**
-  _High betweenness centrality (0.048) - this node is a cross-community bridge._
+  _High betweenness centrality (0.042) - this node is a cross-community bridge._
 - **Should `InvoiceManager.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.05674044265593561 - nodes in this community are weakly interconnected._
 - **Should `ProjectFlow.tsx` be split into smaller, more focused modules?**
