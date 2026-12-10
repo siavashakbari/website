@@ -8,6 +8,7 @@ import {
   type TaskRecord,
 } from "@/lib/studio-model";
 import { Editor, Field, RemoveRecord, button, control, type Submit } from "./StudioFields";
+import { FlowViewport } from "./FlowViewport";
 
 type Item = {
   id: string;
@@ -151,89 +152,73 @@ export function ProjectFlow({
         </button>
       </header>
       <div className="grid min-w-0 xl:grid-cols-[minmax(0,1fr)_16rem]">
-        <div
-          role="region"
-          aria-label="Project flow diagram"
-          tabIndex={0}
-          className="max-h-[65vh] min-h-56 overflow-auto bg-[#101010]"
-          style={{
-            backgroundImage: "radial-gradient(#303030 1px, transparent 1px)",
-            backgroundSize: "16px 16px",
-          }}
+        <FlowViewport
+          width={32 + Math.max(0, counts.length - 1) * column + cardWidth}
+          height={32 + Math.max(1, ...counts) * row}
         >
-          <div
-            className="relative"
-            style={{
-              width: 32 + Math.max(0, counts.length - 1) * column + cardWidth,
-              height: 32 + Math.max(1, ...counts) * row,
-            }}
-          >
-            <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full">
-              {cards.slice(1).map((card) => {
-                const linked = visible.get(card.id)!.parent;
-                if (!linked) return null;
-                const from = positions.get(linked);
-                if (!from) return null;
-                const x = from.x + cardWidth,
-                  y = from.y + cardHeight / 2,
-                  end = card.y + cardHeight / 2,
-                  mid = (x + card.x) / 2;
-                return (
-                  <path
-                    key={card.id}
-                    d={`M${x} ${y} C${mid} ${y}, ${mid} ${end}, ${card.x} ${end}`}
-                    fill="none"
-                    stroke={card.id === parent ? "#2CE3C0" : "#575757"}
-                    strokeDasharray={card.id === "draft" ? "4 3" : undefined}
-                    strokeWidth={1.5}
-                  />
-                );
-              })}
-            </svg>
-            {!items.size && !adding && (
-              <button
-                className={button + " m-4"}
-                disabled={busy || project.status === "Archived"}
-                onClick={() => {
-                  setDraftParent(root);
-                  setAdding(true);
-                }}
-              >
-                Add your first node
-              </button>
-            )}
+          <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full">
             {cards.slice(1).map((card) => {
-              const item = visible.get(card.id);
+              const linked = visible.get(card.id)!.parent;
+              if (!linked) return null;
+              const from = positions.get(linked);
+              if (!from) return null;
+              const x = from.x + cardWidth,
+                y = from.y + cardHeight / 2,
+                end = card.y + cardHeight / 2,
+                mid = (x + card.x) / 2;
               return (
-                <button
+                <path
                   key={card.id}
-                  type="button"
-                  disabled={busy || card.id === "draft" || (connecting && descendants.has(card.id))}
-                  aria-pressed={(adding ? draftParent : parent) === card.id}
-                  onClick={() => select(card.id)}
-                  className="absolute flex flex-col justify-center rounded-lg border border-white/20 bg-[#171717] px-3 text-left hover:border-white/50 aria-pressed:border-[#2CE3C0] focus-visible:outline-[#2CE3C0]"
-                  style={{ left: card.x, top: card.y, width: cardWidth, height: cardHeight }}
-                >
-                  <span className="flex items-center gap-2 text-xs capitalize text-neutral-400">
-                    {item?.type ?? "Project"}
-                    {item && (
-                      <>
-                        <Flag size={11} />
-                        {item.priority}
-                      </>
-                    )}
-                    {item?.task?.status === "completed" && (
-                      <Check size={14} aria-label="Completed" />
-                    )}
-                  </span>
-                  <span className="mt-1 line-clamp-2 text-sm font-medium">
-                    {item?.label ?? project.name}
-                  </span>
-                </button>
+                  d={`M${x} ${y} C${mid} ${y}, ${mid} ${end}, ${card.x} ${end}`}
+                  fill="none"
+                  stroke={card.id === parent ? "#2CE3C0" : "#575757"}
+                  strokeDasharray={card.id === "draft" ? "4 3" : undefined}
+                  strokeWidth={1.5}
+                />
               );
             })}
-          </div>
-        </div>
+          </svg>
+          {!items.size && !adding && (
+            <button
+              className={button + " m-4"}
+              disabled={busy || project.status === "Archived"}
+              onClick={() => {
+                setDraftParent(root);
+                setAdding(true);
+              }}
+            >
+              Add your first node
+            </button>
+          )}
+          {cards.slice(1).map((card) => {
+            const item = visible.get(card.id);
+            return (
+              <button
+                key={card.id}
+                type="button"
+                disabled={busy || card.id === "draft" || (connecting && descendants.has(card.id))}
+                aria-pressed={(adding ? draftParent : parent) === card.id}
+                onClick={() => select(card.id)}
+                className="absolute flex flex-col justify-center rounded-lg border border-white/20 bg-[#171717] px-3 text-left hover:border-white/50 aria-pressed:border-[#2CE3C0] focus-visible:outline-[#2CE3C0]"
+                style={{ left: card.x, top: card.y, width: cardWidth, height: cardHeight }}
+              >
+                <span className="flex items-center gap-2 text-xs capitalize text-neutral-400">
+                  {item?.type ?? "Project"}
+                  {item && (
+                    <>
+                      <Flag size={11} />
+                      {item.priority}
+                    </>
+                  )}
+                  {item?.task?.status === "completed" && <Check size={14} aria-label="Completed" />}
+                </span>
+                <span className="mt-1 line-clamp-2 text-sm font-medium">
+                  {item?.label ?? project.name}
+                </span>
+              </button>
+            );
+          })}
+        </FlowViewport>
         <aside className="min-w-0 space-y-3 border-t border-white/10 p-4 xl:border-l xl:border-t-0">
           <h3 className="break-words font-medium">
             {adding ? "New node" : (selected?.label ?? project.name)}

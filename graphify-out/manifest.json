@@ -1209,15 +1209,21 @@
     "semantic_hash": ""
   },
   "src/components/vault/ProjectFlow.tsx": {
-    "mtime": 1796894924.5138097,
-    "seen": 1796894950.127028,
-    "ast_hash": "3386612a0512b535fb0455c6db6d680d",
+    "mtime": 1796895328.238103,
+    "seen": 1796895346.443959,
+    "ast_hash": "98d93b6a7376d0f18a6c82c375e92c8f",
     "semantic_hash": ""
   },
   "supabase/migrations/20261210000200_studio_flow.sql": {
     "mtime": 1796892827.9187558,
     "seen": 1796893030.2719822,
     "ast_hash": "4b92767a20de51a80dbeac663b9a1319",
+    "semantic_hash": ""
+  },
+  "src/components/vault/FlowViewport.tsx": {
+    "mtime": 1796895328.2612011,
+    "seen": 1796895346.4439552,
+    "ast_hash": "c6b6edf260f6a9605a345ded10501789",
     "semantic_hash": ""
   },
   "package-lock.json": {
