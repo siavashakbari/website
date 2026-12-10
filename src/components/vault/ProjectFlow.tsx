@@ -7,7 +7,7 @@ import {
   type StudioData,
   type TaskRecord,
 } from "@/lib/studio-model";
-import { Editor, Field, RemoveRecord, button, type Submit } from "./StudioFields";
+import { Editor, Field, RemoveRecord, button, control, type Submit } from "./StudioFields";
 
 type Item = {
   id: string;
@@ -68,11 +68,21 @@ export function ProjectFlow({
 }) {
   const [selection, setSelection] = useState(root);
   const [adding, setAdding] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [draftParent, setDraftParent] = useState(root);
   const items = useMemo(() => projectItems(project, data), [project, data]);
   const selected = items.get(selection);
   const parent = selected?.id ?? root;
   const children = new Map<string, Item[]>();
-  for (const item of items.values()) {
+  const draft: Item = {
+    id: "draft",
+    label: "New node",
+    type: "Draft",
+    parent: items.has(draftParent) ? draftParent : root,
+    priority: "medium",
+  };
+  const visible = adding ? new Map([...items, [draft.id, draft] as const]) : items;
+  for (const item of visible.values()) {
     const key = items.has(item.parent) ? item.parent : root;
     const group = children.get(key) ?? [];
     group.push(item);
@@ -84,8 +94,8 @@ export function ProjectFlow({
         priorities.indexOf(b.priority) - priorities.indexOf(a.priority) ||
         a.label.localeCompare(b.label),
     );
-  const cards = [{ id: root, x: 16, y: 16 }];
-  const counts = [1];
+  const cards = [{ id: root, x: 16 - column, y: 16 }];
+  const counts: number[] = [];
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i];
     const depth = (card.x - 16) / column + 1;
@@ -98,8 +108,25 @@ export function ProjectFlow({
   const positions = new Map(cards.map((card) => [card.id, card]));
   const descendants = new Set([parent]);
   for (const card of cards.slice(1))
-    if (descendants.has(items.get(card.id)!.parent)) descendants.add(card.id);
-  function select(id: string) {
+    if (descendants.has(visible.get(card.id)!.parent)) descendants.add(card.id);
+  async function saveLink(parentId: string, priority = selected?.priority) {
+    if (!selected || !priority) return false;
+    return submit("flow-connect", {
+      project_id: project.id,
+      id: selected.id,
+      parent_id: parentId,
+      priority,
+    });
+  }
+  async function select(id: string) {
+    if (adding) {
+      setDraftParent(id);
+      return;
+    }
+    if (connecting && selected) {
+      if (!descendants.has(id) && (await saveLink(id))) setConnecting(false);
+      return;
+    }
     setSelection(id);
     setAdding(false);
   }
@@ -113,7 +140,11 @@ export function ProjectFlow({
         <button
           className={button}
           disabled={busy || project.status === "Archived"}
-          onClick={() => setAdding(true)}
+          onClick={() => {
+            setDraftParent(parent);
+            setAdding(true);
+            setConnecting(false);
+          }}
         >
           <Plus size={15} />
           Add node
@@ -133,13 +164,16 @@ export function ProjectFlow({
           <div
             className="relative"
             style={{
-              width: 32 + (counts.length - 1) * column + cardWidth,
-              height: 32 + Math.max(...counts) * row,
+              width: 32 + Math.max(0, counts.length - 1) * column + cardWidth,
+              height: 32 + Math.max(1, ...counts) * row,
             }}
           >
             <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full">
               {cards.slice(1).map((card) => {
-                const from = positions.get(items.get(card.id)!.parent) ?? cards[0];
+                const linked = visible.get(card.id)!.parent;
+                if (!linked) return null;
+                const from = positions.get(linked);
+                if (!from) return null;
                 const x = from.x + cardWidth,
                   y = from.y + cardHeight / 2,
                   end = card.y + cardHeight / 2,
@@ -150,18 +184,32 @@ export function ProjectFlow({
                     d={`M${x} ${y} C${mid} ${y}, ${mid} ${end}, ${card.x} ${end}`}
                     fill="none"
                     stroke={card.id === parent ? "#2CE3C0" : "#575757"}
+                    strokeDasharray={card.id === "draft" ? "4 3" : undefined}
                     strokeWidth={1.5}
                   />
                 );
               })}
             </svg>
-            {cards.map((card) => {
-              const item = items.get(card.id);
+            {!items.size && !adding && (
+              <button
+                className={button + " m-4"}
+                disabled={busy || project.status === "Archived"}
+                onClick={() => {
+                  setDraftParent(root);
+                  setAdding(true);
+                }}
+              >
+                Add your first node
+              </button>
+            )}
+            {cards.slice(1).map((card) => {
+              const item = visible.get(card.id);
               return (
                 <button
                   key={card.id}
                   type="button"
-                  aria-pressed={parent === card.id}
+                  disabled={busy || card.id === "draft" || (connecting && descendants.has(card.id))}
+                  aria-pressed={(adding ? draftParent : parent) === card.id}
                   onClick={() => select(card.id)}
                   className="absolute flex flex-col justify-center rounded-lg border border-white/20 bg-[#171717] px-3 text-left hover:border-white/50 aria-pressed:border-[#2CE3C0] focus-visible:outline-[#2CE3C0]"
                   style={{ left: card.x, top: card.y, width: cardWidth, height: cardHeight }}
@@ -192,9 +240,22 @@ export function ProjectFlow({
           </h3>
           {adding ? (
             <>
-              <p className="text-sm text-neutral-400">
-                Connected to {selected?.label ?? project.name}
-              </p>
+              <label className="block text-sm">
+                Connect to
+                <select
+                  className={control}
+                  aria-label="Connect to"
+                  value={draft.parent}
+                  onChange={(e) => setDraftParent(e.target.value)}
+                >
+                  <option value="">No connection</option>
+                  {Array.from(items.values()).map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <Editor
                 action="flow-create"
                 busy={busy}
@@ -204,7 +265,7 @@ export function ProjectFlow({
                   return saved;
                 }}
                 label="Create node"
-                hidden={{ project_id: project.id, parent_id: parent }}
+                hidden={{ project_id: project.id, parent_id: draft.parent }}
               >
                 <Field
                   name="kind"
@@ -226,32 +287,50 @@ export function ProjectFlow({
             </>
           ) : selected ? (
             <>
-              <Editor
-                key={[selected.id, selected.parent, selected.priority].join("|")}
-                action="flow-connect"
-                submit={submit}
-                busy={busy}
-                hidden={{ id: selected.id, project_id: project.id }}
-                label="Save connection"
-              >
-                <Field
-                  name="parent_id"
-                  label="Connected to"
-                  value={selected.parent}
-                  options={[
-                    { value: root, label: project.name },
-                    ...Array.from(items.values())
-                      .filter((item) => !descendants.has(item.id))
-                      .map((item) => ({ value: item.id, label: item.type + " · " + item.label })),
-                  ]}
-                />
-                <Field
-                  name="priority"
-                  label="Priority"
-                  options={priorities}
+              <p className="text-sm text-neutral-400">
+                {selected.parent
+                  ? "Connected to " + (items.get(selected.parent)?.label ?? "node")
+                  : "No connection"}
+              </p>
+              {connecting ? (
+                <>
+                  <p role="status" className="text-sm">
+                    Choose the node to connect this one to.
+                  </p>
+                  <button className={button} onClick={() => setConnecting(false)}>
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {items.size > descendants.size && (
+                    <button className={button} disabled={busy} onClick={() => setConnecting(true)}>
+                      Connect to…
+                    </button>
+                  )}
+                  {selected.parent && (
+                    <button className={button} disabled={busy} onClick={() => void saveLink(root)}>
+                      Disconnect
+                    </button>
+                  )}
+                </div>
+              )}
+              <label className="block text-sm">
+                Priority
+                <select
+                  className={control}
+                  aria-label="Priority"
                   value={selected.priority}
-                />
-              </Editor>
+                  disabled={busy}
+                  onChange={(e) => void saveLink(selected.parent, e.target.value as Priority)}
+                >
+                  {priorities.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </label>
               {["note", "milestone"].includes(selected.type) && (
                 <button
                   className={button}

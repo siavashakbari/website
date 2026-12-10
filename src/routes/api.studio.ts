@@ -15,6 +15,7 @@ import {
 import {
   connectStudioTelegram,
   notifyStudioTask,
+  notifyStudioNote,
   sendStudioDigest,
 } from "@/lib/studio-telegram.server";
 import { choice, StudioInputError, uuid } from "@/lib/studio-validation";
@@ -203,7 +204,10 @@ export const Route = createFileRoute("/api/studio")({
           if (data.action === "digest-test") return json(await sendStudioDigest(db, true));
           if (data.action === "digest-retry") return json(await sendStudioDigest(db));
           const saved = await studioWrite(db, data.action, data);
+          const isNote =
+            data.kind === "note" && ["inbox-convert", "entry", "flow-create"].includes(data.action);
           if (
+            isNote ||
             data.action === "task-create" ||
             data.action === "flow-convert" ||
             (data.action === "flow-create" && ["task", "client_request"].includes(data.kind)) ||
@@ -211,11 +215,17 @@ export const Route = createFileRoute("/api/studio")({
           ) {
             const task = saved as TaskRecord;
             try {
-              await notifyStudioTask(db, task);
-              return json({ ...task, telegramDelivered: true });
+              if (isNote)
+                await notifyStudioNote(
+                  db,
+                  typeof saved === "string" ? saved : task.id,
+                  uuid(data.project_id),
+                );
+              else await notifyStudioTask(db, task);
+              return json({ ...(isNote ? { kind: "note" } : task), telegramDelivered: true });
             } catch (error) {
               return json({
-                ...task,
+                ...(isNote ? { kind: "note" } : task),
                 telegramDelivered: false,
                 telegramMessage:
                   error instanceof StudioInputError

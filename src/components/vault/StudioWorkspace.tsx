@@ -126,9 +126,15 @@ export function StudioWorkspace({ section, projectId }: { section: string; proje
         setNewClientId(result.id);
       if (result?.telegramDelivered === false)
         setStatus(
-          "Task saved. " + (result.telegramMessage || "Telegram delivery could not be confirmed."),
+          (result.kind === "note" ? "Note saved. " : "Task saved. ") +
+            (result.telegramMessage || "Telegram delivery could not be confirmed."),
         );
-      else if (result?.telegramDelivered === true) setStatus("Task saved and sent to Telegram.");
+      else if (result?.telegramDelivered === true)
+        setStatus(
+          result.kind === "note"
+            ? "Note saved and sent to Telegram."
+            : "Task saved and sent to Telegram.",
+        );
       else if (result?.status === "already claimed")
         setStatus("Today’s briefing already has a delivery record.");
       else if (action === "telegram-connect") {
