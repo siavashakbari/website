@@ -1119,9 +1119,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/ProjectFlow.tsx": {
-    "mtime": 1796988007.8145108,
-    "seen": 1796988041.9037423,
-    "ast_hash": "dd42415e3ccbd0eaee35ba49fc9376c5",
+    "mtime": 1796991371.9880164,
+    "seen": 1796991384.901409,
+    "ast_hash": "48c34a23dfc45ab73d2018bdbbfbaa49",
     "semantic_hash": ""
   },
   "supabase/migrations/20261210000200_studio_flow.sql": {

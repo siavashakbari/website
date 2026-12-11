@@ -413,51 +413,53 @@ export function ProjectFlow({
                   ))}
                 </select>
               </label>
-              {["note", "milestone"].includes(selected.type) && (
-                <button
-                  className={button}
-                  disabled={busy}
-                  onClick={() =>
-                    void submit("flow-convert", {
-                      project_id: project.id,
-                      id: selected.id.slice(6),
-                    })
+              <div className="flex flex-wrap items-center gap-3">
+                {["note", "milestone"].includes(selected.type) && (
+                  <button
+                    className="vault-secondary-button"
+                    disabled={busy}
+                    onClick={() =>
+                      void submit("flow-convert", {
+                        project_id: project.id,
+                        id: selected.id.slice(6),
+                      })
+                    }
+                  >
+                    Convert to task
+                  </button>
+                )}
+                <RemoveRecord
+                  busy={busy}
+                  submit={submit}
+                  action={
+                    selected.id.startsWith("invoice:")
+                      ? "invoice-unlink"
+                      : selected.id.split(":")[0] + "-remove"
                   }
-                >
-                  Convert to task
-                </button>
-              )}
-              <RemoveRecord
-                busy={busy}
-                submit={submit}
-                action={
-                  selected.id.startsWith("invoice:")
-                    ? "invoice-unlink"
-                    : selected.id.split(":")[0] + "-remove"
-                }
-                id={selected.id.slice(selected.id.indexOf(":") + 1)}
-                projectId={project.id}
-                name={selected.label}
-                consequence={
-                  selected.task && !selected.task.parent_id ? "Its steps will also be deleted." : ""
-                }
-              />
-              {selected.task && (
-                <button
-                  className={button}
-                  disabled={busy}
-                  onClick={() =>
-                    void submit("task-status", {
-                      id: selected.task!.id,
-                      project_id: project.id,
-                      status: selected.task!.status === "completed" ? "open" : "completed",
-                    })
+                  id={selected.id.slice(selected.id.indexOf(":") + 1)}
+                  projectId={project.id}
+                  name={selected.label}
+                  consequence={
+                    selected.task && !selected.task.parent_id ? "Its steps will also be deleted." : ""
                   }
-                >
-                  <ListChecks size={15} />
-                  {selected.task.status === "completed" ? "Reopen" : "Mark complete"}
-                </button>
-              )}
+                />
+                {selected.task && (
+                  <button
+                    className="vault-secondary-button"
+                    disabled={busy}
+                    onClick={() =>
+                      void submit("task-status", {
+                        id: selected.task!.id,
+                        project_id: project.id,
+                        status: selected.task!.status === "completed" ? "open" : "completed",
+                      })
+                    }
+                  >
+                    <ListChecks size={15} />
+                    {selected.task.status === "completed" ? "Reopen" : "Mark complete"}
+                  </button>
+                )}
+              </div>
             </>
           ) : (
             <p className="text-sm text-neutral-400">

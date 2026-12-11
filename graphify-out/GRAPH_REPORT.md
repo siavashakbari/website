@@ -1,7 +1,7 @@
 # Graph Report - Creative Showcase Studio  (2026-12-11)
 
 ## Corpus Check
-- 199 files · ~247,607 words
+- 199 files · ~247,613 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 21 file(s) not represented in the graph (top: .ttf 9, (none) 4, .css 4)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `306bfbce`
+- Built from commit: `aebf554e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -91,21 +91,21 @@
 5. `react` - 47 edges
 6. `normalizeProjectSlug()` - 37 edges
 7. `ProjectManagementInputError` - 34 edges
-8. `getVaultPages()` - 33 edges
+8. `currentLocale()` - 33 edges
 9. `isContentReady()` - 33 edges
-10. `currentLocale()` - 33 edges
+10. `getVaultPages()` - 33 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `ProjectManagementProject()` --calls--> `ProjectManagementWorkspace()`  [EXTRACTED]
-  src/routes/vault.project-management.projects.$projectId.tsx → src/components/vault/ProjectManagementWorkspace.tsx
-- `Overview()` --indirect_call--> `activeProject()`  [INFERRED]
-  src/components/vault/ProjectManagementWorkspace.tsx → src/lib/project-management-model.ts
 - `FileRoutesById` --references--> `Route`  [EXTRACTED]
   src/routeTree.gen.ts → src/routes/__root.tsx
 - `getRouter()` --indirect_call--> `NotFoundPage()`  [INFERRED]
   src/router.tsx → src/components/NotFoundPage.tsx
 - `RootComponent()` --indirect_call--> `startPublishedContentSync()`  [INFERRED]
   src/routes/__root.tsx → src/lib/published-store.ts
+- `RootShell()` --calls--> `useLocale()`  [EXTRACTED]
+  src/routes/__root.tsx → src/lib/use-locale.ts
+- `notifyProjectManagementNote()` --indirect_call--> `fetch()`  [INFERRED]
+  src/lib/project-management-telegram.server.ts → src/server.ts
 
 ## Import Cycles
 - None detected.
@@ -371,15 +371,15 @@ Nodes (5): BinaryBannerCanvas(), Cell, drawShape(), GRID_SHADES, smooth()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `@tanstack/react-router` connect `@tanstack/react-router` to `$discipline.index.tsx`, `DedicatedPhotoView.tsx`, `InvoiceManager.tsx`, `ProjectManagementWorkspace.tsx`, `routeTree.gen.ts`, `about.tsx`, `dependencies`, `locale.ts`, `vault.site-content.tsx`, `contact.tsx`, `blobCredentials`, `__root.tsx`, `$discipline.$specialty.$project.index.tsx`, `package.json`, `cn`, `vault.pages.tsx`, `brand-discovery.tsx`, `withLocale`, `api.contact.ts`, `project-management-telegram.server.ts`, `vault.tsx`, `vercel-private-content.server.ts`, `vault.blog.tsx`, `vault.media.tsx`, `photo-inventory.ts`, `react`?**
-  _High betweenness centrality (0.118) - this node is a cross-community bridge._
+  _High betweenness centrality (0.098) - this node is a cross-community bridge._
 - **Should `projects.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.006688963210702341 - nodes in this community are weakly interconnected._
 - **Why does `react` connect `react` to `$discipline.index.tsx`, `DedicatedPhotoView.tsx`, `InvoiceManager.tsx`, `published-store.ts`, `ProjectManagementWorkspace.tsx`, `about.tsx`, `dependencies`, `locale.ts`, `vault.site-content.tsx`, `contact.tsx`, `__root.tsx`, `$discipline.$specialty.$project.index.tsx`, `package.json`, `seo.ts`, `cn`, `vault.pages.tsx`, `brand-discovery.tsx`, `withLocale`, `vault.tsx`, `vault.blog.tsx`, `vault.media.tsx`, `photo-inventory.ts`, `BinaryBannerCanvas.tsx`?**
-  _High betweenness centrality (0.085) - this node is a cross-community bridge._
+  _High betweenness centrality (0.079) - this node is a cross-community bridge._
 - **Should `DedicatedPhotoView.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.13174603174603175 - nodes in this community are weakly interconnected._
 - **Why does `@vercel/blob` connect `blobCredentials` to `migrate-videos-to-vercel.mjs`, `package.json`, `migrate-studio-invoices.mjs`, `ref_node_fs`, `dependencies`, `vault.pages.tsx`, `project-management-telegram.server.ts`, `ref_node_assert`, `vercel-private-content.server.ts`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+  _High betweenness centrality (0.046) - this node is a cross-community bridge._
 - **Should `visual-identity-assets.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.03508771929824561 - nodes in this community are weakly interconnected._
 - **Should `ProjectManagementWorkspace.tsx` be split into smaller, more focused modules?**
