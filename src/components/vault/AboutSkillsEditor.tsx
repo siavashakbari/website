@@ -1,3 +1,4 @@
+import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { skillRatings, type Skill } from "@/lib/about-skills";
 
 const control = "mt-1 block w-full rounded-lg border border-white/20 bg-neutral-950 p-2 text-sm text-white";
@@ -28,7 +29,7 @@ export function AboutSkillsEditor({ skills, onChange }: {
                   {skillRatings.map(n => <option key={n}>{n}</option>)}
                 </select>
               </label>
-              <button type="button" className="p-2 text-sm text-red-300" onClick={() => onChange(skills.filter(s => s.id !== skill.id))}>Remove</button>
+              <VaultDeleteButton label={"Remove skill: " + (skill.name.en || skill.name.fa || "New skill")} onClick={() => onChange(skills.filter(s => s.id !== skill.id))}>Remove</VaultDeleteButton>
             </fieldset>
           ))}
           <button type="button" className="rounded-lg border border-[#2CE3C0] px-4 py-2 text-[#2CE3C0]"

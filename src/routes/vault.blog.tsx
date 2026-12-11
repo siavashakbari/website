@@ -1,6 +1,7 @@
+import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
-import { Plus, Trash2, Edit3, Search, X, Check, ExternalLink, Bot, Download } from "lucide-react";
+import { Plus, Edit3, Search, X, Check, ExternalLink, Bot, Download } from "lucide-react";
 import {
   getStudioBlogPosts,
   saveStudioBlogPost,
@@ -279,7 +280,7 @@ function AdminBlogView() {
   });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {cleanupError && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-400/30 p-3 text-amber-200">
           {cleanupError}
@@ -298,10 +299,10 @@ function AdminBlogView() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleExportJSON}
-            className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-medium border border-white/10 transition-all cursor-pointer"
+            className="vault-secondary-button"
             title="Download JSON backup of all blog posts"
           >
             <Download className="w-3.5 h-3.5" />
@@ -309,7 +310,7 @@ function AdminBlogView() {
           </button>
           <button
             onClick={openNewPostForm}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2CE3C0] hover:bg-[#2CE3C0]/90 text-black text-xs font-semibold shadow-[0_0_15px_rgba(44,227,192,0.25)] transition-all cursor-pointer self-start sm:self-auto"
+            className="vault-primary-button"
           >
             <Plus className="w-4 h-4" />
             <span>Write New Article</span>
@@ -408,25 +409,23 @@ function AdminBlogView() {
                         href={`/blog/${post.slug}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-1.5 rounded-lg border border-white/10 hover:border-white/30 text-neutral-400 hover:text-white transition-colors"
+                        className="vault-icon-button"
                         title="View live article"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                       <button
                         onClick={() => openEditPostForm(post)}
-                        className="p-1.5 rounded-lg border border-white/10 hover:border-[#2CE3C0] hover:text-[#2CE3C0] text-neutral-400 transition-colors cursor-pointer"
+                        className="vault-icon-button"
                         title="Edit article"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
-                      <button
+                      <VaultDeleteButton
+                        label={"Delete article: " + post.title}
                         onClick={() => handleDelete(post.slug, post.title)}
-                        className="p-1.5 rounded-lg border border-white/10 hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-400 text-neutral-400 transition-colors cursor-pointer"
                         title="Delete article"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      />
                     </div>
                   </td>
                 </tr>
@@ -533,7 +532,7 @@ function AdminBlogView() {
                       event.currentTarget.value = "";
                       if (file?.type.startsWith("image/")) void uploadMedia(file, true);
                     }} /></label>
-                  {coverImage && <button type="button" onClick={() => setCoverImage("")}>Remove cover</button>}
+                  {coverImage && <VaultDeleteButton label="Remove cover" onClick={() => setCoverImage("")}>Remove cover</VaultDeleteButton>}
                 </div>
                 <label className="block font-mono uppercase tracking-wider text-neutral-400 mb-1.5">
                   Cover Image URL

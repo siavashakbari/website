@@ -338,10 +338,10 @@
     "semantic_hash": ""
   },
   "src/components/vault/PairedBoxesEditor.tsx": {
-    "mtime": 1794666685.9733744,
-    "seen": 1794753565.8094375,
-    "ast_hash": "dea9e6e474f604f4053a16e2594327bf",
-    "semantic_hash": "dea9e6e474f604f4053a16e2594327bf"
+    "mtime": 1796990362.9869819,
+    "seen": 1796990579.065086,
+    "ast_hash": "32709649c8c12ded447ddcc73fef801a",
+    "semantic_hash": ""
   },
   "src/components/vault/PublishStatus.tsx": {
     "mtime": 1794475260.4608252,
@@ -777,9 +777,9 @@
     "semantic_hash": ""
   },
   "src/routes/vault.blog.tsx": {
-    "mtime": 1796988007.813509,
-    "seen": 1796988041.9038448,
-    "ast_hash": "450524a2dee6dacc731ad892a2fbe8bb",
+    "mtime": 1796990402.0742652,
+    "seen": 1796990579.065183,
+    "ast_hash": "599f2d9d8ff06a2971498d257cc2c001",
     "semantic_hash": ""
   },
   "src/routes/vault.index.tsx": {
@@ -795,15 +795,15 @@
     "semantic_hash": ""
   },
   "src/routes/vault.media.tsx": {
-    "mtime": 1796988007.8120072,
-    "seen": 1796988041.9038477,
-    "ast_hash": "91354c89ded6c2dceb0dd0369c71e6b7",
+    "mtime": 1796990534.4046433,
+    "seen": 1796990579.0651858,
+    "ast_hash": "72b674e98911bdbb640817a92aaa385c",
     "semantic_hash": ""
   },
   "src/routes/vault.pages.tsx": {
-    "mtime": 1796988196.4819279,
-    "seen": 1796988243.9947402,
-    "ast_hash": "ce3b7ce7c93050ba4164bb29d621adab",
+    "mtime": 1796990534.4046433,
+    "seen": 1796990579.0651867,
+    "ast_hash": "b7ade0918bd0cefdd379820c324a07d0",
     "semantic_hash": ""
   },
   "src/routes/vault.site-content.tsx": {
@@ -813,9 +813,9 @@
     "semantic_hash": ""
   },
   "src/routes/vault.tsx": {
-    "mtime": 1796988230.6036675,
-    "seen": 1796988243.99475,
-    "ast_hash": "ce25fb66328a7befaa087da3c8afa56b",
+    "mtime": 1796990534.4046433,
+    "seen": 1796990579.0651963,
+    "ast_hash": "e307a0bfc473a634dfcf5bb9c42f265f",
     "semantic_hash": ""
   },
   "src/server.ts": {
@@ -945,9 +945,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/BlogBlocksEditor.tsx": {
-    "mtime": 1795572349.2737193,
-    "seen": 1795572363.5853984,
-    "ast_hash": "26e1680720a980fce343a8ca956cb46e",
+    "mtime": 1796990402.0938165,
+    "seen": 1796990579.0650814,
+    "ast_hash": "32bb323fea113c4a74d2cd4946bf74a3",
     "semantic_hash": ""
   },
   "src/lib/blog-media.ts": {
@@ -975,9 +975,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/AboutMilestonesEditor.tsx": {
-    "mtime": 1796546158.6361377,
-    "seen": 1796546249.4831603,
-    "ast_hash": "d784517d836c54ed385c1bf4e45f25fe",
+    "mtime": 1796990402.066751,
+    "seen": 1796990579.0650785,
+    "ast_hash": "90aed251cd27e228dee08133bca24e9d",
     "semantic_hash": ""
   },
   "src/lib/about-milestones.ts": {
@@ -987,9 +987,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/AboutSkillsEditor.tsx": {
-    "mtime": 1796547373.9748878,
-    "seen": 1796547402.6483822,
-    "ast_hash": "3d1373f4a79ee8631301712f8e42e191",
+    "mtime": 1796990362.988571,
+    "seen": 1796990579.0650804,
+    "ast_hash": "9f8d88e7f6ed31f8d3216ae87c251ecd",
     "semantic_hash": ""
   },
   "src/lib/about-skills.ts": {
@@ -1011,9 +1011,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/InvoiceManager.tsx": {
-    "mtime": 1796988007.815511,
-    "seen": 1796988041.9037387,
-    "ast_hash": "207f9e86063db45cc1614aa6343c7321",
+    "mtime": 1796990402.107764,
+    "seen": 1796990579.065085,
+    "ast_hash": "080c7e32231c3ffb46fe31228dacb32c",
     "semantic_hash": ""
   },
   "src/routes/api.studio-digest.ts": {
@@ -1149,15 +1149,15 @@
     "semantic_hash": ""
   },
   "src/components/vault/ProjectManagementFields.tsx": {
-    "mtime": 1796988007.8145108,
-    "seen": 1796988041.9037433,
-    "ast_hash": "8e1c685b17b12918103d06aa3631dfd6",
+    "mtime": 1796990362.988571,
+    "seen": 1796990579.065088,
+    "ast_hash": "6876a6bd12574cc6bce77572c486031f",
     "semantic_hash": ""
   },
   "src/components/vault/ProjectManagementWorkspace.tsx": {
-    "mtime": 1796988197.2244442,
-    "seen": 1796988243.994638,
-    "ast_hash": "ba64f2e606086304ac785281996a33ee",
+    "mtime": 1796990402.0948212,
+    "seen": 1796990579.0650892,
+    "ast_hash": "36d17f93f6f0bc034e72fc49b96c499e",
     "semantic_hash": ""
   },
   "src/lib/project-management-api.server.ts": {
@@ -1263,9 +1263,9 @@
     "semantic_hash": ""
   },
   "src/routes/vault.resources.tsx": {
-    "mtime": 1796988007.813509,
-    "seen": 1796988041.9038546,
-    "ast_hash": "829f9da5b5663d1825e496bdc7def4a4",
+    "mtime": 1796990402.0938165,
+    "seen": 1796990579.0651927,
+    "ast_hash": "e7717a950a40b4cfd233323d65110f19",
     "semantic_hash": ""
   },
   "src/routes/vault.studio.$.tsx": {
@@ -1290,6 +1290,12 @@
     "mtime": 1796933693.623538,
     "seen": 1796933729.8943644,
     "ast_hash": "f04ae39b08814729d4f44c41b26c6512",
+    "semantic_hash": ""
+  },
+  "src/components/vault/VaultDeleteButton.tsx": {
+    "mtime": 1796990362.9827662,
+    "seen": 1796990579.0650916,
+    "ast_hash": "03b0aa9f51638bae5def9db3f8a15e97",
     "semantic_hash": ""
   },
   "package-lock.json": {

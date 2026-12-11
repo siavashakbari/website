@@ -275,6 +275,7 @@ function VaultLayout() {
             aria-label={
               isProjectManagement ? "Project Management navigation" : "Website navigation"
             }
+            data-workspace={isProjectManagement ? "projects" : "website"}
             className="vault-section-nav mx-auto flex max-w-7xl flex-wrap gap-x-1 border-t border-white/5 px-4 sm:px-6 lg:px-8"
           >
             {isProjectManagement ? (

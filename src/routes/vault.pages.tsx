@@ -1,10 +1,10 @@
+import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { publishInlineMedia, uploadToCloudStorage } from "@/lib/cloud-storage";
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   FolderTree,
   Plus,
-  Trash2,
   Eye,
   EyeOff,
   ExternalLink,
@@ -311,7 +311,7 @@ function VaultPagesView() {
   }, [pages, allRoutesLowerSet, normalizedSearch]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Top Banner */}
       <div className="vault-page-header">
         <div>
@@ -332,21 +332,21 @@ function VaultPagesView() {
           <button
             type="button"
             onClick={expandAll}
-            className="px-3 py-1.5 rounded-lg border border-white/10 text-xs font-mono text-neutral-400 hover:text-white transition-colors cursor-pointer"
+            className="vault-secondary-button"
           >
             Expand All
           </button>
           <button
             type="button"
             onClick={collapseAll}
-            className="px-3 py-1.5 rounded-lg border border-white/10 text-xs font-mono text-neutral-400 hover:text-white transition-colors cursor-pointer"
+            className="vault-secondary-button"
           >
             Collapse All
           </button>
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2CE3C0] text-black font-semibold text-xs transition-all hover:bg-[#2CE3C0]/90 shadow-[0_0_15px_rgba(44,227,192,0.25)] cursor-pointer"
+            className="vault-primary-button"
           >
             <Plus className="w-4 h-4" />
             <span>Add New Page</span>
@@ -856,21 +856,21 @@ function PageNodeCard({
     <div style={indentStyle} className="space-y-3 transition-all duration-200">
       {/* Long Vertical Card */}
       <div
-        className={`rounded-2xl border transition-all duration-200 bg-[#121212]/90 backdrop-blur-md overflow-hidden ${
+        className={`rounded-xl border transition-colors bg-[#121212] overflow-hidden ${
           page.isHidden
             ? "border-amber-500/30 opacity-75"
-            : "border-white/10 hover:border-white/20 shadow-xl"
+            : "border-white/10 hover:border-white/20"
         }`}
       >
         {/* Card Header Strip */}
-        <div className="bg-[#181818] border-b border-white/5 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="vault-record-header bg-[#181818] border-b border-white/5">
+          <div className="vault-page-identity">
             {/* Collapse toggle button */}
             {hasChildren ? (
               <button
                 type="button"
                 onClick={() => onToggleCollapse(page.route)}
-                className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-[#2CE3C0] transition-colors cursor-pointer"
+                className="vault-icon-button"
                 title={isCollapsed ? "Expand sub-routes" : "Collapse sub-routes"}
               >
                 {isCollapsed ? (
@@ -880,18 +880,18 @@ function PageNodeCard({
                 )}
               </button>
             ) : (
-              <div className="w-6 h-6 flex items-center justify-center text-neutral-600 font-mono text-xs">
+              <div className="size-10 shrink-0 flex items-center justify-center text-neutral-600 font-mono text-xs">
                 •
               </div>
             )}
 
             {/* Address Pill */}
-            <span className="font-mono text-xs font-semibold text-[#2CE3C0] bg-[#2CE3C0]/10 px-2.5 py-1 rounded-md border border-[#2CE3C0]/20 truncate">
+            <span className="font-mono text-xs font-semibold text-[#2CE3C0] bg-[#2CE3C0]/10 px-2.5 py-1 rounded-md border border-[#2CE3C0]/20 [overflow-wrap:anywhere]">
               {page.route}
             </span>
 
             {/* Name */}
-            <span className="text-sm font-medium text-white truncate">{page.name}</span>
+            <span className="text-sm font-medium text-white [overflow-wrap:anywhere]">{page.name}</span>
 
             {/* Sub-routes count badge */}
             {hasChildren && (
@@ -907,7 +907,7 @@ function PageNodeCard({
             <button
               type="button"
               onClick={() => onToggleHide(page)}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-medium border transition-all cursor-pointer ${
+              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-mono font-medium transition-colors cursor-pointer ${
                 page.isHidden
                   ? "bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25"
                   : "bg-[#2CE3C0]/15 border-[#2CE3C0]/40 text-[#2CE3C0] hover:bg-[#2CE3C0]/25"
@@ -932,21 +932,18 @@ function PageNodeCard({
               href={page.route}
               target="_blank"
               rel="noreferrer"
-              className="p-1.5 rounded-lg border border-white/10 text-neutral-400 hover:text-white hover:bg-white/5 transition-colors"
+              className="vault-icon-button"
               title="Open route in new tab"
             >
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
 
             {/* Delete Page */}
-            <button
-              type="button"
+            <VaultDeleteButton
+              label={"Delete page: " + page.name}
               onClick={() => onDeletePage(page.id, page.name)}
-              className="p-1.5 rounded-lg border border-white/10 text-neutral-500 hover:text-red-400 hover:border-red-500/30 hover:bg-red-500/10 transition-colors cursor-pointer"
               title="Delete this page"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            />
           </div>
         </div>
 

@@ -1,5 +1,6 @@
+import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { useState, useEffect } from "react";
-import { Code2, ListPlus, Plus, Trash2, Copy, Check, AlertCircle } from "lucide-react";
+import { Code2, ListPlus, Plus, Copy, Check, AlertCircle } from "lucide-react";
 
 export interface KeyValuePair {
   id?: string;
@@ -212,7 +213,7 @@ export function PairedBoxesEditor({
           ) : (
             <div className="space-y-2">
               {pairs.map((pair, idx) => (
-                <div key={pair.id || `legacy-${idx}`} className="grid min-w-0 grid-cols-[minmax(0,1fr)_36px] gap-2 rounded-lg border border-white/10 p-2">
+                <div key={pair.id || `legacy-${idx}`} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 rounded-lg border border-white/10 p-2">
                   <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                     <label className="min-w-0 text-[11px] text-neutral-400">English label
                       <input type="text" dir="ltr" value={pair.key} onChange={(e) => handleUpdatePair(idx, "key", e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-xs text-white" />
@@ -227,14 +228,11 @@ export function PairedBoxesEditor({
                       <input type="text" dir="rtl" lang="fa" value={pair.valueFa || ""} onChange={(e) => handleUpdatePair(idx, "valueFa", e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 font-farsi text-xs text-white" />
                     </label>
                   </div>
-                  <button
-                    type="button"
+                  <VaultDeleteButton
+                    label={"Remove field " + (idx + 1)}
                     onClick={() => handleRemovePair(idx)}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center text-neutral-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
                     title="Remove field"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  />
                 </div>
               ))}
             </div>

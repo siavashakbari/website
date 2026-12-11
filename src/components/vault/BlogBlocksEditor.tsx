@@ -1,5 +1,6 @@
+import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import type { BlogBlock } from "@/types/admin";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 
 const field = "w-full rounded-lg border border-white/15 bg-black/50 p-3 text-white";
 
@@ -20,7 +21,7 @@ export function BlogBlocksEditor({
           <legend className="px-2 capitalize">
             {index + 1}. {block.kind}
           </legend>
-          <div className="flex justify-end gap-1">
+          <div className="flex justify-end gap-2">
             {[-1, 1].map((direction) => {
               const target = index + direction;
               const Icon = direction < 0 ? ArrowUp : ArrowDown;
@@ -28,7 +29,7 @@ export function BlogBlocksEditor({
                 <button
                   key={direction}
                   type="button"
-                  className="p-2 disabled:opacity-30"
+                  className="vault-icon-button"
                   aria-label={direction < 0 ? "Move block up" : "Move block down"}
                   disabled={target < 0 || target >= blocks.length}
                   onClick={() => {
@@ -41,14 +42,10 @@ export function BlogBlocksEditor({
                 </button>
               );
             })}
-            <button
-              type="button"
-              aria-label="Remove block"
-              className="p-2 text-red-300"
+            <VaultDeleteButton
+              label={"Remove block " + (index + 1)}
               onClick={() => onChange(blocks.filter((item) => item.id !== block.id))}
-            >
-              <Trash2 size={16} />
-            </button>
+            />
           </div>
           {block.kind === "video" && (
             <video controls preload="metadata" src={block.url} className="max-h-56 w-full" />

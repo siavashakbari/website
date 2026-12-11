@@ -1,3 +1,4 @@
+import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { categories, type Milestone } from "@/lib/about-milestones";
 
 const control = "mt-1 block w-full rounded-lg border border-white/20 bg-neutral-950 p-2 text-sm text-white";
@@ -45,7 +46,7 @@ export function AboutMilestonesEditor({ entries, onChange }: {
               ))}
             </fieldset>
           ))}
-          <button type="button" className="mt-4 text-sm text-red-300" onClick={() => onChange(entries.filter(m => m.id !== entry.id))}>Remove milestone</button>
+          <div className="mt-4 flex justify-end"><VaultDeleteButton label={"Remove milestone: " + entry.year} onClick={() => onChange(entries.filter(m => m.id !== entry.id))}>Remove milestone</VaultDeleteButton></div>
         </details>
       ))}
       <button type="button" className="rounded-lg border border-[#2CE3C0] px-4 py-2 text-[#2CE3C0]" onClick={() => onChange([...entries, {

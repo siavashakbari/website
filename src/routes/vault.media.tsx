@@ -1,9 +1,9 @@
+import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Image as ImageIcon,
   Plus,
-  Trash2,
   Eye,
   EyeOff,
   Search,
@@ -470,7 +470,7 @@ function VaultMediaView() {
   const freeCodesCount = 9000 - usedCodesCount;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Top Banner */}
       <div className="vault-page-header">
         <div>
@@ -523,7 +523,7 @@ function VaultMediaView() {
               }
               setShowAddModal(true);
             }}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2CE3C0] text-black font-semibold text-xs transition-all hover:bg-[#2CE3C0]/90 shadow-[0_0_15px_rgba(44,227,192,0.25)] cursor-pointer"
+            className="vault-primary-button"
           >
             <Plus className="w-4 h-4" />
             <span>Add Media</span>
@@ -532,9 +532,9 @@ function VaultMediaView() {
       </div>
 
       {/* Search and Filters Bar */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {/* Search */}
-        <div className="md:col-span-2 flex items-center gap-3 bg-[#121212] border border-white/10 rounded-xl px-4 py-2.5">
+        <div className="sm:col-span-3 lg:col-span-2 flex items-center gap-3 bg-[#121212] border border-white/10 rounded-xl px-4 py-2.5">
           <Search className="w-4 h-4 text-neutral-500" />
           <input
             type="text"
@@ -626,7 +626,7 @@ function VaultMediaView() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {paginatedMedia.map((item) => (
             <MediaCard
               key={item.id}
@@ -1105,15 +1105,15 @@ function MediaCard({
 
   return (
     <div
-      className={`rounded-2xl border transition-all duration-200 bg-[#121212]/90 backdrop-blur-md overflow-hidden flex flex-col justify-between ${
+      className={`rounded-xl border transition-colors bg-[#121212] overflow-hidden flex flex-col justify-between ${
         item.isHidden
           ? "border-amber-500/30 opacity-80"
-          : "border-white/10 hover:border-white/20 shadow-xl"
+          : "border-white/10 hover:border-white/20"
       }`}
     >
       <div>
         {/* Card Header Strip: Unique Code, Dynamic Code, Copy, Show/Hide */}
-        <div className="bg-[#181818] border-b border-white/5 px-4 py-3 flex items-center justify-between gap-2">
+        <div className="vault-record-header bg-[#181818] border-b border-white/5">
           {/* Static Unique Code (4-digit number) */}
           <span className="font-mono text-xs font-bold text-black bg-[#2CE3C0] px-2 py-0.5 rounded shadow-[0_0_8px_rgba(44,227,192,0.3)]">
             #{item.uniqueCode}
@@ -1124,7 +1124,7 @@ function MediaCard({
             <button
               type="button"
               onClick={() => onToggleHide(item)}
-              className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono border transition-all cursor-pointer ${
+              className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-mono font-medium transition-colors cursor-pointer ${
                 item.isHidden
                   ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
                   : "bg-[#2CE3C0]/15 border-[#2CE3C0]/40 text-[#2CE3C0]"
@@ -1145,14 +1145,11 @@ function MediaCard({
             </button>
 
             {/* Delete Button (works for both custom & built-in media; removes from Vault & website) */}
-            <button
-              type="button"
+            <VaultDeleteButton
+              label={"Delete media: " + item.uniqueCode}
               onClick={() => onDeleteMedia(item)}
-              className="p-1 rounded text-neutral-500 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
               title="Delete media permanently from Vault & website"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+            />
           </div>
         </div>
 

@@ -1,5 +1,5 @@
+import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { useId, type FormEvent, type ReactNode } from "react";
-import { Trash2 } from "lucide-react";
 
 export const control =
   "block min-h-10 w-full rounded-lg border border-white/15 bg-[#101010] px-3 py-2 text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2CE3C0]";
@@ -8,8 +8,6 @@ export const button =
 export const primary = button + " border-transparent !bg-[#2CE3C0] !text-black hover:brightness-90";
 export const projectManagementLink =
   "text-[#2CE3C0] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2";
-export const trashButton =
-  "inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/25 hover:text-red-200 focus-visible:outline focus-visible:outline-red-400 disabled:opacity-50";
 
 type Option = string | { value: string; label: string };
 type FieldProps = {
@@ -84,11 +82,9 @@ export function RemoveRecord({
   const unlink = action === "invoice-unlink";
   const label = (unlink ? "Unlink " : "Delete ") + name;
   return (
-    <button
-      type="button"
+    <VaultDeleteButton
+      label={label}
       disabled={busy}
-      className={trashButton}
-      aria-label={label}
       title={label}
       onClick={() => {
         if (
@@ -96,9 +92,7 @@ export function RemoveRecord({
         )
           void submit(action, { id, project_id: projectId });
       }}
-    >
-      <Trash2 size={16} aria-hidden="true" />
-    </button>
+    />
   );
 }
 

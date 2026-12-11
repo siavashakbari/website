@@ -82,14 +82,14 @@ function Resources() {
   const edit = editing === "new" ? null : editing;
 
   return (
-    <section className="space-y-5" aria-labelledby="resources-heading">
+    <section className="space-y-6" aria-labelledby="resources-heading">
       <header className="vault-page-header">
         <h1 id="resources-heading" className="vault-page-title">
           Resources
         </h1>
         <button
           type="button"
-          className={primary}
+          className="vault-primary-button"
           disabled={change.isPending || editing === "new"}
           onClick={() => showEditor("new")}
         >
@@ -225,7 +225,7 @@ function Resources() {
                   type="button"
                   aria-label={"Edit " + item.name}
                   title="Edit resource"
-                  className={button}
+                  className="vault-icon-button"
                   disabled={change.isPending}
                   onClick={() => {
                     showEditor(item);

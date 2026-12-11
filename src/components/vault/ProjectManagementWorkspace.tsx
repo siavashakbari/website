@@ -191,7 +191,7 @@ export function ProjectManagementWorkspace({
     projectManagementSections.find(([key]) => key === section)?.[1] ??
     "Project Management";
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="vault-page-header">
         <h1 className="vault-page-title">{heading}</h1>
         <button

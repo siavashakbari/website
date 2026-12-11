@@ -1,10 +1,9 @@
+import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { trashButton } from "./ProjectManagementFields";
 import {
   Download,
   Plus,
-  Trash2,
   Check,
   FileText,
   CreditCard,
@@ -292,7 +291,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleNewInvoice}
-            className="px-3 py-2 rounded-xl border border-white/10 hover:border-white/30 text-neutral-300 text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+            className="vault-secondary-button"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Invoice</span>
@@ -300,7 +299,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
 
           <button
             onClick={handlePrint}
-            className="px-3 py-2 rounded-xl border border-white/10 hover:border-white/30 text-neutral-300 text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+            className="vault-secondary-button"
             title="Print or Save via Browser Print Dialog"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -311,7 +310,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
             onClick={handleSetAsDefault}
             disabled={privateBusy || privateRevision === null}
             title="Save current invoice data as your default template for future sessions"
-            className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+            className="vault-secondary-button"
           >
             {defaultSuccess ? (
               <>
@@ -329,7 +328,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
           <button
             onClick={handleExportPDF}
             disabled={isExporting}
-            className="px-4 py-2 rounded-xl bg-[#2CE3C0] hover:bg-[#2CE3C0]/90 text-black text-xs font-bold flex items-center gap-2 shadow-[0_0_15px_rgba(44,227,192,0.3)] transition-all cursor-pointer disabled:opacity-50"
+            className="vault-primary-button"
           >
             {isExporting ? (
               <>
@@ -475,15 +474,11 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-mono text-[#2CE3C0]">Row {idx + 1}</span>
-                    <button
-                      type="button"
+                    <VaultDeleteButton
+                      label={`Delete line item ${idx + 1}`}
                       onClick={() => handleRemoveItem(item.id)}
-                      className={trashButton}
-                      aria-label={`Delete line item ${idx + 1}`}
                       title="Delete line item"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
+                    />
                   </div>
 
                   {/* Main Description (Gotham Bold) */}
