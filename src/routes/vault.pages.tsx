@@ -313,16 +313,16 @@ function VaultPagesView() {
   return (
     <div className="space-y-8">
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
+      <div className="vault-page-header">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2CE3C0]/10 border border-[#2CE3C0]/30 text-[#2CE3C0] text-xs font-mono mb-2">
+          <div className="mb-2 flex items-center gap-2 font-mono text-xs tracking-wide text-[#2CE3C0]">
             <FolderTree className="w-3.5 h-3.5" />
             <span>PAGES & ROUTES ARCHITECTURE</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+          <h1 className="vault-page-title">
             Site Pages ({pages.length})
           </h1>
-          <p className="text-xs text-neutral-400 mt-1 max-w-2xl leading-relaxed">
+          <p className="vault-page-description">
             Manage all scanned showcase routes. Configure addresses, browser tab titles, English and
             Farsi descriptions, hierarchical parent collapse, show/hide switches, and UI layout styles.
           </p>
@@ -361,6 +361,7 @@ function VaultPagesView() {
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
+          aria-label="Search pages"
           placeholder="Search pages by route, name, description..."
           className="bg-transparent border-none text-xs text-white placeholder:text-neutral-500 focus:outline-none w-full"
         />

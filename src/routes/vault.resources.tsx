@@ -83,8 +83,8 @@ function Resources() {
 
   return (
     <section className="space-y-5" aria-labelledby="resources-heading">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="resources-heading" className="text-2xl font-semibold">
+      <header className="vault-page-header">
+        <h1 id="resources-heading" className="vault-page-title">
           Resources
         </h1>
         <button
@@ -202,7 +202,7 @@ function Resources() {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                <h2 className="font-medium [overflow-wrap:anywhere]">
+                <h2 className="text-lg font-semibold leading-snug [overflow-wrap:anywhere]">
                   {item.url ? (
                     <a
                       href={item.url}
@@ -216,7 +216,7 @@ function Resources() {
                     item.name
                   )}
                 </h2>
-                <time dateTime={item.created_at} className="block text-xs text-neutral-400">
+                <time dateTime={item.created_at} className="block text-xs tabular-nums text-neutral-400">
                   {dateFormat.format(new Date(item.created_at))}
                 </time>
               </div>

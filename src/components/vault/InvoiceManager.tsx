@@ -275,21 +275,21 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
         </div>
       )}
       {/* Studio Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="vault-page-header">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
+          <h1 className="vault-page-title flex flex-wrap items-center gap-2.5">
             <span>Invoice & Receipt Studio</span>
             <span className="text-[10px] font-mono uppercase tracking-widest bg-[#2CE3C0]/15 text-[#2CE3C0] border border-[#2CE3C0]/30 px-2 py-0.5 rounded-full">
               ILLUSTRATOR ENGINE
             </span>
           </h1>
-          <p className="text-xs text-neutral-400 mt-1">
+          <p className="vault-page-description">
             Exact reverse-engineered reproduction of your Illustrator template with isolated Gotham X Narrow typography and vector PDF export.
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleNewInvoice}
             className="px-3 py-2 rounded-xl border border-white/10 hover:border-white/30 text-neutral-300 text-xs flex items-center gap-1.5 transition-all cursor-pointer"
@@ -732,7 +732,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
         {/* =================================================================== */}
         {/* RIGHT PANE: LIVE WYSIWYG ILLUSTRATOR CANVAS (7 Columns)             */}
         {/* =================================================================== */}
-        <div className="lg:col-span-7 space-y-3 sticky top-24">
+        <div className="min-w-0 space-y-3 lg:col-span-7 lg:sticky lg:top-6">
           <div className="flex items-center justify-between text-xs text-neutral-400 px-1">
             <span className="font-mono uppercase tracking-wider text-[11px] text-neutral-500">
               Live WYSIWYG Illustrator Rendering (Gotham X Narrow Isolated)

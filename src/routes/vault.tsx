@@ -1,3 +1,4 @@
+import "@/styles/vault-workspace.css";
 import { supabase } from "@/lib/supabase-client";
 import { PublishStatus } from "@/components/vault/PublishStatus";
 import { createFileRoute, Outlet, Link, useLocation } from "@tanstack/react-router";
@@ -99,7 +100,7 @@ function VaultLayout() {
   // Not authenticated: Render sleek zero-trust Vault Gate
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#070707] text-white flex flex-col justify-between p-6 sm:p-12 relative overflow-hidden selection:bg-[#2CE3C0] selection:text-black">
+      <div className="vault-shell min-h-screen bg-[#070707] text-white flex flex-col justify-between p-6 sm:p-12 relative overflow-hidden selection:bg-[#2CE3C0] selection:text-black">
         {/* Subtle Ambient Glow */}
         <div className="absolute top-0 right-0 w-96 h-96 bg-[#2CE3C0]/5 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-[#3febcc]/5 rounded-full blur-3xl pointer-events-none" />
@@ -129,7 +130,7 @@ function VaultLayout() {
                 <Lock className="w-6 h-6" />
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-white mb-2">Vault</h1>
-              <p className="text-xs text-neutral-400 leading-relaxed">
+              <p className="text-sm text-neutral-400 leading-relaxed">
                 Sign in to access Website, Project Management, and Resources.
               </p>
             </div>
@@ -216,17 +217,17 @@ function VaultLayout() {
     "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm text-neutral-300 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2CE3C0] aria-[current=page]:bg-[#2CE3C0] aria-[current=page]:text-black";
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-white flex flex-col selection:bg-[#2CE3C0] selection:text-black">
+    <div className="vault-shell min-h-screen bg-[#0A0A0A] text-white flex flex-col selection:bg-[#2CE3C0] selection:text-black">
       <header className="border-b border-white/10 bg-[#0F0F0F]/95">
         <a href="#vault-workspace" className="sr-only focus:not-sr-only focus:p-3">
           Skip to workspace
         </a>
-        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-1 px-2 sm:gap-2 sm:px-6">
+        <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-1 px-3 sm:gap-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-5">
             <Link to="/vault/pages" aria-label="Vault home" className="hidden sm:block">
               <Logo className="h-5 w-auto text-white" />
             </Link>
-            <nav aria-label="Workspaces" className="flex flex-wrap gap-1 py-1">
+            <nav aria-label="Workspaces" className="vault-workspace-nav flex flex-wrap gap-1 py-1">
               <Link
                 to="/vault/pages"
                 aria-current={isWebsite ? "page" : undefined}
@@ -274,7 +275,7 @@ function VaultLayout() {
             aria-label={
               isProjectManagement ? "Project Management navigation" : "Website navigation"
             }
-            className="mx-auto flex max-w-7xl flex-wrap gap-1 border-t border-white/5 px-4 py-2 sm:px-6"
+            className="vault-section-nav mx-auto flex max-w-7xl flex-wrap gap-x-1 border-t border-white/5 px-4 sm:px-6 lg:px-8"
           >
             {isProjectManagement ? (
               <>
@@ -326,7 +327,7 @@ function VaultLayout() {
       <main
         id="vault-workspace"
         tabIndex={-1}
-        className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-8"
+        className="min-w-0 flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
       >
         {isWebsite ? (
           <PublishStatus>

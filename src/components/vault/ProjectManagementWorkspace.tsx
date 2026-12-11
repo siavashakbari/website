@@ -37,9 +37,9 @@ const projectOptions = (projects: Project[]) => [
   ...projects.map((project) => ({ value: project.id, label: project.name })),
 ];
 
-const panel = "space-y-4 rounded-xl border border-white/10 p-4 sm:p-5";
+const panel = "min-w-0 space-y-4 rounded-xl border border-white/10 bg-[#121212] p-4 sm:p-5";
 const muted = "text-sm text-neutral-400";
-const titleClass = "text-lg font-semibold";
+const titleClass = "text-lg font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]";
 const emptyOption = { value: "", label: "None" };
 const todayLabel = (data: ProjectManagementData) => localDay(data.settings.timezone);
 const errorText = (error: unknown) =>
@@ -192,8 +192,8 @@ export function ProjectManagementWorkspace({
     "Project Management";
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">{heading}</h1>
+      <div className="vault-page-header">
+        <h1 className="vault-page-title">{heading}</h1>
         <button
           type="button"
           className={button}
@@ -861,7 +861,7 @@ function ProjectDetail(props: ViewProps & { project: Project; download: Download
         {project.status}
         {project.deadline && " / Due " + project.deadline}
       </p>
-      <div className="grid items-start gap-5 lg:grid-cols-[10rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[10rem_minmax(0,1fr)]">
         <nav
           className="flex gap-1 overflow-x-auto border-b border-white/10 pb-2 lg:flex-col lg:border-b-0 lg:border-r lg:pr-3"
           aria-label="Project sections"

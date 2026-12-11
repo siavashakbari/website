@@ -106,8 +106,8 @@ export function ProjectFlow({
   }
   return (
     <section className="min-w-0 overflow-hidden rounded-xl border border-white/10">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 p-4">
-        <h2 className="flex items-center gap-2 font-semibold">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#121212] p-4">
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <GitBranch size={16} />
           Project flow
         </h2>

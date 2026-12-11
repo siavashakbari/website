@@ -472,16 +472,16 @@ function VaultMediaView() {
   return (
     <div className="space-y-8">
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
+      <div className="vault-page-header">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2CE3C0]/10 border border-[#2CE3C0]/30 text-[#2CE3C0] text-xs font-mono mb-2">
+          <div className="mb-2 flex items-center gap-2 font-mono text-xs tracking-wide text-[#2CE3C0]">
             <ImageIcon className="w-3.5 h-3.5" />
             <span>MEDIA ASSETS VAULT</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+          <h1 className="vault-page-title">
             Media Library ({mediaList.length})
           </h1>
-          <p className="text-xs text-neutral-400 mt-1 max-w-2xl leading-relaxed">
+          <p className="vault-page-description">
             All scanned website photos and videos. Each media card carries a static 4-digit unique code
             and a dynamic route-bound code (e.g.{" "}
             <span className="font-mono text-[#2CE3C0]">1221-GRAPHIC-DESIGN-VISUAL-IDENTITY-AHURA-CCTV</span>). Sizing
@@ -543,6 +543,7 @@ function VaultMediaView() {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
+            aria-label="Search media"
             placeholder="Search by code (e.g. 5826), title, project, model..."
             className="bg-transparent border-none text-xs text-white placeholder:text-neutral-500 focus:outline-none w-full font-mono"
           />
@@ -1316,10 +1317,10 @@ function MediaCard({
               Project Assignment Dropdowns
             </span>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               {/* Dropdown 1: Field */}
               <div>
-                <label className="block text-[9px] font-mono text-neutral-500 mb-0.5">Field</label>
+                <label className="block text-xs font-mono text-neutral-400 mb-1">Field</label>
                 <select
                   value={item.field}
                   onChange={(e) => {
@@ -1342,7 +1343,7 @@ function MediaCard({
 
               {/* Dropdown 2: Category (swaps based on Field; disabled for flat fields) */}
               <div>
-                <label className="block text-[9px] font-mono text-neutral-500 mb-0.5">Category</label>
+                <label className="block text-xs font-mono text-neutral-400 mb-1">Category</label>
                 <select
                   value={isFlatField ? "" : item.category}
                   disabled={isFlatField}
@@ -1366,7 +1367,7 @@ function MediaCard({
 
               {/* Dropdown 3: Project (swaps based on Category or flat Field) */}
               <div>
-                <label className="block text-[9px] font-mono text-neutral-500 mb-0.5">Project</label>
+                <label className="block text-xs font-mono text-neutral-400 mb-1">Project</label>
                 <select
                   value={item.project}
                   onChange={(e) => {

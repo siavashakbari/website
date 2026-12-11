@@ -38,7 +38,7 @@ export function Field({
   const id = useId();
   const props = { id, name, required, className: control, defaultValue: value ?? "" };
   return (
-    <div className="min-w-0 space-y-1">
+    <div className="min-w-0 space-y-1.5">
       <label className="block text-xs font-medium text-neutral-300" htmlFor={id}>
         {label}
       </label>

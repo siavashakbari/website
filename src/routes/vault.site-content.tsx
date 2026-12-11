@@ -138,10 +138,10 @@ function SiteContentEditor() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 p-5 text-white sm:p-8">
-      <div>
-        <h1 className="text-2xl font-semibold">Site Content</h1>
-        <p className="mt-2 text-sm text-neutral-400">
+    <div className="w-full space-y-6 text-white">
+      <div className="vault-page-intro">
+        <h1 className="vault-page-title">Site Content</h1>
+        <p className="vault-page-description">
           Edit the fixed Landing, About, Contact, and 404 pages. English and Persian values save
           together through Vault publishing.
         </p>
@@ -191,7 +191,7 @@ function SiteContentEditor() {
                     }
                     value={field.value[lang]}
                     onChange={(event) => changeField(field.id, lang, event.target.value)}
-                    className={`mt-1 w-full rounded-lg border border-white/15 bg-black/50 p-3 text-sm text-white focus:border-[#2CE3C0] focus:outline-none ${lang === "fa" ? "font-farsi" : ""}`}
+                    className={`mt-1.5 w-full rounded-lg border border-white/15 bg-black/50 p-3 text-sm text-white focus:border-[#2CE3C0] focus:outline-none ${lang === "fa" ? "font-farsi" : ""}`}
                   />
                 </label>
               ))}
@@ -227,7 +227,7 @@ function SiteContentEditor() {
                   }))
                 }
                 placeholder="/hero-portrait-transparent-v2.webp"
-                className="mt-1 w-full rounded-lg border border-white/15 bg-black/50 p-3 text-sm text-white"
+                className="mt-1.5 w-full rounded-lg border border-white/15 bg-black/50 p-3 text-sm text-white"
               />
             </label>
             <label className="block text-sm text-neutral-300">
@@ -262,7 +262,7 @@ function SiteContentEditor() {
                     notFound: { ...current.notFound, imageUrl: event.target.value },
                   }))
                 }
-                className="mt-1 w-full rounded-lg border border-white/15 bg-black/50 p-3 text-sm text-white"
+                className="mt-1.5 w-full rounded-lg border border-white/15 bg-black/50 p-3 text-sm text-white"
               />
             </label>
             <label className="block text-sm text-neutral-300">
@@ -314,7 +314,7 @@ function SiteContentEditor() {
                   dir="ltr"
                   value={link.label.en}
                   onChange={(event) => changeLink(link.id, "en", event.target.value)}
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-black/50 p-2 text-sm text-white"
+                  className="mt-1.5 w-full rounded-lg border border-white/15 bg-black/50 p-2 text-sm text-white"
                 />
               </label>
               <label className="text-xs text-neutral-300">
@@ -324,7 +324,7 @@ function SiteContentEditor() {
                   lang="fa"
                   value={link.label.fa}
                   onChange={(event) => changeLink(link.id, "fa", event.target.value)}
-                  className="mt-1 w-full rounded-lg border border-white/15 bg-black/50 p-2 font-farsi text-sm text-white"
+                  className="mt-1.5 w-full rounded-lg border border-white/15 bg-black/50 p-2 font-farsi text-sm text-white"
                 />
               </label>
             </div>
@@ -334,7 +334,7 @@ function SiteContentEditor() {
                 dir="ltr"
                 value={link.href}
                 onChange={(event) => changeLink(link.id, "href", event.target.value)}
-                className="mt-1 w-full rounded-lg border border-white/15 bg-black/50 p-2 text-sm text-white"
+                className="mt-1.5 w-full rounded-lg border border-white/15 bg-black/50 p-2 text-sm text-white"
               />
             </label>
           </fieldset>

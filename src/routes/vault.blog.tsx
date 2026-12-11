@@ -288,12 +288,12 @@ function AdminBlogView() {
       )}
       {!isEditorOpen && saveError && <p role="alert" className="text-red-300">{saveError}</p>}
       {/* Header and Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="vault-page-header">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
+          <h1 className="vault-page-title">
             Editorial & Blog Manager
           </h1>
-          <p className="text-xs text-neutral-400 mt-1">
+          <p className="vault-page-description">
             Write architectural essays, design theories, and studio news with AI Search / GEO optimization.
           </p>
         </div>
@@ -323,6 +323,7 @@ function AdminBlogView() {
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500" />
           <input
             type="text"
+            aria-label="Search articles"
             placeholder="Search articles by title, slug, or Persian heading..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -459,7 +460,7 @@ function AdminBlogView() {
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+            <form onSubmit={handleSave} className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 text-xs">
               {/* Titles & Slug */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
