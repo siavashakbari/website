@@ -131,7 +131,7 @@ function Resources() {
             <button
               type="button"
               aria-label="Close editor"
-              className={button}
+              className="vault-icon-button"
               disabled={change.isPending}
               onClick={() => showEditor(null)}
             >

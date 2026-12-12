@@ -248,7 +248,7 @@ export function ProjectFlow({
                 disabled={busy || card.id === "draft" || (connecting && descendants.has(card.id))}
                 aria-pressed={(adding ? draftParent : parent) === card.id}
                 onClick={() => select(card.id)}
-                className="absolute flex flex-col justify-center rounded-lg border border-white/20 bg-[#171717] px-3 text-left hover:border-white/50 aria-pressed:border-[#2CE3C0] focus-visible:outline-[#2CE3C0]"
+                className="vault-flow-node absolute flex flex-col justify-center rounded-lg border border-white/20 bg-[#171717] px-3 text-left hover:border-white/50 aria-pressed:border-[#2CE3C0] focus-visible:outline-[#2CE3C0]"
                 style={{
                   left: card.x,
                   top: card.y,

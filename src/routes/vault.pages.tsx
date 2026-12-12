@@ -355,7 +355,7 @@ function VaultPagesView() {
       </div>
 
       {/* Search and Filters */}
-      <div className="flex items-center gap-3 bg-[#121212] border border-white/10 rounded-xl px-4 py-2.5">
+      <div className="vault-search-bar flex items-center gap-3 bg-[#121212] border border-white/10 rounded-xl px-4 py-2.5">
         <Search className="w-4 h-4 text-neutral-500" />
         <input
           type="text"
@@ -1359,7 +1359,7 @@ function PickerMediaCell({ item, onSelect }: { item: any; onSelect: () => void }
   return (
     <div
       onClick={onSelect}
-      className="group aspect-square rounded-lg overflow-hidden bg-black border border-white/10 hover:border-[#2CE3C0] cursor-pointer transition-all relative"
+      className="vault-media-tile group aspect-square rounded-lg overflow-hidden bg-black border border-white/10 hover:border-[#2CE3C0] cursor-pointer transition-all relative"
     >
       {itemIsVideo ? (
         <video

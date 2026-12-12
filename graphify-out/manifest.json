@@ -338,9 +338,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/PairedBoxesEditor.tsx": {
-    "mtime": 1796990362.9869819,
-    "seen": 1796990579.065086,
-    "ast_hash": "32709649c8c12ded447ddcc73fef801a",
+    "mtime": 1797061600.3724906,
+    "seen": 1797061711.335382,
+    "ast_hash": "eef150fdf26c49b31ca327c588f04d18",
     "semantic_hash": ""
   },
   "src/components/vault/PublishStatus.tsx": {
@@ -777,9 +777,9 @@
     "semantic_hash": ""
   },
   "src/routes/vault.blog.tsx": {
-    "mtime": 1796990402.0742652,
-    "seen": 1796990579.065183,
-    "ast_hash": "599f2d9d8ff06a2971498d257cc2c001",
+    "mtime": 1797061600.3233075,
+    "seen": 1797061711.335482,
+    "ast_hash": "4659f149b7142e67a92be6d54e6f96f3",
     "semantic_hash": ""
   },
   "src/routes/vault.index.tsx": {
@@ -795,15 +795,15 @@
     "semantic_hash": ""
   },
   "src/routes/vault.media.tsx": {
-    "mtime": 1796990534.4046433,
-    "seen": 1796990579.0651858,
-    "ast_hash": "72b674e98911bdbb640817a92aaa385c",
+    "mtime": 1797061600.3412292,
+    "seen": 1797061711.335485,
+    "ast_hash": "0c1383b5188a2add595ad77d14648858",
     "semantic_hash": ""
   },
   "src/routes/vault.pages.tsx": {
-    "mtime": 1796990534.4046433,
-    "seen": 1796990579.0651867,
-    "ast_hash": "b7ade0918bd0cefdd379820c324a07d0",
+    "mtime": 1797061600.3597777,
+    "seen": 1797061711.3354862,
+    "ast_hash": "9961b1726f986da49bec30ceb520cfbb",
     "semantic_hash": ""
   },
   "src/routes/vault.site-content.tsx": {
@@ -1119,9 +1119,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/ProjectFlow.tsx": {
-    "mtime": 1796991371.9880164,
-    "seen": 1796991384.901409,
-    "ast_hash": "48c34a23dfc45ab73d2018bdbbfbaa49",
+    "mtime": 1797061600.3724906,
+    "seen": 1797061711.335383,
+    "ast_hash": "2bb508813e3a58248f99bf7b87b3e2a7",
     "semantic_hash": ""
   },
   "supabase/migrations/20261210000200_studio_flow.sql": {
@@ -1131,9 +1131,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/FlowViewport.tsx": {
-    "mtime": 1796929207.2639315,
-    "seen": 1796929232.7221131,
-    "ast_hash": "a74f7e610ceac04557129570d4305e69",
+    "mtime": 1797061600.310435,
+    "seen": 1797061711.3353791,
+    "ast_hash": "1f00a48f2058fee56e32dd3de66edb41",
     "semantic_hash": ""
   },
   "src/components/vault/FlowRecord.tsx": {
@@ -1263,9 +1263,9 @@
     "semantic_hash": ""
   },
   "src/routes/vault.resources.tsx": {
-    "mtime": 1796990402.0938165,
-    "seen": 1796990579.0651927,
-    "ast_hash": "e7717a950a40b4cfd233323d65110f19",
+    "mtime": 1797061600.3233075,
+    "seen": 1797061711.335492,
+    "ast_hash": "6f2aeeab22d2a67429eb1e58258420cc",
     "semantic_hash": ""
   },
   "src/routes/vault.studio.$.tsx": {

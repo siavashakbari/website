@@ -534,7 +534,7 @@ function VaultMediaView() {
       {/* Search and Filters Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {/* Search */}
-        <div className="sm:col-span-3 lg:col-span-2 flex items-center gap-3 bg-[#121212] border border-white/10 rounded-xl px-4 py-2.5">
+        <div className="vault-search-bar sm:col-span-3 lg:col-span-2 flex items-center gap-3 bg-[#121212] border border-white/10 rounded-xl px-4 py-2.5">
           <Search className="w-4 h-4 text-neutral-500" />
           <input
             type="text"
@@ -658,7 +658,7 @@ function VaultMediaView() {
               aria-label="Previous page"
               disabled={currentPage <= 1}
               onClick={() => goToPage(currentPage - 1)}
-              className="p-2 rounded-xl border border-white/10 text-neutral-400 hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+              className="vault-icon-button disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -686,7 +686,7 @@ function VaultMediaView() {
               aria-label="Next page"
               disabled={currentPage >= totalPages}
               onClick={() => goToPage(currentPage + 1)}
-              className="p-2 rounded-xl border border-white/10 text-neutral-400 hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+              className="vault-icon-button disabled:opacity-40"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -1164,7 +1164,7 @@ function MediaCard({
           <button
             type="button"
             onClick={() => onCopyCode(item.dynamicCode)}
-            className="p-1 text-neutral-400 hover:text-white transition-colors cursor-pointer shrink-0"
+            className="vault-icon-button"
             title="Copy dynamic code"
           >
             {isCopied ? (

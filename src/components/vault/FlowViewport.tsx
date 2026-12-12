@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Maximize, Minus, Plus } from "lucide-react";
-import { button } from "./ProjectManagementFields";
 
 const initialView = { x: 0, y: 0, scale: 1 };
 const zoomLimit = (scale: number) => Math.max(0.03, Math.min(3, scale));
@@ -179,7 +178,7 @@ export function FlowViewport({
       >
         <button
           type="button"
-          className={button}
+          className="vault-icon-button"
           aria-label="Zoom out"
           title="Zoom out"
           onClick={() => zoomFromCenter(1 / 1.2)}
@@ -191,7 +190,7 @@ export function FlowViewport({
         </span>
         <button
           type="button"
-          className={button}
+          className="vault-icon-button"
           aria-label="Zoom in"
           title="Zoom in"
           onClick={() => zoomFromCenter(1.2)}
@@ -200,7 +199,7 @@ export function FlowViewport({
         </button>
         <button
           type="button"
-          className={button}
+          className="vault-icon-button"
           aria-label="Fit flow to window"
           title="Fit flow to window"
           onClick={fit}

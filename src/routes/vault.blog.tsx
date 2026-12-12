@@ -452,7 +452,8 @@ function AdminBlogView() {
               <button
                 onClick={closeEditor}
                 disabled={saving || !!uploadProgress || saveSuccess}
-                className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="vault-icon-button"
+                aria-label="Close article editor"
               >
                 <X className="w-4 h-4" />
               </button>

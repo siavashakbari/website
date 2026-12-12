@@ -1,10 +1,11 @@
 .vault-shell {
   --vault-radius: 1rem;
+  --vault-pill: 9999px;
   --vault-control-height: 2.5rem;
   --vault-action-gap: 0.5rem;
 }
 
-/* Vault chrome shares one radius. The invoice artwork has its own export styling. */
+/* Panels and image tiles keep their rectangular content area. */
 .vault-shell :where(
   button, select, textarea,
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
@@ -12,6 +13,43 @@
   .rounded-full.border
 ):not(:where(.invoice-canvas-sandbox, .invoice-canvas-sandbox *)) {
   border-radius: var(--vault-radius);
+}
+
+.vault-shell :where(button:not(.vault-media-tile, .vault-flow-node), select, input:not(
+  [type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"]
+), a.inline-flex, summary.inline-flex, .vault-search-bar):not(:where(.invoice-canvas-sandbox *)) {
+  border-radius: var(--vault-pill);
+  min-height: var(--vault-control-height);
+}
+
+.vault-shell textarea:not(:where(.invoice-canvas-sandbox *)) {
+  border-radius: calc(var(--vault-control-height) / 2);
+  padding-inline: 1rem;
+}
+
+.vault-shell .vault-search-bar {
+  padding-block: 0;
+}
+
+.vault-shell .vault-search-bar input {
+  min-width: 0;
+  min-height: calc(var(--vault-control-height) - 2px);
+}
+
+.vault-shell .vault-pair-editor button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--vault-action-gap);
+}
+
+.vault-shell .vault-pair-editor button:not(.vault-delete-button) {
+  padding-inline: 0.875rem;
+}
+
+.vault-shell .vault-pair-editor button svg {
+  width: 1rem;
+  height: 1rem;
 }
 
 .vault-shell :is(.vault-primary-button, .vault-secondary-button, .vault-icon-button, .vault-delete-button) {
@@ -22,7 +60,7 @@
   min-height: var(--vault-control-height);
   padding: 0.5rem 0.875rem;
   border: 1px solid transparent;
-  border-radius: var(--vault-radius);
+  border-radius: var(--vault-pill);
   font-size: 0.875rem;
   line-height: 1.25;
   font-weight: 500;
@@ -58,6 +96,8 @@
 }
 
 .vault-shell :is(.vault-delete-button, .vault-icon-button) svg {
+  display: block;
+  margin: 0;
   width: 1rem;
   height: 1rem;
   flex-shrink: 0;
@@ -91,7 +131,7 @@
 
 .vault-section-nav a {
   position: relative;
-  border-radius: var(--vault-radius);
+  border-radius: var(--vault-pill);
   padding-block: 0.625rem;
 }
 

@@ -127,7 +127,7 @@ export function PairedBoxesEditor({
   };
 
   return (
-    <div className="space-y-3 p-4 rounded-xl bg-black/40 border border-white/10">
+    <div className="vault-pair-editor space-y-4 p-4 rounded-xl bg-black/40 border border-white/10">
       {/* Header with Switch Mode Button */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -137,7 +137,7 @@ export function PairedBoxesEditor({
           <span className="text-[11px] text-neutral-500 block">{description}</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isJsonMode && (
             <button
               type="button"
@@ -213,8 +213,8 @@ export function PairedBoxesEditor({
           ) : (
             <div className="space-y-2">
               {pairs.map((pair, idx) => (
-                <div key={pair.id || `legacy-${idx}`} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 rounded-lg border border-white/10 p-2">
-                  <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                <div key={pair.id || `legacy-${idx}`} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-white/10 p-3">
+                  <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                     <label className="min-w-0 text-[11px] text-neutral-400">English label
                       <input type="text" dir="ltr" value={pair.key} onChange={(e) => handleUpdatePair(idx, "key", e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-xs text-white" />
                     </label>
