@@ -11,9 +11,15 @@ export const Route = createFileRoute("/api/content")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        const fresh = new URL(request.url).searchParams.has("fresh");
+        if (fresh) {
+          try {
+            await requireVaultAdmin(request);
+          } catch {
+            return json({ error: "Vault administrator access required." }, 401);
+          }
+        }
         try {
-          const fresh = new URL(request.url).searchParams.has("fresh");
-          if (fresh) await requireVaultAdmin(request);
           const snapshot = await readVercelPublishedContent(fresh);
           const etag = `"revision-${snapshot.revision}"`;
           if (request.headers.get("if-none-match") === etag) {
