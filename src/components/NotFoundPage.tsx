@@ -1,10 +1,9 @@
-import { useNavigate } from "@tanstack/react-router";
-import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 import { useLocale } from "@/lib/use-locale";
 import { readSiteContent, SITE_SEED, siteField } from "@/lib/site-content";
 
 export function NotFoundPage() {
-  const navigate = useNavigate();
   const locale = useLocale();
   const message = siteField("notFound", "message", locale);
   const imageUrl =
@@ -24,12 +23,14 @@ export function NotFoundPage() {
       >
         {message.text}
       </h1>
-      <div className="mt-7">
-        <InteractiveHoverButton
-          text={locale === "fa" ? "بازگشت به خانه" : "Go Home"}
-          onClick={() => navigate({ to: "/" })}
-        />
-      </div>
+      <Link
+        to="/"
+        dir={locale === "fa" ? "rtl" : "ltr"}
+        className="mt-7 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-primary/50 px-5 py-2.5 text-sm font-semibold text-foreground hover:border-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary motion-safe:transition-colors motion-safe:duration-150"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+        {locale === "fa" ? "بازگشت به خانه" : "Go Home"}
+      </Link>
     </main>
   );
 }
