@@ -42,6 +42,7 @@ import { extFromMediaSrc, managedMediaFromUrl } from "@/lib/managed-media";
 import { retryContentSave, waitForPublishedContentSave } from "@/lib/published-store";
 import { resolveVideoPoster, useResolvedMediaSrc } from "@/lib/local-media-db";
 import { findDuplicateImageInProject } from "@/lib/media-duplicate";
+import { videoWatchMedia } from "@/lib/video-seo";
 
 export const Route = createFileRoute("/vault/media")({
   component: VaultMediaView,
@@ -313,10 +314,12 @@ function VaultMediaView() {
       let imgSrc = "";
       let thumbSrc = "";
       let isVideo = false;
+      let videoDurationSeconds: number | undefined;
       let ext = ".JPG";
 
       if (newSizedMedia) {
         isVideo = newSizedMedia.isVideo;
+        videoDurationSeconds = newSizedMedia.durationSec;
         const rawExt = newSizedMedia.rawExt || (isVideo ? ".mp4" : ".jpg");
         ext = rawExt.toUpperCase();
         if (newSizedMedia.blob) {
@@ -347,6 +350,7 @@ function VaultMediaView() {
         });
         try {
           isVideo = sized.isVideo;
+          videoDurationSeconds = sized.durationSec;
           ext = (sized.rawExt || extFromMediaSrc(externalUrl)).toUpperCase();
           imgSrc = sized.blob
             ? (await uploadToCloudStorage(sized.blob, `media${ext.toLowerCase()}`)).url
@@ -380,6 +384,7 @@ function VaultMediaView() {
         isHidden: false,
         pairedBoxes: newPairs,
         isVideo,
+        videoDurationSeconds,
         taxonomyModifiedByUser: true,
         createdAt: new Date().toISOString(),
       };
@@ -1035,6 +1040,7 @@ function MediaCard({
   };
   const [descriptionDraft, setDescriptionDraft] = useState(item.caption || "");
   const [descriptionFaDraft, setDescriptionFaDraft] = useState(item.captionFa || "");
+  const [videoDateDraft, setVideoDateDraft] = useState(item.videoUploadDate?.slice(0, 10) || "");
   const [descriptionState, setDescriptionState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const lastCaption = useRef(item.caption || "");
   useEffect(() => {
@@ -1043,12 +1049,20 @@ function MediaCard({
     lastCaption.current = next;
   }, [item.caption]);
   useEffect(() => setDescriptionFaDraft(item.captionFa || ""), [item.captionFa]);
-  const descriptionChanged = descriptionDraft !== (item.caption || "") || descriptionFaDraft !== (item.captionFa || "");
+  useEffect(() => setVideoDateDraft(item.videoUploadDate?.slice(0, 10) || ""), [item.videoUploadDate]);
+  const descriptionChanged = descriptionDraft !== (item.caption || "") || descriptionFaDraft !== (item.captionFa || "") ||
+    (item.isVideo && videoDateDraft !== (item.videoUploadDate?.slice(0, 10) || ""));
   const saveDescription = async () => {
     if ((!descriptionChanged && descriptionState !== "error") || descriptionState === "saving") return;
     setDescriptionState("saving");
     try {
-      if (descriptionChanged) onUpdateMedia(item, { caption: descriptionDraft, captionFa: descriptionFaDraft });
+      if (descriptionChanged) onUpdateMedia(item, {
+        caption: descriptionDraft,
+        captionFa: descriptionFaDraft,
+        ...(item.isVideo && videoDateDraft !== (item.videoUploadDate?.slice(0, 10) || "")
+          ? { videoUploadDate: videoDateDraft || undefined }
+          : {}),
+      });
       else await retryContentSave();
       await waitForPublishedContentSave();
       setDescriptionState("saved");
@@ -1101,7 +1115,7 @@ function MediaCard({
 
   const resolvedFullVideoSrc = useResolvedMediaSrc(item.imgSrc);
   const resolvedSrc = useResolvedMediaSrc(item.thumbSrc || item.imgSrc);
-  const liveDetailHref = buildMediaLiveDetailUrl(item);
+  const liveDetailHref = videoWatchMedia(item)?.path ?? buildMediaLiveDetailUrl(item);
 
   return (
     <div
@@ -1281,11 +1295,22 @@ function MediaCard({
                 className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-black/60 px-2.5 py-2 font-farsi text-xs text-white" />
             </label>
             {!descriptionFaDraft.trim() && <p className="text-[10px] text-amber-300">Persian description missing; English will be shown.</p>}
+            {item.isVideo && (
+              <label className="block text-[10px] text-neutral-500">
+                Video first published
+                <input
+                  type="date"
+                  value={videoDateDraft}
+                  onChange={(e) => { setVideoDateDraft(e.target.value); setDescriptionState("idle"); }}
+                  className="mt-1 block rounded-lg border border-white/10 bg-black/60 px-2.5 py-2 text-xs text-white"
+                />
+              </label>
+            )}
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="text-[10px] text-neutral-500" role="status">
                 {descriptionState === "saving" ? "Saving to server..." :
                  descriptionState === "error" ? "Not saved. Retry below." :
-                 descriptionChanged ? "Unsaved description" :
+                 descriptionChanged ? "Unsaved details" :
                  descriptionState === "saved" ? "Saved to server" : ""}
               </span>
               <button
@@ -1294,7 +1319,7 @@ function MediaCard({
                 disabled={(!descriptionChanged && descriptionState !== "error") || descriptionState === "saving"}
                 className="rounded-lg border border-[#2CE3C0]/40 px-2.5 py-1.5 text-[10px] font-mono text-[#2CE3C0] hover:bg-[#2CE3C0]/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Save descriptions
+                {item.isVideo ? "Save video details" : "Save descriptions"}
               </button>
             </div>
           </div>

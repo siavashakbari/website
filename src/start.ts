@@ -4,15 +4,23 @@ import { getRequest } from "@tanstack/react-start/server";
 import { renderErrorPage } from "./lib/error-page";
 import { loadRequestPublishedSnapshot, withRequestPublishedSnapshot, type PublishedSnapshot } from "./lib/published-store-server";
 import { withRequestLocale } from "./lib/locale-request.server";
+import { isNonPublicPath, stripLocale } from "./lib/locale";
 
 const publishedContentMiddleware = createMiddleware().server(async ({ next }) => {
-  const pathname = new URL(getRequest().url).pathname;
-  if (pathname.startsWith("/api/") || /^\/vault\/studio(?:\/|$)/.test(pathname)) return next();
+  const request = getRequest();
+  const pathname = new URL(request.url).pathname;
+  if (/^\/(?:api\/|(?:robots|llms)\.txt$|vault\/studio(?:\/|$))/.test(pathname)) return next();
   let snapshot: PublishedSnapshot | undefined;
   try {
     snapshot = await loadRequestPublishedSnapshot();
   } catch (error) {
     console.error("Could not load published content for SSR:", error);
+  }
+  if (!snapshot && !isNonPublicPath(stripLocale(pathname))) {
+    return new Response(renderErrorPage(), {
+      status: 503,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    });
   }
   return withRequestLocale(pathname, () =>
     withRequestPublishedSnapshot(snapshot, () => next()),

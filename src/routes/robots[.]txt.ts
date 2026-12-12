@@ -5,8 +5,8 @@ import { getSiteUrl } from "@/lib/seo";
 export const Route = createFileRoute("/robots.txt")({
   server: {
     handlers: {
-      GET: async ({ request }) => {
-        const baseUrl = getSiteUrl(request);
+      GET: () => {
+        const baseUrl = getSiteUrl();
         const body = [
           "User-agent: *",
           "Allow: /",

@@ -290,6 +290,8 @@ export const Route = createFileRoute("/$discipline/")({
       title: `${locale === "fa" ? "سیاوش اکبری" : "Siavash Akbari"} - ${label}`,
       description: blurb,
       path: routePath,
+      noIndex: loaderData?.initialIsHidden,
+      hasPersian: vaultPage ? Boolean(vaultPage.nameFa?.trim() || vaultPage.descriptionFa?.trim()) : true,
     });
   },
   component: DisciplinePage,

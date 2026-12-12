@@ -583,6 +583,8 @@ export function dedicatedPhotoHead(loaderData?: DedicatedPhotoLoaderData | null)
     path: photo.canonicalPath || loaderData?.currentRawPath || `/${photoCode}`,
     image: loaderData?.resolvedImage,
     type: "article",
+    noIndex: loaderData?.isHidden,
+    hasPersian: Boolean(loaderData?.vaultMedia?.titleFa?.trim() || loaderData?.vaultMedia?.captionFa?.trim()),
   });
 }
 

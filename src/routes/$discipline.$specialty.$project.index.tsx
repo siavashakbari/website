@@ -314,6 +314,8 @@ export const Route = createFileRoute("/$discipline/$specialty/$project/")({
       path: loaderData.canonicalRoute,
       image: loaderData.coverImage,
       type: "article",
+      noIndex: loaderData.initialIsHidden,
+      hasPersian: vaultPage ? Boolean(vaultPage.nameFa?.trim() || vaultPage.descriptionFa?.trim()) : true,
     });
   },
   component: ProjectOrPhotoRouteComponent,

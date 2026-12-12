@@ -3,7 +3,7 @@ import { useLocale } from "@/lib/use-locale";
 import type { BlogBlock } from "@/types/admin";
 import { currentLocale, localizedText, withLocale } from "@/lib/locale";
 import { useState, useEffect } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,35 +19,21 @@ import {
   Hash,
 } from "lucide-react";
 import { getBlogPostBySlug, getMergedBlogPosts } from "@/lib/studio-store";
-import { getSiteUrl, absoluteUrl, pageHead, jsonLdScript } from "@/lib/seo";
+import { getSiteUrl, absoluteUrl, pageHead, jsonLdScript, publicAssetUrl, seoDate } from "@/lib/seo";
 import { BackToTop } from "@/components/BackToTop";
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: ({ params }) => {
-    // 1. Direct match in persistent studio-store or default BLOG_POSTS
     const post = getBlogPostBySlug(params.slug);
-
-    // During a temporary published-content outage, let the root loading state
-    // wait for the browser refresh before deciding whether the post exists.
-    if (!post) {
-      return { post: null, slug: params.slug };
-    }
+    if (!post) throw notFound();
     return { post, slug: params.slug };
   },
   head: ({ loaderData }) => {
     const locale = currentLocale();
     const post = loaderData?.post;
-    if (!post) {
-      return pageHead({
-        title: locale === "fa" ? "وبلاگ — سیاوش اکبری" : "Blog — Siavash Akbari",
-        description:
-          locale === "fa"
-            ? "یادداشت‌ها و اخبار استودیو"
-            : "Studio Journal & News by Siavash Akbari",
-        path: `/blog/${loaderData?.slug || ""}`,
-      });
-    }
-    const url = absoluteUrl(withLocale(`/blog/${post.slug}`, locale));
+    if (!post) return {};
+    const hasPersian = Boolean(post.titleFa?.trim());
+    const url = absoluteUrl(withLocale(`/blog/${post.slug}`, hasPersian ? locale : "en"));
     const siteUrl = getSiteUrl();
     const title = localizedText(post.title, post.titleFa, locale).text;
     const description = localizedText(
@@ -61,9 +47,9 @@ export const Route = createFileRoute("/blog/$slug")({
       "@type": "BlogPosting",
       headline: title,
       description,
-      image: absoluteUrl(post.coverImage || "/og.jpg"),
-      datePublished: post.publishedAt,
-      dateModified: post.updatedAt || post.publishedAt,
+      image: publicAssetUrl(post.coverImage) || absoluteUrl("/og.jpg"),
+      datePublished: seoDate(post.publishedAt),
+      dateModified: seoDate(post.updatedAt) || seoDate(post.publishedAt),
       url: url,
       author: {
         "@type": "Person",
@@ -114,7 +100,7 @@ export const Route = createFileRoute("/blog/$slug")({
         path: `/blog/${post.slug}`,
         image: post.coverImage,
         type: "article",
-        hasPersian: Boolean(post.titleFa?.trim()),
+        hasPersian,
       }),
       scripts: [jsonLdScript(blogPostingSchema), jsonLdScript(breadcrumbSchema)],
     };
@@ -128,7 +114,7 @@ function BlogPostDetailPage() {
   const [allPosts, setAllPosts] = useState(() => getMergedBlogPosts());
   const [copied, setCopied] = useState(false);
   const lang = useLocale();
-  const shareUrl = absoluteUrl(withLocale(`/blog/${initialPost?.slug || slug}`, lang));
+  const shareUrl = absoluteUrl(withLocale(`/blog/${initialPost?.slug || slug}`, initialPost.titleFa?.trim() ? lang : "en"));
 
   const isFa = lang === "fa";
 

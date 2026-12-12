@@ -1,7 +1,7 @@
 /**
  * Site-wide SEO helpers for Siavash Akbari's portfolio.
  *
- * Set VITE_SITE_URL (e.g. https://siavashakbari.com) so Google, social
+ * Set VITE_SITE_URL (e.g. https://www.siavashakbari.ir) so Google, social
  * previews, the sitemap, and canonical URLs all use absolute links.
  */
 
@@ -20,7 +20,7 @@ export const OG_IMAGE_HEIGHT = 630;
 const FALLBACK_SITE_URL = "https://www.siavashakbari.ir";
 
 /** Production origin without trailing slash. */
-export function getSiteUrl(request?: Request): string {
+export function getSiteUrl(): string {
   const fromEnv =
     (typeof import.meta !== "undefined" &&
       (import.meta as ImportMeta & { env?: Record<string, string> }).env?.VITE_SITE_URL) ||
@@ -28,31 +28,28 @@ export function getSiteUrl(request?: Request): string {
       ? process.env.VITE_SITE_URL || process.env.SITE_URL
       : undefined);
 
-  if (fromEnv?.trim()) return fromEnv.trim().replace(/\/$/, "");
-
-  if (request) {
-    try {
-      const url = new URL(request.url);
-      const host =
-        request.headers.get("x-forwarded-host") || request.headers.get("host") || url.host;
-      const proto =
-        request.headers.get("x-forwarded-proto") || url.protocol.replace(":", "") || "https";
-      if (host && !host.includes("localhost") && !host.startsWith("127.")) {
-        return `${proto}://${host}`.replace(/\/$/, "");
-      }
-    } catch {
-      /* ignore */
-    }
-  }
-
-  return FALLBACK_SITE_URL;
+  const configured = fromEnv && URL.parse(fromEnv.trim());
+  return configured &&
+    configured.protocol === "https:" &&
+    !configured.username &&
+    !configured.password
+    ? configured.origin
+    : FALLBACK_SITE_URL;
 }
 
-export function absoluteUrl(path: string, request?: Request): string {
-  const base = getSiteUrl(request);
-  if (!path || path === "/") return base;
+export function absoluteUrl(path: string): string {
+  const base = getSiteUrl();
+  if (!path) return base;
   if (/^https?:\/\//i.test(path)) return path;
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export function publicAssetUrl(src?: string): string | undefined {
+  if (!src || !/^(?:https?:\/\/|\/(?!\/))/i.test(src)) return undefined;
+  const url = URL.parse(src, getSiteUrl());
+  if (!url || url.username || url.password) return undefined;
+  url.hash = "";
+  return url.href;
 }
 
 export type PageSeoInput = {
@@ -72,8 +69,8 @@ export function pageHead(input: PageSeoInput) {
   const title = input.title;
   const description = input.description;
   const neutralPath = input.path.replace(/^\/(?:en|fa)(?=\/|$)/, "") || "/";
-  const url = absoluteUrl(withLocale(neutralPath, locale));
-  const image = absoluteUrl(input.image ?? OG_IMAGE_PATH);
+  const url = absoluteUrl(withLocale(neutralPath, input.hasPersian === false ? "en" : locale));
+  const image = publicAssetUrl(input.image) ?? absoluteUrl(OG_IMAGE_PATH);
   const type = input.type ?? "website";
 
   return {
@@ -82,19 +79,28 @@ export function pageHead(input: PageSeoInput) {
       { name: "description", content: description },
       ...(input.noIndex
         ? [{ name: "robots", content: "noindex, nofollow" }]
-        : [{ name: "robots", content: "index, follow, max-image-preview:large" }]),
+        : [
+            {
+              name: "robots",
+              content: "index, follow, max-image-preview:large, max-video-preview:-1",
+            },
+          ]),
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:type", content: type },
       { property: "og:url", content: url },
       { property: "og:site_name", content: SITE_NAME },
       { property: "og:locale", content: locale === "fa" ? "fa_IR" : "en_US" },
-      ...(input.hasPersian === false && locale === "en"
+      ...(input.hasPersian === false
         ? []
         : [{ property: "og:locale:alternate", content: locale === "fa" ? "en_US" : "fa_IR" }]),
       { property: "og:image", content: image },
-      { property: "og:image:width", content: String(OG_IMAGE_WIDTH) },
-      { property: "og:image:height", content: String(OG_IMAGE_HEIGHT) },
+      ...(image === absoluteUrl(OG_IMAGE_PATH)
+        ? [
+            { property: "og:image:width", content: String(OG_IMAGE_WIDTH) },
+            { property: "og:image:height", content: String(OG_IMAGE_HEIGHT) },
+          ]
+        : []),
       { property: "og:image:alt", content: title },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: TWITTER_HANDLE },
@@ -105,19 +111,40 @@ export function pageHead(input: PageSeoInput) {
     ],
     links: [
       { rel: "canonical", href: url },
-      { rel: "alternate", hrefLang: "en", href: absoluteUrl(withLocale(neutralPath, "en")) },
-      ...(input.hasPersian === false
-        ? []
-        : [{ rel: "alternate", hrefLang: "fa", href: absoluteUrl(withLocale(neutralPath, "fa")) }]),
-      { rel: "alternate", hrefLang: "x-default", href: absoluteUrl(withLocale(neutralPath, "en")) },
+      ...seoLocales(input.hasPersian).map((hrefLang) => ({
+        rel: "alternate",
+        hrefLang,
+        href: absoluteUrl(withLocale(neutralPath, hrefLang === "x-default" ? "en" : hrefLang)),
+      })),
     ],
   };
+}
+
+export function seoLocales(hasPersian = true) {
+  return hasPersian ? (["en", "fa", "x-default"] as const) : (["en", "x-default"] as const);
+}
+
+export function seoDate(value?: string): string | undefined {
+  if (
+    !value ||
+    !/^\d{4}-\d{2}-\d{2}(?:$|T(?:\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$)/.test(
+      value,
+    )
+  )
+    return;
+  const timestamp = Date.parse(value);
+  if (
+    !Number.isFinite(timestamp) ||
+    new Date(`${value.slice(0, 10)}T00:00:00Z`).toISOString().slice(0, 10) !== value.slice(0, 10)
+  )
+    return;
+  return value;
 }
 
 export function jsonLdScript(data: Record<string, unknown> | Record<string, unknown>[]) {
   return {
     type: "application/ld+json",
-    children: JSON.stringify(data),
+    children: JSON.stringify(data).replace(/</g, "\\u003c"),
   };
 }
 

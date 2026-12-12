@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BrandDiscoveryRouteImport } from './routes/brand-discovery'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as VaultRouteImport } from './routes/vault'
@@ -48,6 +49,7 @@ import { Route as VaultProjectManagementRouteImport } from './routes/vault.proje
 import { Route as VaultResourcesRouteImport } from './routes/vault.resources'
 import { Route as VaultSiteContentRouteImport } from './routes/vault.site-content'
 import { Route as VaultStudioRouteImport } from './routes/vault.studio'
+import { Route as WatchVideoIdRouteImport } from './routes/watch.$videoId'
 import { Route as DisciplineSpecialtyIndexRouteImport } from './routes/$discipline.$specialty.index'
 import { Route as VaultProjectManagementIndexRouteImport } from './routes/vault.project-management.index'
 import { Route as VaultProjectManagementSectionRouteImport } from './routes/vault.project-management.$section'
@@ -80,6 +82,11 @@ const BrandDiscoveryRoute = BrandDiscoveryRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -252,6 +259,11 @@ const VaultStudioRoute = VaultStudioRouteImport.update({
   path: '/studio',
   getParentRoute: () => VaultRoute,
 } as any)
+const WatchVideoIdRoute = WatchVideoIdRouteImport.update({
+  id: '/watch/$videoId',
+  path: '/watch/$videoId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DisciplineSpecialtyIndexRoute =
   DisciplineSpecialtyIndexRouteImport.update({
     id: '/$discipline/$specialty/',
@@ -306,6 +318,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/brand-discovery': typeof BrandDiscoveryRoute
   '/contact': typeof ContactRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/vault': typeof VaultRouteWithChildren
@@ -336,6 +349,7 @@ export interface FileRoutesByFullPath {
   '/vault/resources': typeof VaultResourcesRoute
   '/vault/site-content': typeof VaultSiteContentRoute
   '/vault/studio': typeof VaultStudioRouteWithChildren
+  '/watch/$videoId': typeof WatchVideoIdRoute
   '/$discipline/': typeof DisciplineIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
@@ -354,6 +368,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/brand-discovery': typeof BrandDiscoveryRoute
   '/contact': typeof ContactRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$discipline/$photoId': typeof DisciplinePhotoIdRoute
@@ -382,6 +397,7 @@ export interface FileRoutesByTo {
   '/vault/resources': typeof VaultResourcesRoute
   '/vault/site-content': typeof VaultSiteContentRoute
   '/vault/studio': typeof VaultStudioRouteWithChildren
+  '/watch/$videoId': typeof WatchVideoIdRoute
   '/$discipline': typeof DisciplineIndexRoute
   '/admin': typeof AdminIndexRoute
   '/blog': typeof BlogIndexRoute
@@ -402,6 +418,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/brand-discovery': typeof BrandDiscoveryRoute
   '/contact': typeof ContactRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/vault': typeof VaultRouteWithChildren
@@ -432,6 +449,7 @@ export interface FileRoutesById {
   '/vault/resources': typeof VaultResourcesRoute
   '/vault/site-content': typeof VaultSiteContentRoute
   '/vault/studio': typeof VaultStudioRouteWithChildren
+  '/watch/$videoId': typeof WatchVideoIdRoute
   '/$discipline/': typeof DisciplineIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
@@ -453,6 +471,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/brand-discovery'
     | '/contact'
+    | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/vault'
@@ -483,6 +502,7 @@ export interface FileRouteTypes {
     | '/vault/resources'
     | '/vault/site-content'
     | '/vault/studio'
+    | '/watch/$videoId'
     | '/$discipline/'
     | '/admin/'
     | '/blog/'
@@ -501,6 +521,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/brand-discovery'
     | '/contact'
+    | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/$discipline/$photoId'
@@ -529,6 +550,7 @@ export interface FileRouteTypes {
     | '/vault/resources'
     | '/vault/site-content'
     | '/vault/studio'
+    | '/watch/$videoId'
     | '/$discipline'
     | '/admin'
     | '/blog'
@@ -548,6 +570,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/brand-discovery'
     | '/contact'
+    | '/llms.txt'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/vault'
@@ -578,6 +601,7 @@ export interface FileRouteTypes {
     | '/vault/resources'
     | '/vault/site-content'
     | '/vault/studio'
+    | '/watch/$videoId'
     | '/$discipline/'
     | '/admin/'
     | '/blog/'
@@ -598,6 +622,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   BrandDiscoveryRoute: typeof BrandDiscoveryRoute
   ContactRoute: typeof ContactRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   VaultRoute: typeof VaultRouteWithChildren
@@ -616,6 +641,7 @@ export interface RootRouteChildren {
   ApiStudioExportRoute: typeof ApiStudioExportRoute
   ApiStudioTelegramRoute: typeof ApiStudioTelegramRoute
   BlogSlugRoute: typeof BlogSlugRoute
+  WatchVideoIdRoute: typeof WatchVideoIdRoute
   DisciplineIndexRoute: typeof DisciplineIndexRoute
   BlogIndexRoute: typeof BlogIndexRoute
   DisciplineSpecialtyIndexRoute: typeof DisciplineSpecialtyIndexRoute
@@ -658,6 +684,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -898,6 +931,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VaultStudioRouteImport
       parentRoute: typeof VaultRoute
     }
+    '/watch/$videoId': {
+      id: '/watch/$videoId'
+      path: '/watch/$videoId'
+      fullPath: '/watch/$videoId'
+      preLoaderRoute: typeof WatchVideoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$discipline/$specialty/': {
       id: '/$discipline/$specialty/'
       path: '/$discipline/$specialty'
@@ -1041,6 +1081,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   BrandDiscoveryRoute: BrandDiscoveryRoute,
   ContactRoute: ContactRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   VaultRoute: VaultRouteWithChildren,
@@ -1059,6 +1100,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStudioExportRoute: ApiStudioExportRoute,
   ApiStudioTelegramRoute: ApiStudioTelegramRoute,
   BlogSlugRoute: BlogSlugRoute,
+  WatchVideoIdRoute: WatchVideoIdRoute,
   DisciplineIndexRoute: DisciplineIndexRoute,
   BlogIndexRoute: BlogIndexRoute,
   DisciplineSpecialtyIndexRoute: DisciplineSpecialtyIndexRoute,

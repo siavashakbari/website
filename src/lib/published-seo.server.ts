@@ -2,6 +2,7 @@ import { isNonPublicPath, withLocale } from "./locale";
 import type { ContentSnapshot } from "./published-store-core";
 import { getSiteUrl } from "./seo";
 import { buildMediaLiveDetailUrl, type VaultMediaItem } from "./vault-store";
+import { videoWatchPath } from "./video-seo";
 
 const INDEXNOW_KEY = "8fb158bfbd9f4d2baf66a73f870381ab";
 type RecordData = Record<string, unknown> & { updatedAt?: string };
@@ -22,9 +23,9 @@ const collections = [
     id: "id",
     paths: (record: RecordData) => {
       const item = record as unknown as VaultMediaItem;
-      return typeof item.assignedRoute === "string"
-        ? [item.assignedRoute, buildMediaLiveDetailUrl(item)]
-        : [];
+      if (typeof item.assignedRoute !== "string") return [];
+      const watch = videoWatchPath(item);
+      return [item.assignedRoute, buildMediaLiveDetailUrl(item), ...(watch ? [watch] : [])];
     },
   },
 ] as const;

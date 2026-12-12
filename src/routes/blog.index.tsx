@@ -29,7 +29,7 @@ export const Route = createFileRoute("/blog/")({
       hasPart: getMergedBlogPosts().filter((post) => post.published !== false).map((post) => ({
         "@type": "BlogPosting",
         headline: localizedText(post.title, post.titleFa, locale).text,
-        url: `${siteUrl}${withLocale(`/blog/${post.slug}`, locale)}`,
+        url: `${siteUrl}${withLocale(`/blog/${post.slug}`, post.titleFa?.trim() ? locale : "en")}`,
         datePublished: post.publishedAt,
         author: {
           "@type": "Person",

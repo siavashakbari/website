@@ -41,6 +41,8 @@ export interface VaultPageItem {
 
 export interface VaultMediaItem {
   updatedAt?: string;
+  videoUploadDate?: string;
+  videoDurationSeconds?: number;
   id: string;
   uniqueCode: string;   // 4-digit unique code, e.g. "5826"
   dynamicCode: string;  // e.g. "5826-PHOTOGRAPHY-FASHION-SEPIDAR"

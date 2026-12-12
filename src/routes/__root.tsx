@@ -44,8 +44,6 @@ import {
   SITE_DESCRIPTION,
   SITE_NAME,
   SITE_TITLE_DEFAULT,
-  TWITTER_HANDLE,
-  absoluteUrl,
   jsonLdScript,
   siteJsonLd,
 } from "@/lib/seo";
@@ -104,7 +102,6 @@ export const Route = createRootRouteWithContext<{
   loader: () => getPublishedHydrationSnapshot(),
   head: () => {
     const locale = currentLocale();
-    const ogImage = absoluteUrl("/og.jpg");
     return {
       meta: [
         { charSet: "utf-8" },
@@ -112,29 +109,7 @@ export const Route = createRootRouteWithContext<{
         { title: SITE_TITLE_DEFAULT },
         { name: "description", content: SITE_DESCRIPTION },
         { name: "author", content: SITE_NAME },
-        {
-          name: "robots",
-          content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
-        },
         { name: "theme-color", content: "#000000" },
-        { name: "googlebot", content: "index, follow" },
-        { property: "og:title", content: SITE_TITLE_DEFAULT },
-        { property: "og:description", content: SITE_DESCRIPTION },
-        { property: "og:type", content: "website" },
-        { property: "og:url", content: absoluteUrl(withLocale("/", locale)) },
-        { property: "og:site_name", content: SITE_NAME },
-        { property: "og:locale", content: locale === "fa" ? "fa_IR" : "en_US" },
-        { property: "og:locale:alternate", content: locale === "fa" ? "en_US" : "fa_IR" },
-        { property: "og:image", content: ogImage },
-        { property: "og:image:width", content: "1200" },
-        { property: "og:image:height", content: "630" },
-        { property: "og:image:alt", content: SITE_TITLE_DEFAULT },
-        { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:site", content: TWITTER_HANDLE },
-        { name: "twitter:creator", content: TWITTER_HANDLE },
-        { name: "twitter:title", content: SITE_TITLE_DEFAULT },
-        { name: "twitter:description", content: SITE_DESCRIPTION },
-        { name: "twitter:image", content: ogImage },
       ],
       links: [
         { rel: "stylesheet", href: import.meta.env.DEV ? `${appCss}?direct` : appCss },
