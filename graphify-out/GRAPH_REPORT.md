@@ -1,17 +1,17 @@
 # Graph Report - Creative Showcase Studio  (2026-12-12)
 
 ## Corpus Check
-- 199 files · ~247,595 words
+- 199 files · ~247,702 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 21 file(s) not represented in the graph (top: .ttf 9, (none) 4, .css 4)
 
 ## Summary
-- 1821 nodes · 4703 edges · 72 communities (63 shown, 9 thin omitted)
+- 1821 nodes · 4702 edges · 73 communities (64 shown, 9 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 49 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d28c2190`
+- Built from commit: `01e678b6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -26,14 +26,14 @@
 - ProjectManagementWorkspace.tsx
 - routeTree.gen.ts
 - about.tsx
-- start.ts
+- AdaptiveThumb.tsx
 - generate-sitemap.mjs
 - test-all-vault-connectivity.mjs
 - generate-architecture-map.mjs
 - dependencies
 - vault-store.ts
 - audit-cross-system.mjs
-- locale.ts
+- expandable-gallery.tsx
 - compilerOptions
 - components.json
 - taxonomy.ts
@@ -53,7 +53,7 @@
 - $discipline.$specialty.$project.index.tsx
 - eslint.config.js
 - package.json
-- published-seo.server.ts
+- locale.ts
 - grow-to-band.mjs
 - vault.media.tsx
 - seo.ts
@@ -72,6 +72,7 @@
 - project-management-telegram.server.ts
 - vault.tsx
 - site-content.ts
+- LogoHoverEffect.tsx
 - 20261112_vault_content.sql
 - ref_node_assert
 - vercel-private-content.server.ts
@@ -110,7 +111,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (72 total, 9 thin omitted)
+## Communities (73 total, 9 thin omitted)
 
 ### Community 1 - "migrate-videos-to-vercel.mjs"
 Cohesion: 0.20
@@ -148,9 +149,9 @@ Nodes (65): Route, Route, AboutRoute, AdminBlogRoute, AdminIndexRoute, AdminInve
 Cohesion: 0.07
 Nodes (34): ABOUT_EDITORIAL_FIELDS, AboutPage(), CARPET_LOVERS_PHOTOS, CATEGORY, CATEGORY_FILTERS, CATEGORY_ICON, COPY, createDefaultFilters() (+26 more)
 
-### Community 10 - "start.ts"
+### Community 10 - "AdaptiveThumb.tsx"
 Cohesion: 0.18
-Nodes (12): withRequestLocale(), commitSnapshot(), ContentSnapshot, PUBLIC_CONTENT_KEYS, loadRequestPublishedSnapshot(), PublishedSnapshot, requestSnapshots, withRequestPublishedSnapshot() (+4 more)
+Nodes (15): AdaptiveThumb(), AdaptiveThumbProps, GalleryLoadContext, GalleryLoadContextValue, GalleryLoadProvider(), useGalleryColumnCount(), useGalleryLoad(), UI01_VerticalScrollProps (+7 more)
 
 ### Community 11 - "generate-sitemap.mjs"
 Cohesion: 0.10
@@ -176,9 +177,9 @@ Nodes (30): resolveKnownAssetFile(), extFromMediaSrc(), vercelMediaPath(), resol
 Cohesion: 0.11
 Nodes (18): cleanSegment(), __dirname, endMatch, invContent, invItems, issues, normalizeProjectSlug(), prjContent (+10 more)
 
-### Community 17 - "locale.ts"
+### Community 17 - "expandable-gallery.tsx"
 Cohesion: 0.24
-Nodes (11): LanguageSwitch(), DEFAULT_LOCALE, detectedScript(), localeFromPath(), LocaleState, requestLocales, stripLocale(), switchLocaleUrl() (+3 more)
+Nodes (8): COMPACT_STACK_LAYOUT, COMPACT_STACK_MOBILE, ExpandableGallery(), ExpandableGalleryProps, GalleryPhoto, STACK_LAYOUT, transition, useOutsideClick()
 
 ### Community 18 - "compilerOptions"
 Cohesion: 0.10
@@ -256,9 +257,9 @@ Nodes (12): @eslint/js@^9.32.0, eslint-plugin-prettier@^5.2.6, eslint-plugin-rea
 Cohesion: 0.15
 Nodes (12): clsx@^2.1.1, html-to-image@^1.11.13, @radix-ui/react-dropdown-menu@^2.1.16, tw-animate-css@^1.3.4, name, private, sideEffects, type (+4 more)
 
-### Community 37 - "published-seo.server.ts"
-Cohesion: 0.17
-Nodes (13): consumeLastCapturedError(), renderErrorPage(), isNonPublicPath(), collections, preparePublishedSeo(), RecordData, records(), fetch() (+5 more)
+### Community 37 - "locale.ts"
+Cohesion: 0.07
+Nodes (36): LanguageSwitch(), consumeLastCapturedError(), renderErrorPage(), DEFAULT_LOCALE, detectedScript(), isNonPublicPath(), localeFromPath(), LocaleState (+28 more)
 
 ### Community 38 - "grow-to-band.mjs"
 Cohesion: 0.22
@@ -285,8 +286,8 @@ Cohesion: 0.14
 Nodes (3): [mode, directory], types, browser()
 
 ### Community 44 - "cn"
-Cohesion: 0.06
-Nodes (48): motion@^12.42.2, motion, AdaptiveThumb(), AdaptiveThumbProps, GalleryLoadContext, GalleryLoadContextValue, GalleryLoadProvider(), useGalleryColumnCount() (+40 more)
+Cohesion: 0.14
+Nodes (19): motion@^12.42.2, motion, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioItem, DropdownMenuSeparator (+11 more)
 
 ### Community 45 - "migrate-bilingual-content.mjs"
 Cohesion: 0.57
@@ -332,6 +333,10 @@ Nodes (5): Logo(), supabase, Route, VaultLayout(), VaultSession
 Cohesion: 0.24
 Nodes (11): validateSkills(), contentStorage, isLocalized(), previousLandingCopy, publishSiteContent(), readPublishedSiteContent(), SITE_CONTENT_KEY, SiteLink (+3 more)
 
+### Community 56 - "LogoHoverEffect.tsx"
+Cohesion: 0.39
+Nodes (6): HoverFooter(), clientToSvgPoint(), LOGO_PATHS, LogoHoverEffect(), screenPxToSvgRadius(), FooterBackgroundGradient()
+
 ### Community 62 - "ref_node_assert"
 Cohesion: 0.22
 Nodes (8): blog, blogs, media, pages, photo, project, site, siteContent
@@ -370,16 +375,16 @@ Nodes (5): BinaryBannerCanvas(), Cell, drawShape(), GRID_SHADES, smooth()
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `@tanstack/react-router` connect `@tanstack/react-router` to `$discipline.index.tsx`, `DedicatedPhotoView.tsx`, `InvoiceManager.tsx`, `ProjectManagementWorkspace.tsx`, `routeTree.gen.ts`, `about.tsx`, `dependencies`, `locale.ts`, `vault.site-content.tsx`, `contact.tsx`, `blobCredentials`, `__root.tsx`, `$discipline.$specialty.$project.index.tsx`, `package.json`, `vault.media.tsx`, `cn`, `vault.pages.tsx`, `brand-discovery.tsx`, `withLocale`, `api.contact.ts`, `project-management-telegram.server.ts`, `vault.tsx`, `vercel-private-content.server.ts`, `vault.blog.tsx`, `photo-inventory.ts`, `react`?**
-  _High betweenness centrality (0.106) - this node is a cross-community bridge._
+- **Why does `@tanstack/react-router` connect `@tanstack/react-router` to `$discipline.index.tsx`, `DedicatedPhotoView.tsx`, `InvoiceManager.tsx`, `ProjectManagementWorkspace.tsx`, `routeTree.gen.ts`, `about.tsx`, `AdaptiveThumb.tsx`, `dependencies`, `vault.site-content.tsx`, `contact.tsx`, `blobCredentials`, `__root.tsx`, `$discipline.$specialty.$project.index.tsx`, `package.json`, `locale.ts`, `vault.media.tsx`, `vault.pages.tsx`, `brand-discovery.tsx`, `withLocale`, `api.contact.ts`, `project-management-telegram.server.ts`, `vault.tsx`, `vercel-private-content.server.ts`, `vault.blog.tsx`, `photo-inventory.ts`, `react`?**
+  _High betweenness centrality (0.102) - this node is a cross-community bridge._
 - **Should `projects.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.006688963210702341 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `react` to `$discipline.index.tsx`, `DedicatedPhotoView.tsx`, `InvoiceManager.tsx`, `published-store.ts`, `ProjectManagementWorkspace.tsx`, `about.tsx`, `dependencies`, `locale.ts`, `vault.site-content.tsx`, `contact.tsx`, `__root.tsx`, `$discipline.$specialty.$project.index.tsx`, `package.json`, `vault.media.tsx`, `seo.ts`, `cn`, `vault.pages.tsx`, `brand-discovery.tsx`, `withLocale`, `vault.tsx`, `vault.blog.tsx`, `photo-inventory.ts`, `BinaryBannerCanvas.tsx`?**
-  _High betweenness centrality (0.079) - this node is a cross-community bridge._
+- **Why does `react` connect `react` to `$discipline.index.tsx`, `DedicatedPhotoView.tsx`, `InvoiceManager.tsx`, `published-store.ts`, `ProjectManagementWorkspace.tsx`, `about.tsx`, `AdaptiveThumb.tsx`, `dependencies`, `expandable-gallery.tsx`, `vault.site-content.tsx`, `contact.tsx`, `__root.tsx`, `$discipline.$specialty.$project.index.tsx`, `package.json`, `locale.ts`, `vault.media.tsx`, `seo.ts`, `cn`, `vault.pages.tsx`, `brand-discovery.tsx`, `withLocale`, `vault.tsx`, `LogoHoverEffect.tsx`, `vault.blog.tsx`, `photo-inventory.ts`, `BinaryBannerCanvas.tsx`?**
+  _High betweenness centrality (0.074) - this node is a cross-community bridge._
 - **Should `DedicatedPhotoView.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.13174603174603175 - nodes in this community are weakly interconnected._
-- **Why does `lucide-react` connect `vault.blog.tsx` to `__root.tsx`, `$discipline.$specialty.$project.index.tsx`, `DedicatedPhotoView.tsx`, `package.json`, `react`, `InvoiceManager.tsx`, `ProjectManagementWorkspace.tsx`, `seo.ts`, `about.tsx`, `vault.media.tsx`, `cn`, `dependencies`, `vault.pages.tsx`, `brand-discovery.tsx`, `withLocale`, `vault.tsx`, `contact.tsx`?**
-  _High betweenness centrality (0.044) - this node is a cross-community bridge._
+- **Why does `@vercel/blob` connect `blobCredentials` to `migrate-videos-to-vercel.mjs`, `package.json`, `migrate-studio-invoices.mjs`, `vault.media.tsx`, `ref_node_fs`, `dependencies`, `project-management-telegram.server.ts`, `ref_node_assert`, `vercel-private-content.server.ts`?**
+  _High betweenness centrality (0.041) - this node is a cross-community bridge._
 - **Should `visual-identity-assets.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.03508771929824561 - nodes in this community are weakly interconnected._
 - **Should `ProjectManagementWorkspace.tsx` be split into smaller, more focused modules?**

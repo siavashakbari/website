@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useRef, useState, useEffect } from "react";
-import { X } from "lucide-react";
+import { VolumeX, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +37,18 @@ export const VideoPlayer = ({
   const controlsRef = useRef<HTMLDivElement>(null);
   const scrubbing = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const mountVideo = useCallback((video: HTMLVideoElement | null) => {
+    videoRef.current = video;
+    if (!video || !autoPlay) return;
+    void video.play().catch((error: DOMException) => {
+      if (videoRef.current !== video || error.name !== "NotAllowedError") return;
+      video.muted = true;
+      void video.play().catch(() => {
+        // The play control stays available if the browser also blocks muted playback.
+      });
+    });
+  }, [autoPlay]);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [showControls, setShowControls] = useState(true);
@@ -135,7 +147,7 @@ export const VideoPlayer = ({
       onClick={resetHideTimer}
     >
       <video
-        ref={videoRef}
+        ref={mountVideo}
         className="w-full h-full object-contain cursor-pointer"
         onTimeUpdate={syncTime}
         onSeeking={syncTime}
@@ -154,7 +166,7 @@ export const VideoPlayer = ({
         src={src}
         poster={poster}
         preload={autoPlay ? "auto" : "metadata"}
-        autoPlay={autoPlay}
+        onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
         loop={loop}
         playsInline
         onClick={togglePlay}
@@ -212,7 +224,7 @@ export const VideoPlayer = ({
               className="relative z-30 px-6 sm:px-8 pb-6 sm:pb-8 pointer-events-auto"
             >
               {/* Timeline Row */}
-              <div className="flex items-center gap-3 sm:gap-4 mb-4">
+              <div dir="ltr" className="flex items-center gap-3 sm:gap-4 mb-4">
                 <span className="text-[#EFEFEF] text-xs sm:text-sm font-medium tabular-nums drop-shadow">
                   {formatTime(currentTime)}
                 </span>
@@ -242,7 +254,7 @@ export const VideoPlayer = ({
               </div>
 
               {/* 3 Circular Action Buttons Row */}
-              <div className="flex items-center justify-center gap-5 sm:gap-7">
+              <div dir="ltr" className="flex items-center justify-center gap-5 sm:gap-7">
                 {/* Skip Backward 10s */}
                 <button
                   type="button"
@@ -334,6 +346,18 @@ export const VideoPlayer = ({
                     <line x1="19" y1="5" x2="19" y2="19"></line>
                   </svg>
                 </button>
+                {muted && (
+                  <button
+                    type="button"
+                    aria-label="Unmute video"
+                    onClick={() => {
+                      if (videoRef.current) videoRef.current.muted = false;
+                    }}
+                    className="grid size-12 place-items-center rounded-full border border-white/10 bg-black/45 text-white"
+                  >
+                    <VolumeX size={20} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </div>
           </motion.div>

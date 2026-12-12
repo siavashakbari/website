@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, type CSSProperties } from "react";
-import { createPortal } from "react-dom";
-import { Play } from "lucide-react";
+import { createPortal, flushSync } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { VideoPlayer } from "@/components/ui/video-player";
 import { metaFromSrc } from "@/lib/adaptive-image";
@@ -53,8 +52,11 @@ export function UI04_VideoShowcase({
 
   const handleSelectVideo = (item: VideoShowcaseItem) => {
     const initialRatio = item.aspectRatio || metaFromSrc(item.src).ratio || 0.5625;
-    setVideoRatio(initialRatio);
-    setActiveVideoId(item.id);
+    // Mount the player while the card click still grants media playback permission.
+    flushSync(() => {
+      setVideoRatio(initialRatio);
+      setActiveVideoId(item.id);
+    });
   };
 
   useEffect(() => {
@@ -149,6 +151,7 @@ export function UI04_VideoShowcase({
                   >
                     {resolvedActiveSrc && (
                       <VideoPlayer
+                        key={resolvedActiveSrc}
                         src={resolvedActiveSrc}
                         poster={resolveVideoPoster(vaultMedia?.thumbSrc, vaultMedia?.imgSrc || activeVideo.src)}
                         title={activeTitle.text}
@@ -326,9 +329,9 @@ function VideoShowcaseCard({
       <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 opacity-40 transition-opacity duration-300 group-hover:opacity-20" />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md border border-white/10 transition-transform duration-300 group-hover:scale-110"
+        className="pointer-events-none absolute top-4 right-4 z-10 grid size-9 place-items-center rounded-full border border-white/10 bg-black/60 backdrop-blur-md transition-transform duration-300 group-hover:scale-110"
       >
-        <Play className="h-4 w-4 fill-white translate-x-[1px]" />
+        <span className="block size-4 bg-white [clip-path:polygon(24%_6%,96%_50%,24%_94%)]" />
       </span>
       <span className="pointer-events-none absolute bottom-4 left-4 right-4">
         {item.category && (
