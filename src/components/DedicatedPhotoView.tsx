@@ -943,7 +943,7 @@ export function DedicatedPhotoView({ loaderData }: { loaderData: DedicatedPhotoL
             />
           )}
 
-          <MediaUsageLink url={usageUrl} />
+          <MediaUsageLink url={usageUrl} className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2" />
           {prevTarget && (
             <Link
               to={prevTarget.url as any}
