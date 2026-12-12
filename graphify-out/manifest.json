@@ -1155,9 +1155,9 @@
     "semantic_hash": ""
   },
   "src/components/vault/ProjectManagementWorkspace.tsx": {
-    "mtime": 1796990402.0948212,
-    "seen": 1796990579.0650892,
-    "ast_hash": "36d17f93f6f0bc034e72fc49b96c499e",
+    "mtime": 1796991602.2060373,
+    "seen": 1796991633.0041046,
+    "ast_hash": "7351825c65e83cb8cbc972f687426360",
     "semantic_hash": ""
   },
   "src/lib/project-management-api.server.ts": {

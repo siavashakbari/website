@@ -1,6 +1,17 @@
 .vault-shell {
+  --vault-radius: 1rem;
   --vault-control-height: 2.5rem;
   --vault-action-gap: 0.5rem;
+}
+
+/* Vault chrome shares one radius. The invoice artwork has its own export styling. */
+.vault-shell :where(
+  button, select, textarea,
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  .rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl,
+  .rounded-full.border
+):not(:where(.invoice-canvas-sandbox, .invoice-canvas-sandbox *)) {
+  border-radius: var(--vault-radius);
 }
 
 .vault-shell :is(.vault-primary-button, .vault-secondary-button, .vault-icon-button, .vault-delete-button) {
@@ -11,7 +22,7 @@
   min-height: var(--vault-control-height);
   padding: 0.5rem 0.875rem;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: var(--vault-radius);
   font-size: 0.875rem;
   line-height: 1.25;
   font-weight: 500;
@@ -79,15 +90,22 @@
 }
 
 .vault-section-nav a {
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
+  position: relative;
+  border-radius: var(--vault-radius);
   padding-block: 0.625rem;
 }
 
 .vault-section-nav a[aria-current="page"] {
-  border-bottom-color: currentColor;
   background: transparent;
   color: #2ce3c0;
+}
+
+.vault-section-nav a[aria-current="page"]::after {
+  position: absolute;
+  inset: auto 0.5rem 0;
+  height: 2px;
+  background: currentColor;
+  content: "";
 }
 
 .vault-record-header,

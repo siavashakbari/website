@@ -914,26 +914,28 @@ function ProjectDetail(props: ViewProps & { project: Project; download: Download
                   <ProjectEditor key={JSON.stringify(project)} {...props} />
                 </div>
               </details>
-              <RemoveRecord
-                {...props}
-                action="project-remove"
-                id={project.id}
-                name={project.name}
-                consequence="Its tasks, requests, files, payments and invoice links will be removed. Invoice documents stay in the generator."
-              />
-              {project.status !== "Archived" && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  className={button}
-                  onClick={() => {
-                    if (window.confirm("Archive " + project.name + "?"))
-                      void submit("project-archive", { id: project.id });
-                  }}
-                >
-                  Archive project
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <RemoveRecord
+                  {...props}
+                  action="project-remove"
+                  id={project.id}
+                  name={project.name}
+                  consequence="Its tasks, requests, files, payments and invoice links will be removed. Invoice documents stay in the generator."
+                />
+                {project.status !== "Archived" && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="vault-secondary-button"
+                    onClick={() => {
+                      if (window.confirm("Archive " + project.name + "?"))
+                        void submit("project-archive", { id: project.id });
+                    }}
+                  >
+                    Archive project
+                  </button>
+                )}
+              </div>
             </Section>
           )}
           {tab === "Tasks" && <Tasks key="tasks" {...props} />}
