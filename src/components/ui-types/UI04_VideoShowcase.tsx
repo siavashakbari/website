@@ -8,6 +8,8 @@ import { getVaultMedia, type VaultMediaItem } from "@/lib/vault-store";
 import { localizedText, withLocale } from "@/lib/locale";
 import { useLocale } from "@/lib/use-locale";
 import { videoDetails, videoWatchMedia } from "@/lib/video-seo";
+import { MediaUsageLink } from "@/components/MediaUsageLink";
+import { mediaUsageUrl } from "@/lib/media-usage-url";
 
 export interface VideoShowcaseItem {
   id: string;
@@ -85,7 +87,6 @@ export function UI04_VideoShowcase({
   const currentRatio =
     videoRatio || (activeVideo ? metaFromSrc(activeVideo.src).ratio : 0.5625) || 0.5625;
   const detailPairs = videoDetails(vaultMedia, locale, activeVideo?.year);
-  const watchPath = vaultMedia && videoWatchMedia(vaultMedia)?.path;
 
   return (
     <div className="w-full px-[13px] sm:px-[20px]">
@@ -171,11 +172,6 @@ export function UI04_VideoShowcase({
                         {activeCaption.text}
                       </p>
                     )}
-                    {watchPath && (
-                      <a href={withLocale(watchPath, locale)} className="mt-4 inline-block text-xs text-[#2CE3C0] hover:underline">
-                        {locale === "fa" ? "صفحهٔ ویدیو" : "Video page"}
-                      </a>
-                    )}
                     {detailPairs.length > 0 && (
                       <dl className="mt-6 divide-y divide-white/10 border-t border-white/10">
                         {detailPairs.map(({ key, value, id }, index) => {
@@ -234,8 +230,8 @@ function VideoShowcaseCard({
   const [playing, setPlaying] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string>();
   const title = localizedText(media?.title || item.title, media?.titleFa, locale);
-  const caption = localizedText(media?.caption, media?.captionFa, locale);
   const watchPath = media && videoWatchMedia(media)?.path;
+  const usageUrl = mediaUsageUrl(media?.usageUrl);
   const Card = watchPath ? "a" : "button";
   const posterSrc = resolveVideoPoster(media?.thumbSrc, media?.imgSrc || item.src);
   const poster = posterSrc !== failedPoster ? posterSrc : undefined;
@@ -269,96 +265,92 @@ function VideoShowcaseCard({
   // dimensions. The theater modal on click reads the natural ratio.
   return (
     <article>
-      <Card
-        ref={(element: HTMLAnchorElement | HTMLButtonElement | null) => {
-          cardRef.current = element;
-        }}
-        href={watchPath ? withLocale(watchPath, locale) : undefined}
-        type={watchPath ? undefined : "button"}
-        onClick={(event) => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          if (watchPath) event.preventDefault();
-          onSelect(item);
-        }}
-        onPointerEnter={(event) => {
-          if (event.pointerType === "mouse" && !reducedMotion) setHovered(true);
-        }}
-        onPointerLeave={() => {
-          if (!hovered) return;
-          const video = videoRef.current;
-          video?.pause();
-          if (!poster && video?.readyState) video.currentTime = 0;
-          setHovered(false);
-          setPlaying(false);
-        }}
-        style={{ aspectRatio: "9 / 16" }}
-        className="group relative block w-full cursor-pointer overflow-hidden rounded-[20px] bg-[#141414] text-start transition-all duration-300 hover:scale-[1.015] hover:shadow-2xl border border-white/5 focus-visible:outline-2 focus-visible:outline-secondary"
-      >
-        {shouldLoadPreview && previewSrc && (
-          <video
-            ref={videoRef}
-            src={previewSrc}
-            width={270}
-            height={480}
-            muted
-            loop={hovered}
-            playsInline
-            autoPlay={!poster && !reducedMotion}
-            preload="auto"
-            aria-hidden="true"
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-            onPlaying={() => setPlaying(hovered)}
-            onTimeUpdate={(event) => {
-              // Mobile browsers can ignore preload. Stop muted inline playback after a frame.
-              if (!poster && !hovered && event.currentTarget.currentTime > 0.001) {
-                event.currentTarget.pause();
-              }
-            }}
-          />
-        )}
-        {poster && (
-          <img
-            src={poster}
-            alt=""
-            width={270}
-            height={480}
-            loading={eager ? "eager" : "lazy"}
-            decoding="async"
-            onError={() => setFailedPoster(poster)}
-            className={`absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${hovered && playing ? "invisible" : ""}`}
-          />
-        )}
-        <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 opacity-40 transition-opacity duration-300 group-hover:opacity-20" />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-4 right-4 z-10 grid size-9 place-items-center rounded-full border border-white/10 bg-black/60 backdrop-blur-md transition-transform duration-300 group-hover:scale-110"
+      <div className="relative">
+        <Card
+          ref={(element: HTMLAnchorElement | HTMLButtonElement | null) => {
+            cardRef.current = element;
+          }}
+          href={watchPath ? withLocale(watchPath, locale) : undefined}
+          type={watchPath ? undefined : "button"}
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            if (watchPath) event.preventDefault();
+            onSelect(item);
+          }}
+          onPointerEnter={(event) => {
+            if (event.pointerType === "mouse" && !reducedMotion) setHovered(true);
+          }}
+          onPointerLeave={() => {
+            if (!hovered) return;
+            const video = videoRef.current;
+            video?.pause();
+            if (!poster && video?.readyState) video.currentTime = 0;
+            setHovered(false);
+            setPlaying(false);
+          }}
+          style={{ aspectRatio: "9 / 16" }}
+          className="group relative block w-full cursor-pointer overflow-hidden rounded-[20px] bg-[#141414] text-start transition-all duration-300 hover:scale-[1.015] hover:shadow-2xl border border-white/5 focus-visible:outline-2 focus-visible:outline-secondary"
         >
-          <span className="block size-4 bg-white [clip-path:polygon(24%_6%,96%_50%,24%_94%)]" />
-        </span>
-        <span className="pointer-events-none absolute bottom-4 left-4 right-4">
-          {item.category && (
-            <span className="text-[11px] font-mono uppercase tracking-wider text-[#2CE3C0] block">
-              {item.category}
-            </span>
+          {shouldLoadPreview && previewSrc && (
+            <video
+              ref={videoRef}
+              src={previewSrc}
+              width={270}
+              height={480}
+              muted
+              loop={hovered}
+              playsInline
+              autoPlay={!poster && !reducedMotion}
+              preload="auto"
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+              onPlaying={() => setPlaying(hovered)}
+              onTimeUpdate={(event) => {
+                // Mobile browsers can ignore preload. Stop muted inline playback after a frame.
+                if (!poster && !hovered && event.currentTarget.currentTime > 0.001) {
+                  event.currentTarget.pause();
+                }
+              }}
+            />
           )}
+          {poster && (
+            <img
+              src={poster}
+              alt=""
+              width={270}
+              height={480}
+              loading={eager ? "eager" : "lazy"}
+              decoding="async"
+              onError={() => setFailedPoster(poster)}
+              className={`absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${hovered && playing ? "invisible" : ""}`}
+            />
+          )}
+          <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 opacity-40 transition-opacity duration-300 group-hover:opacity-20" />
           <span
-            lang={title.lang}
-            dir={title.lang === "fa" ? "rtl" : "ltr"}
-            className="text-sm font-medium text-white truncate block"
+            aria-hidden="true"
+            className="pointer-events-none absolute top-4 right-4 z-10 grid size-9 place-items-center rounded-full border border-white/10 bg-black/60 backdrop-blur-md transition-transform duration-300 group-hover:scale-110"
           >
-            {title.text}
+            <span className="block size-4 bg-white [clip-path:polygon(24%_6%,96%_50%,24%_94%)]" />
           </span>
-        </span>
-      </Card>
-      {caption.text && (
-        <p
-          lang={caption.lang}
-          dir="auto"
-          className="mt-2 line-clamp-2 whitespace-pre-line text-sm text-muted-foreground"
-        >
-          {caption.text}
-        </p>
-      )}
+          <span
+            className={`pointer-events-none absolute left-4 right-4 ${usageUrl ? "bottom-17" : "bottom-4"}`}
+          >
+            {item.category && (
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#2CE3C0] block">
+                {item.category}
+              </span>
+            )}
+            <span
+              lang={title.lang}
+              dir={title.lang === "fa" ? "rtl" : "ltr"}
+              className="text-sm font-medium text-white truncate block"
+            >
+              {title.text}
+            </span>
+          </span>
+        </Card>
+        <MediaUsageLink url={usageUrl} />
+      </div>
     </article>
   );
 }

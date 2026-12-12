@@ -41,6 +41,7 @@ export interface VaultPageItem {
 
 export interface VaultMediaItem {
   updatedAt?: string;
+  usageUrl?: string;
   videoUploadDate?: string;
   videoDurationSeconds?: number;
   id: string;

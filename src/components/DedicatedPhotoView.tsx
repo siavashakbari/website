@@ -33,6 +33,15 @@ import { resolveInventoryImage } from "@/lib/inventory-assets";
 import { useResolvedMediaSrc } from "@/lib/local-media-db";
 import { extFromMediaSrc } from "@/lib/managed-media";
 import { pageHead } from "@/lib/seo";
+import { MediaUsageLink } from "@/components/MediaUsageLink";
+import { mediaUsageUrl } from "@/lib/media-usage-url";
+import {
+  dedicatedMediaPageClass,
+  dedicatedMediaSidebarClass,
+  dedicatedMediaSplitClass,
+  dedicatedMediaStageClass,
+  dedicatedMediaTitleClass,
+} from "@/components/dedicated-media-layout";
 import { projects } from "@/data/projects";
 import {
   normalizeDisciplineSlug,
@@ -884,6 +893,7 @@ export function DedicatedPhotoView({ loaderData }: { loaderData: DedicatedPhotoL
   };
 
   const isVideo = isVideoAsset(resolvedImage) || vaultMedia?.isVideo;
+  const usageUrl = mediaUsageUrl(vaultMedia?.usageUrl);
 
   const list = (vaultMedia?.pairedBoxes || []).filter(
     (pair) => !["year", "date", "year / date"].includes(pair.key?.trim().toLowerCase()),
@@ -903,11 +913,11 @@ export function DedicatedPhotoView({ loaderData }: { loaderData: DedicatedPhotoL
   }
 
   return (
-    <div className="flex h-full md:h-[var(--site-content-height)] md:max-h-[var(--site-content-height)] flex-col bg-background text-foreground overflow-hidden">
+    <div className={dedicatedMediaPageClass}>
       {/* Main Split: Media on Left, Info on Right */}
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+      <div className={dedicatedMediaSplitClass}>
         {/* Left Side: Media showcase with sibling navigation */}
-        <div className="flex-1 h-full min-h-0 relative flex items-center justify-center p-4 md:p-8 bg-black/40 group overflow-hidden">
+        <div className={`${dedicatedMediaStageClass}${usageUrl ? " pb-18 md:pb-18" : ""}`}>
           {isVideo ? (
             <video
               src={liveResolvedMedia || undefined}
@@ -933,6 +943,7 @@ export function DedicatedPhotoView({ loaderData }: { loaderData: DedicatedPhotoL
             />
           )}
 
+          <MediaUsageLink url={usageUrl} />
           {prevTarget && (
             <Link
               to={prevTarget.url as any}
@@ -955,7 +966,7 @@ export function DedicatedPhotoView({ loaderData }: { loaderData: DedicatedPhotoL
         </div>
 
         {/* Right Side: Text & Info Column */}
-        <div className="w-full md:w-[380px] lg:w-[440px] shrink-0 h-full overflow-y-auto border-t md:border-t-0 md:border-l border-white/10 p-6 md:p-8 flex flex-col justify-between space-y-6 bg-[#0F0F0F]">
+        <div className={dedicatedMediaSidebarClass}>
           <div className="space-y-6">
             {/* Top Project Context & Description */}
             <div className="space-y-2 pb-4 border-b border-white/10">
@@ -979,7 +990,7 @@ export function DedicatedPhotoView({ loaderData }: { loaderData: DedicatedPhotoL
             </div>
 
             <div>
-              <h1 className="font-display text-xl md:text-2xl font-bold leading-snug tracking-tight text-white break-words">
+              <h1 className={dedicatedMediaTitleClass}>
                 <span lang={displayTitle.lang} dir={displayTitle.lang === "fa" ? "rtl" : "ltr"}>
                   {displayTitle.text || `${photo.code}.JPG`}
                 </span>

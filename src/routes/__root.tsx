@@ -589,6 +589,7 @@ function RootComponent() {
       lastSeg,
     );
   const isPhotoPage =
+    /^\/watch\/\d{4}\/?$/.test(pathname) ||
     pathParts.length >= 4 ||
     (pathParts.length === 3 && isMediaCodeSegment) ||
     (pathParts.length === 2 && isMediaCodeSegment);

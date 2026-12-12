@@ -1,4 +1,13 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import {
+  dedicatedMediaPageClass,
+  dedicatedMediaSidebarClass,
+  dedicatedMediaSplitClass,
+  dedicatedMediaStageClass,
+  dedicatedMediaTitleClass,
+} from "@/components/dedicated-media-layout";
+import { projectBackButtonClass } from "@/components/ui-types/project-navigation";
 import { currentLocale, localizedText } from "@/lib/locale";
 import { jsonLdScript, pageHead, SITE_NAME } from "@/lib/seo";
 import { useLocale } from "@/lib/use-locale";
@@ -47,49 +56,72 @@ function WatchVideoPage() {
     locale,
   );
   return (
-    <article className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-8">
-      <Link to={galleryPath} className="text-sm text-secondary hover:underline">
-        <span lang={gallery.lang} dir="auto">
-          {gallery.text}
-        </span>
-      </Link>
-      <h1
-        lang={title.text ? title.lang : locale}
-        dir="auto"
-        className="font-display text-3xl sm:text-4xl"
-      >
-        {name}
-      </h1>
-      <video
-        src={media.source}
-        poster={media.poster}
-        controls
-        playsInline
-        preload="metadata"
-        aria-label={name}
-        className="max-h-[70svh] min-h-48 w-full bg-black object-contain"
-      />
-      <p
-        lang={caption.text.trim() ? caption.lang : locale}
-        dir="auto"
-        className="whitespace-pre-line text-muted-foreground"
-      >
-        {description}
-      </p>
-      {details.length > 0 && (
-        <dl className="divide-y divide-border border-y border-border">
-          {details.map(({ key, value, id }, index) => (
-            <div key={id || index} className="grid gap-1 py-3 sm:grid-cols-[10rem_1fr]">
-              <dt lang={key.lang} dir="auto" className="text-sm text-muted-foreground">
-                {key.text}
-              </dt>
-              <dd lang={value.lang} dir="auto" className="min-w-0 whitespace-pre-line break-words">
-                {value.text}
-              </dd>
+    <article className={dedicatedMediaPageClass}>
+      <div className={dedicatedMediaSplitClass}>
+        <div className={dedicatedMediaStageClass}>
+          <video
+            src={media.source}
+            poster={media.poster}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={name}
+            className="h-auto max-h-[65svh] w-auto max-w-full rounded-sm bg-black object-contain shadow-2xl md:max-h-full"
+          />
+        </div>
+        <div className={dedicatedMediaSidebarClass}>
+          <div className="space-y-6">
+            <div className="flex flex-wrap gap-2 border-b border-white/10 pb-4">
+              <Link to={galleryPath} className={projectBackButtonClass}>
+                <ArrowLeft className={locale === "fa" ? "rotate-180" : ""} aria-hidden />
+                <span>
+                  {locale === "fa" ? "بازگشت به" : "To"}{" "}
+                  <bdi lang={gallery.lang}>{gallery.text}</bdi>
+                </span>
+              </Link>
             </div>
-          ))}
-        </dl>
-      )}
+            <h1
+              lang={title.text ? title.lang : locale}
+              dir="auto"
+              className={dedicatedMediaTitleClass}
+            >
+              {name}
+            </h1>
+            <p
+              lang={caption.text.trim() ? caption.lang : locale}
+              dir="auto"
+              className="whitespace-pre-line break-words text-sm leading-relaxed text-neutral-300"
+            >
+              {description}
+            </p>
+            {details.length > 0 && (
+              <dl className="divide-y divide-white/10 border-t border-white/10">
+                {details.map(({ key, value, id }, index) => (
+                  <div
+                    key={id || index}
+                    className="grid items-baseline gap-2 py-3.5 sm:grid-cols-[110px_1fr]"
+                  >
+                    <dt
+                      lang={key.lang}
+                      dir="auto"
+                      className="break-words font-mono text-xs uppercase tracking-wider text-neutral-500"
+                    >
+                      {key.text}
+                    </dt>
+                    <dd
+                      lang={value.lang}
+                      dir="auto"
+                      className="min-w-0 whitespace-pre-line break-words text-sm text-neutral-200"
+                    >
+                      {value.text}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        </div>
+      </div>
     </article>
   );
 }

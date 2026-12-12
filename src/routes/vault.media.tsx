@@ -43,6 +43,7 @@ import { retryContentSave, waitForPublishedContentSave } from "@/lib/published-s
 import { resolveVideoPoster, useResolvedMediaSrc } from "@/lib/local-media-db";
 import { findDuplicateImageInProject } from "@/lib/media-duplicate";
 import { videoWatchMedia } from "@/lib/video-seo";
+import { mediaUsageUrl } from "@/lib/media-usage-url";
 
 export const Route = createFileRoute("/vault/media")({
   component: VaultMediaView,
@@ -74,6 +75,7 @@ function VaultMediaView() {
   const [newTitleFa, setNewTitleFa] = useState("");
   const [newCaption, setNewCaption] = useState("");
   const [newCaptionFa, setNewCaptionFa] = useState("");
+  const [newUsageUrl, setNewUsageUrl] = useState("");
   const [newField, setNewField] = useState("");
   const [newCategory, setNewCategory] = useState("");
   const [newProject, setNewProject] = useState("");
@@ -277,6 +279,11 @@ function VaultMediaView() {
   const handleCreateMedia = async (e: React.FormEvent) => {
     e.preventDefault();
     const externalUrl = newExternalUrl.trim();
+    const usageUrl = mediaUsageUrl(newUsageUrl);
+    if (newUsageUrl.trim() && !usageUrl) {
+      alert("Enter a valid HTTP or HTTPS link for the brand’s use.");
+      return;
+    }
     if (!newSizedMedia && !externalUrl) {
       alert("Please upload a media file or enter a hosted HTTPS media URL.");
       return;
@@ -380,6 +387,7 @@ function VaultMediaView() {
         titleModifiedByUser: Boolean(newTitle.trim()),
         caption: newCaption.trim(),
         captionFa: newCaptionFa.trim(),
+        usageUrl,
         year: new Date().getFullYear().toString(),
         isHidden: false,
         pairedBoxes: newPairs,
@@ -399,6 +407,7 @@ function VaultMediaView() {
       setNewTitleFa("");
       setNewCaption("");
       setNewCaptionFa("");
+      setNewUsageUrl("");
       setNewField("");
       setNewCategory("");
       setNewProject("");
@@ -846,6 +855,18 @@ function VaultMediaView() {
                 />
               </div>
 
+              <label className="block text-xs text-neutral-400">
+                Brand usage link (optional)
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={newUsageUrl}
+                  onChange={(e) => setNewUsageUrl(e.target.value)}
+                  placeholder="https://…"
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 text-xs text-white"
+                />
+              </label>
+
               {/* Cascading Dropdowns: Field -> Category -> Project */}
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-xs text-neutral-400">Persian title (RTL)
@@ -1041,6 +1062,7 @@ function MediaCard({
   const [descriptionDraft, setDescriptionDraft] = useState(item.caption || "");
   const [descriptionFaDraft, setDescriptionFaDraft] = useState(item.captionFa || "");
   const [videoDateDraft, setVideoDateDraft] = useState(item.videoUploadDate?.slice(0, 10) || "");
+  const [usageUrlDraft, setUsageUrlDraft] = useState(item.usageUrl || "");
   const [descriptionState, setDescriptionState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const lastCaption = useRef(item.caption || "");
   useEffect(() => {
@@ -1050,15 +1072,21 @@ function MediaCard({
   }, [item.caption]);
   useEffect(() => setDescriptionFaDraft(item.captionFa || ""), [item.captionFa]);
   useEffect(() => setVideoDateDraft(item.videoUploadDate?.slice(0, 10) || ""), [item.videoUploadDate]);
+  useEffect(() => setUsageUrlDraft(item.usageUrl || ""), [item.usageUrl]);
+  const usageUrl = mediaUsageUrl(usageUrlDraft);
+  const invalidUsageUrl = Boolean(usageUrlDraft.trim() && !usageUrl);
+  const usageUrlChanged = usageUrlDraft.trim() !== (item.usageUrl || "");
   const descriptionChanged = descriptionDraft !== (item.caption || "") || descriptionFaDraft !== (item.captionFa || "") ||
+    usageUrlChanged ||
     (item.isVideo && videoDateDraft !== (item.videoUploadDate?.slice(0, 10) || ""));
   const saveDescription = async () => {
-    if ((!descriptionChanged && descriptionState !== "error") || descriptionState === "saving") return;
+    if (invalidUsageUrl || (!descriptionChanged && descriptionState !== "error") || descriptionState === "saving") return;
     setDescriptionState("saving");
     try {
       if (descriptionChanged) onUpdateMedia(item, {
         caption: descriptionDraft,
         captionFa: descriptionFaDraft,
+        ...(usageUrlChanged ? { usageUrl } : {}),
         ...(item.isVideo && videoDateDraft !== (item.videoUploadDate?.slice(0, 10) || "")
           ? { videoUploadDate: videoDateDraft || undefined }
           : {}),
@@ -1115,7 +1143,8 @@ function MediaCard({
 
   const resolvedFullVideoSrc = useResolvedMediaSrc(item.imgSrc);
   const resolvedSrc = useResolvedMediaSrc(item.thumbSrc || item.imgSrc);
-  const liveDetailHref = videoWatchMedia(item)?.path ?? buildMediaLiveDetailUrl(item);
+  const isVideoMedia = item.isVideo || item.field === "video";
+  const liveDetailHref = isVideoMedia ? videoWatchMedia(item)?.path : buildMediaLiveDetailUrl(item);
 
   return (
     <div
@@ -1222,15 +1251,17 @@ function MediaCard({
           )}
 
           {/* Dedicated Media Route View link */}
-          <a
+          {liveDetailHref && <a
             href={liveDetailHref}
             target="_blank"
             rel="noreferrer"
-            className="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/70 hover:bg-black text-[10px] font-mono text-neutral-300 hover:text-white flex items-center gap-1 border border-white/10 backdrop-blur-sm transition-colors"
+            aria-label={isVideoMedia ? "Open dedicated video page" : "Open dedicated image page"}
+            title={isVideoMedia ? "Open dedicated video page" : "Open dedicated image page"}
+            className={`absolute bottom-2 right-2 border border-white/10 bg-black/70 text-neutral-300 backdrop-blur-sm transition-colors hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:outline-secondary ${isVideoMedia ? "grid size-10 place-items-center rounded-full" : "flex items-center gap-1 rounded px-2 py-1 text-[10px] font-mono"}`}
           >
-            <span>{item.isVideo || item.field === "video" ? "Open Video" : "Live Detail"}</span>
-            <ExternalLink className="w-2.5 h-2.5" />
-          </a>
+            {!isVideoMedia && <span>Live Detail</span>}
+            <ExternalLink className={isVideoMedia ? "size-4" : "size-2.5"} aria-hidden />
+          </a>}
         </div>
 
         {/* Card Body: 3 Cascading Dropdown Boxes */}
@@ -1295,6 +1326,20 @@ function MediaCard({
                 className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-black/60 px-2.5 py-2 font-farsi text-xs text-white" />
             </label>
             {!descriptionFaDraft.trim() && <p className="text-[10px] text-amber-300">Persian description missing; English will be shown.</p>}
+            <label className="block text-[10px] text-neutral-500">
+              Brand usage link (optional)
+              <input
+                type="url"
+                dir="ltr"
+                value={usageUrlDraft}
+                onChange={(e) => { setUsageUrlDraft(e.target.value); setDescriptionState("idle"); }}
+                placeholder="https://…"
+                aria-invalid={invalidUsageUrl || undefined}
+                aria-describedby={invalidUsageUrl ? `media-usage-error-${item.id}` : undefined}
+                className="mt-1 w-full rounded-lg border border-white/10 bg-black/60 px-2.5 py-2 text-xs text-white"
+              />
+            </label>
+            {invalidUsageUrl && <p id={`media-usage-error-${item.id}`} className="text-[10px] text-amber-300">Enter a valid link starting with https:// or http://.</p>}
             {item.isVideo && (
               <label className="block text-[10px] text-neutral-500">
                 Video first published
@@ -1316,10 +1361,10 @@ function MediaCard({
               <button
                 type="button"
                 onClick={() => void saveDescription()}
-                disabled={(!descriptionChanged && descriptionState !== "error") || descriptionState === "saving"}
+                disabled={invalidUsageUrl || (!descriptionChanged && descriptionState !== "error") || descriptionState === "saving"}
                 className="rounded-lg border border-[#2CE3C0]/40 px-2.5 py-1.5 text-[10px] font-mono text-[#2CE3C0] hover:bg-[#2CE3C0]/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {item.isVideo ? "Save video details" : "Save descriptions"}
+                Save details
               </button>
             </div>
           </div>
