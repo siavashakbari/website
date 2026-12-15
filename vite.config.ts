@@ -84,13 +84,7 @@ export default defineConfig({
       // Use src/server.ts (SSR error wrapper) instead of the default entry.
       server: { entry: "server" },
     }),
-    nitro({
-      defaultPreset:
-        process.env.NITRO_PRESET || (process.env.VERCEL ? "vercel" : "vercel"),
-      ...(process.env.STUDIO_DIGEST_CRON
-        ? { vercel: { config: { version: 3, crons: [{ path: "/api/studio-digest", schedule: process.env.STUDIO_DIGEST_CRON }] } } }
-        : {}),
-    }),
+    nitro({ defaultPreset: process.env.NITRO_PRESET || "node-server" }),
     viteReact(),
   ],
   build: {

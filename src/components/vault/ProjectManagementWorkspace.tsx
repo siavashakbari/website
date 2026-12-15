@@ -1718,8 +1718,8 @@ function SettingsView({ data, submit, busy, download }: ViewProps & { download: 
           ]}
         />
         <p className={muted}>
-          Vercel Cron expression for the saved time:{" "}
-          <code>{utcReminderSchedule(data.settings)}</code>. Schedule changes require a deployment.
+          UTC schedule for the saved time{" "}
+          <code>{utcReminderSchedule(data.settings)}</code>.
         </p>
         <div className="flex flex-wrap gap-2">
           <button

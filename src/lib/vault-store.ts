@@ -1,4 +1,4 @@
-import { contentStorage, getPublishedArray, isContentReady, isVercelContentBackend, queueContentSave } from "./published-store";
+import { contentStorage, getPublishedArray, isContentReady, queueContentSave } from "./published-store";
 import { echoPrimeVideos } from "@/data/video-assets";
 /**
  * Studio Vault Master Store
@@ -10,7 +10,7 @@ import { PHOTO_INVENTORY } from "@/data/photo-inventory";
 import { projects as DEFAULT_PROJECTS } from "@/data/projects";
 import { resolveInventoryImage, resolveKnownAssetFile } from "@/lib/inventory-assets";
 import { deleteMediaBlob, isIndexedDbMediaUrl } from "@/lib/local-media-db";
-import { extFromMediaSrc, vercelMediaPath } from "@/lib/managed-media";
+import { extFromMediaSrc, managedMediaPath } from "@/lib/managed-media";
 import type { UITypeCode } from "@/components/ui-types";
 import type { KeyValuePair } from "@/components/vault/PairedBoxesEditor";
 import {
@@ -108,7 +108,7 @@ export function filenameKeyFromSrc(src?: string): string {
   if (!src || src.startsWith("data:") || src.startsWith("blob:") || isIndexedDbMediaUrl(src)) {
     return (src || "").toLowerCase();
   }
-  const blobPath = vercelMediaPath(src);
+  const blobPath = managedMediaPath(src);
   if (blobPath) return blobPath.slice(blobPath.lastIndexOf("/") + 1).toLowerCase();
   const withoutOrigin = src.trim().replace(/^https?:\/\/[^/]+/i, "");
   const knownFile = resolveKnownAssetFile(withoutOrigin);
@@ -991,7 +991,7 @@ export function getInitialScannedMedia(): VaultMediaItem[] {
 // -------------------------------------------------------------
 
 export function getVaultPages(): VaultPageItem[] {
-  if (isVercelContentBackend && isContentReady()) {
+  if (isContentReady()) {
     const deleted = readDeletedKeySet(STORAGE_DELETED_VAULT_PAGES);
     return getPublishedArray<VaultPageItem>(STORAGE_VAULT_PAGES).filter((page) =>
       page?.route && !deleted.has(page.route.toLowerCase()) && !deleted.has(page.id?.toLowerCase()),
@@ -1661,7 +1661,7 @@ export function getPageByRoute(route: string): VaultPageItem | undefined {
 // -------------------------------------------------------------
 
 export function getVaultMedia(): VaultMediaItem[] {
-  if (isVercelContentBackend && isContentReady()) {
+  if (isContentReady()) {
     const deleted = readDeletedKeySet(STORAGE_DELETED_VAULT_MEDIA);
     return getPublishedArray<VaultMediaItem>(STORAGE_VAULT_MEDIA)
       .filter((item) => item && !deleted.has(item.id?.toLowerCase()) && !deleted.has(item.uniqueCode?.toLowerCase()))

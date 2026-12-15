@@ -1,8 +1,7 @@
-import { createClient } from "@supabase/supabase-js";
+import { studioDatabase } from "./database.server";
 import { randomUUID } from "node:crypto";
-import { del, get, put } from "@vercel/blob";
-import { blobCredentials } from "./blob-credentials.server";
-import { readInvoiceArchive } from "./vercel-private-content.server";
+import { deleteObjects, readObject, writeObject } from "./storage.server";
+import { readInvoiceArchive } from "./invoice-archive.server";
 import {
   cents,
   decimal,
@@ -35,12 +34,7 @@ import {
   webLink,
 } from "./project-management-validation";
 
-export function projectManagementDb() {
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !secret) throw new Error("Project Management database is not configured.");
-  return createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-}
+export const projectManagementDb = studioDatabase;
 
 export type ProjectManagementDb = ReturnType<typeof projectManagementDb>;
 
@@ -470,7 +464,7 @@ export async function projectManagementWrite(
           ? await db.rpc("studio_remove_project", { target_project: id })
           : await db.rpc("studio_remove_client", { target_client: id });
       const paths = result<string[]>(deleted);
-      if (paths.length) await del(paths, blobCredentials()).catch(() => undefined);
+      if (paths.length) await deleteObjects(paths).catch(() => undefined);
       return { id };
     }
     case "task-remove":
@@ -628,7 +622,7 @@ export async function projectManagementWrite(
       const id = uuid(data.id);
       const entry = result<Entry>(await table(db, "entries").select().eq("id", id).single());
       result(await table(db, "entries").delete().eq("id", id));
-      if (entry.asset_path) await del(entry.asset_path, blobCredentials()).catch(() => undefined);
+      if (entry.asset_path) await deleteObjects(entry.asset_path).catch(() => undefined);
       return { id };
     }
     case "transaction": {
@@ -767,7 +761,7 @@ export async function saveProjectManagementAsset(db: ProjectManagementDb, data: 
   const id = randomUUID();
   const path = "vault/studio/" + project.id + "/" + id;
   const assetType = kind === "board" ? imageType : "application/octet-stream";
-  await put(path, file, { access: "private", ...blobCredentials(), contentType: assetType });
+  await writeObject(path, new Uint8Array(await file.arrayBuffer()), assetType);
   try {
     return result<Entry>(
       await table(db, "entries")
@@ -785,15 +779,15 @@ export async function saveProjectManagementAsset(db: ProjectManagementDb, data: 
   } catch (error) {
     // A failed response can follow a committed insert. Preserve the Blob if the database cannot confirm absence.
     const check = await table(db, "entries").select("id").eq("id", id).maybeSingle();
-    if (!check.error && !check.data) await del(path, blobCredentials()).catch(() => undefined);
+    if (!check.error && !check.data) await deleteObjects(path).catch(() => undefined);
     throw error;
   }
 }
 
 export async function readProjectManagementAsset(entry: Entry) {
   if (!entry.asset_path) return null;
-  const asset = await get(entry.asset_path, { access: "private", ...blobCredentials() });
-  return asset?.statusCode === 200 ? asset.stream : null;
+  const asset = await readObject(entry.asset_path);
+  return asset?.body ?? null;
 }
 
 export async function stagePayment(db: ProjectManagementDb, fields: Record<string, unknown>) {

@@ -1,13 +1,10 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { get } from "@vercel/blob";
-
-process.loadEnvFile(".env.local");
-const token = process.env.VAULT_BLOB_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
-if (!token) throw new Error("A local Vercel Blob read/write token is required for this integration test.");
-const blob = await get("vault/published-content.json", { access: "private", token, useCache: false });
-assert.ok(blob?.stream);
-const snapshot = await new Response(blob.stream).json();
+const response = await fetch("http://127.0.0.1:3310/studio_published_content?id=eq.1&select=revision,content", {
+  headers: { Authorization: "Bearer " + process.env.STUDIO_DB_TOKEN },
+});
+assert.ok(response.ok, "Expected a local PostgREST connection and STUDIO_DB_TOKEN.");
+const [snapshot] = await response.json();
 const siteContent = JSON.parse(snapshot.content.siavash_site_content_v1);
 const media = JSON.parse(snapshot.content.siavash_vault_media_v2);
 const pages = JSON.parse(snapshot.content.siavash_vault_pages_v2);
@@ -103,7 +100,7 @@ try {
     assert.equal(missing.status, 404, path);
     assert.equal(missing.headers.get("x-robots-tag"), "noindex", path);
   }
-  console.log("Vercel Blob content appears in the first HTML for photo, project, blog, and video routes.");
+  console.log("Published content appears in the first HTML for photo, project, blog, and video routes.");
   console.log(`Verified ${urls.length} sitemap URLs and ${publicVideos.length} English watch pages (${structuredVideos} with VideoObject markup).`);
   if (videosWithoutSchema.length) console.log(`Missing metadata for ${videosWithoutSchema.join(", ")}.`);
   if (process.argv.includes("--check-video-assets")) {

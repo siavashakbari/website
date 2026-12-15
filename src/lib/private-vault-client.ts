@@ -1,5 +1,5 @@
 import { requireVaultToken } from "./supabase-client";
-import type { PrivateVaultData, PrivateVaultSnapshot } from "./vercel-private-content.server";
+import type { PrivateVaultData, PrivateVaultSnapshot } from "./invoice-archive.server";
 
 export async function loadPrivateVaultContent(): Promise<PrivateVaultSnapshot | null> {
   const response = await fetch("/api/private-content", {

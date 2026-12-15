@@ -70,16 +70,10 @@ export const Route = createFileRoute("/api/brand-discovery")({
           // Check for Telegram environment variables
           const limited = await limitTelegramForm("brand-discovery");
           if (limited) return limited;
-          const botToken =
-            (typeof process !== "undefined" ? process.env.TELEGRAM_BOT_TOKEN : undefined) ||
-            (typeof import.meta !== "undefined" && (import.meta as any).env?.TELEGRAM_BOT_TOKEN);
-
-          const chatId =
-            (typeof process !== "undefined" ? process.env.TELEGRAM_CHAT_ID : undefined) ||
-            (typeof import.meta !== "undefined" && (import.meta as any).env?.TELEGRAM_CHAT_ID);
-
-          if (!botToken || !chatId) {
-            console.warn("TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured.");
+          const botId = process.env.STUDIO_TELEGRAM_BOT_ID?.trim();
+          const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+          if (!botId || !chatId) {
+            console.warn("STUDIO_TELEGRAM_BOT_ID or TELEGRAM_CHAT_ID is not configured.");
             return new Response(
               JSON.stringify({
                 success: false,
@@ -151,7 +145,7 @@ export const Route = createFileRoute("/api/brand-discovery")({
 
           // Send Message 1
           telegramMessageIds(
-            await sendTelegram<TelegramMessageRef>(botToken, "sendMessage", {
+            await sendTelegram<TelegramMessageRef>(botId, "sendMessage", {
               chat_id: chatId,
               text: message1,
             }),
@@ -168,7 +162,7 @@ export const Route = createFileRoute("/api/brand-discovery")({
               try {
                 const formMedia = new FormData();
                 formMedia.append("chat_id", chatId);
-                const mediaArray: any[] = [];
+                const mediaArray: { type: string; media: string; caption?: string }[] = [];
 
                 for (let i = 0; i < chunk.length; i++) {
                   const item = chunk[i];
@@ -200,12 +194,12 @@ export const Route = createFileRoute("/api/brand-discovery")({
                   singlePhoto.append("photo", photo, "moodboard.jpg");
                   singlePhoto.append("caption", albumCaption);
                   telegramMessageIds(
-                    await sendTelegram<TelegramMessageRef>(botToken, "sendPhoto", singlePhoto),
+                    await sendTelegram<TelegramMessageRef>(botId, "sendPhoto", singlePhoto),
                   );
                 } else if (mediaArray.length > 1) {
                   formMedia.append("media", JSON.stringify(mediaArray));
                   telegramMessageIds(
-                    await sendTelegram<TelegramMessageRef[]>(botToken, "sendMediaGroup", formMedia),
+                    await sendTelegram<TelegramMessageRef[]>(botId, "sendMediaGroup", formMedia),
                   );
                 }
               } catch (mediaErr) {
@@ -223,7 +217,7 @@ export const Route = createFileRoute("/api/brand-discovery")({
           // ==========================================
           if (Array.isArray(moodboardImages) && moodboardImages.length > 0) {
             await sendPhotoBatch(
-              moodboardImages.map((img: any) => ({
+              moodboardImages.map((img) => ({
                 base64: img.base64,
               })),
               "Moodboard Sellected Images",
@@ -231,7 +225,7 @@ export const Route = createFileRoute("/api/brand-discovery")({
           } else {
             // If user did not select any moodboard images
             telegramMessageIds(
-              await sendTelegram<TelegramMessageRef>(botToken, "sendMessage", {
+              await sendTelegram<TelegramMessageRef>(botId, "sendMessage", {
                 chat_id: chatId,
                 text: "Moodboard Selected Images\n(هیچ تصویری انتخاب نشده است)",
               }),
@@ -259,7 +253,7 @@ export const Route = createFileRoute("/api/brand-discovery")({
 
           PAIR_CATEGORIES.forEach((pairCat) => {
             const foundChoice = Array.isArray(selections)
-              ? selections.find((s: any) => s.pairId === pairCat.id)
+              ? selections.find((s) => s.pairId === pairCat.id)
               : null;
 
             if (foundChoice && foundChoice.chosenFeeling) {
@@ -273,7 +267,7 @@ export const Route = createFileRoute("/api/brand-discovery")({
 
           // Send Message 3
           telegramMessageIds(
-            await sendTelegram<TelegramMessageRef>(botToken, "sendMessage", {
+            await sendTelegram<TelegramMessageRef>(botId, "sendMessage", {
               chat_id: chatId,
               text: message3.trim(),
             }),
@@ -305,14 +299,14 @@ export const Route = createFileRoute("/api/brand-discovery")({
             formDataDoc.append("document", blob, pdfFileName);
 
             telegramMessageIds(
-              await sendTelegram<TelegramMessageRef>(botToken, "sendDocument", formDataDoc),
+              await sendTelegram<TelegramMessageRef>(botId, "sendDocument", formDataDoc),
             );
           }
 
           return new Response(JSON.stringify({ success: true }), {
             headers: { "Content-Type": "application/json" },
           });
-        } catch (error: any) {
+        } catch (error) {
           console.error(
             "Visual identity Telegram delivery failed:",
             error instanceof Error ? error.name : "unknown",

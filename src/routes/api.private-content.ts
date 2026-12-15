@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireVaultAdmin } from "@/lib/vault-auth.server";
-import { readInvoiceArchive, saveInvoiceArchive } from "@/lib/vercel-private-content.server";
+import { readInvoiceArchive, saveInvoiceArchive } from "@/lib/invoice-archive.server";
 
 const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });

@@ -15,7 +15,7 @@ import {
   type Project,
   type ProjectManagementData,
 } from "./project-management-model";
-import { readInvoiceArchive } from "./vercel-private-content.server";
+import { readInvoiceArchive } from "./invoice-archive.server";
 import {
   getProject,
   readProjectManagementAsset,

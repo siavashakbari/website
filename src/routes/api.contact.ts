@@ -67,20 +67,10 @@ export const Route = createFileRoute("/api/contact")({
 
           const limited = await limitTelegramForm("contact");
           if (limited) return limited;
-          const botToken =
-            (typeof process !== "undefined" ? process.env.TELEGRAM_BOT_TOKEN : undefined) ||
-            (typeof import.meta !== "undefined"
-              ? (import.meta as unknown as { env?: Record<string, string> }).env?.TELEGRAM_BOT_TOKEN
-              : undefined);
-
-          const chatId =
-            (typeof process !== "undefined" ? process.env.TELEGRAM_CHAT_ID : undefined) ||
-            (typeof import.meta !== "undefined"
-              ? (import.meta as unknown as { env?: Record<string, string> }).env?.TELEGRAM_CHAT_ID
-              : undefined);
-
-          if (!botToken || !chatId) {
-            console.warn("TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is missing.");
+          const botId = process.env.STUDIO_TELEGRAM_BOT_ID?.trim();
+          const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+          if (!botId || !chatId) {
+            console.warn("STUDIO_TELEGRAM_BOT_ID or TELEGRAM_CHAT_ID is missing.");
             return new Response(
               JSON.stringify({ success: false, error: "Telegram delivery is not configured." }),
               { status: 503, headers: { "Content-Type": "application/json" } },
@@ -121,7 +111,7 @@ ${description.trim()}
 
           // Plain text prevents customer punctuation from invalidating Telegram Markdown.
           telegramMessageIds(
-            await sendTelegram<TelegramMessageRef>(botToken, "sendMessage", {
+            await sendTelegram<TelegramMessageRef>(botId, "sendMessage", {
               chat_id: chatId,
               text: telegramMessage.replace(/[*`]/g, ""),
             }),

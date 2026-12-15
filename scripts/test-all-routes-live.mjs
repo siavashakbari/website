@@ -175,7 +175,7 @@ async function main() {
 
   if (!baseUrl) {
     const viteBin = path.join(root, "node_modules/vite/bin/vite.js");
-    if (!fs.existsSync(path.join(root, ".vercel/output")) && !fs.existsSync(path.join(root, ".output"))) {
+    if (!fs.existsSync(path.join(root, ".output"))) {
       console.error("Missing production build output — run `npm run build` first.");
       process.exit(1);
     }

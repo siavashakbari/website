@@ -1,9 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { del } from "@vercel/blob";
-import { createClient } from "@supabase/supabase-js";
-import { blobCredentials } from "@/lib/blob-credentials.server";
+import { deleteObjects } from "@/lib/storage.server";
 import { managedMediaFromUrl } from "@/lib/managed-media";
-import { readVercelPublishedContent } from "@/lib/vercel-blob-content.server";
+import { readPublishedContent } from "@/lib/published-content.server";
 import { requireVaultAdmin } from "@/lib/vault-auth.server";
 
 export const Route = createFileRoute("/api/media-cleanup")({
@@ -31,7 +29,7 @@ export const Route = createFileRoute("/api/media-cleanup")({
               { status: 400 },
             );
           }
-          const snapshot = await readVercelPublishedContent(true);
+          const snapshot = await readPublishedContent(true);
           const values = Object.values(snapshot.content);
           for (const file of files) {
             if (!file) continue;
@@ -56,22 +54,7 @@ export const Route = createFileRoute("/api/media-cleanup")({
                 .map((file) => [`${file.storage}:${file.path}`, file]),
             ).values(),
           ];
-          for (const file of unique) {
-            if (file.storage === "blob") {
-              await del(file.path, blobCredentials(request));
-            } else {
-              const url = import.meta.env.VITE_SUPABASE_URL;
-              const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-              if (!url || !key) throw new Error("Video storage is not configured.");
-              const token = request.headers.get("authorization")!.replace(/^Bearer\s+/i, "");
-              const client = createClient(url, key, {
-                global: { headers: { Authorization: `Bearer ${token}` } },
-                auth: { persistSession: false, autoRefreshToken: false },
-              });
-              const { error } = await client.storage.from("vault-media").remove([file.path]);
-              if (error) throw error;
-            }
-          }
+          await deleteObjects(unique.map((file) => file.path));
           return Response.json(
             { deleted: unique.length },
             { headers: { "cache-control": "no-store" } },

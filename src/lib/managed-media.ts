@@ -2,15 +2,15 @@
 const uploadName =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[a-zA-Z0-9._-]+$/i;
 
-export type ManagedMedia = { storage: "blob" | "supabase"; path: string };
+export type ManagedMedia = { storage: "blob"; path: string };
 
-export function vercelMediaPath(source?: string): string | undefined {
+export function managedMediaPath(source?: string): string | undefined {
   const query = source?.match(/^(?:https?:\/\/[^/]+)?\/api\/blob-media\?([^#]*)/i)?.[1];
   return query ? new URLSearchParams(query).get("pathname") || undefined : undefined;
 }
 
 export function extFromMediaSrc(source?: string): string {
-  const clean = (vercelMediaPath(source) || source || "").split(/[?#]/)[0].toLowerCase();
+  const clean = (managedMediaPath(source) || source || "").split(/[?#]/)[0].toLowerCase();
   if (clean.endsWith(".png") || clean.startsWith("data:image/png")) return ".PNG";
   if (clean.endsWith(".webp") || clean.startsWith("data:image/webp")) return ".WEBP";
   if (clean.endsWith(".gif") || clean.startsWith("data:image/gif")) return ".GIF";
@@ -20,10 +20,7 @@ export function extFromMediaSrc(source?: string): string {
   return ".JPG";
 }
 
-export function managedMediaFromUrl(
-  source: string,
-  supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined,
-): ManagedMedia | null {
+export function managedMediaFromUrl(source: string): ManagedMedia | null {
   if (!source) return null;
   try {
     const url = new URL(source, "https://local.invalid");
@@ -32,11 +29,7 @@ export function managedMediaFromUrl(
       const name = /^(?:blog-)?(?:images|videos)\/([^/]+)$/.exec(path)?.[1] ?? "";
       return uploadName.test(name) ? { storage: "blob", path } : null;
     }
-    if (!supabaseUrl || url.origin !== new URL(supabaseUrl).origin) return null;
-    const prefix = "/storage/v1/object/public/vault-media/";
-    if (!url.pathname.startsWith(prefix)) return null;
-    const path = decodeURIComponent(url.pathname.slice(prefix.length));
-    return uploadName.test(path) ? { storage: "supabase", path } : null;
+    return null;
   } catch {
     return null;
   }

@@ -1,4 +1,4 @@
-import { contentStorage, getPublishedArray, isContentReady, isVercelContentBackend, queueContentSave } from "./published-store";
+import { contentStorage, getPublishedArray, isContentReady, queueContentSave } from "./published-store";
 import type { StudioProjectItem, StudioBlogItem } from "@/types/admin";
 export type { StudioProjectItem, StudioBlogItem };
 import { BLOG_POSTS } from "@/data/blog-posts";
@@ -206,7 +206,7 @@ export function isProjectDeleted(
 
 // 1. Projects Store
 export function getStudioProjects(): StudioProjectItem[] {
-  if (isVercelContentBackend && isContentReady()) {
+  if (isContentReady()) {
     const deleted = getDeletedProjectIds();
     return getPublishedArray<StudioProjectItem>(STORAGE_PROJECTS_KEY).filter((item) =>
       item?.id && !isProjectDeleted(item, deleted),

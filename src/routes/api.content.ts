@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { readVercelPublishedContent, saveVercelPublishedContent } from "@/lib/vercel-blob-content.server";
+import { readPublishedContent, savePublishedContent } from "@/lib/published-content.server";
 import { requireVaultAdmin } from "@/lib/vault-auth.server";
 import { validateSnapshot } from "@/lib/published-store-core";
 import { SITE_CONTENT_KEY, validateSiteContent } from "@/lib/site-content";
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/api/content")({
           }
         }
         try {
-          const snapshot = await readVercelPublishedContent(fresh);
+          const snapshot = await readPublishedContent(fresh);
           const etag = `"revision-${snapshot.revision}"`;
           if (request.headers.get("if-none-match") === etag) {
             return new Response(null, { status: 304, headers: { ...headers, etag } });
@@ -50,7 +50,7 @@ export const Route = createFileRoute("/api/content")({
           } catch (error) {
             return json({ error: error instanceof Error ? error.message : "Invalid content." }, 400);
           }
-          const revision = await saveVercelPublishedContent(body.next_content, expectedRevision);
+          const revision = await savePublishedContent(body.next_content, expectedRevision);
           return json({ revision });
         } catch (error) {
           const message = error instanceof Error ? error.message : "Content save failed.";

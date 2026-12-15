@@ -41,6 +41,7 @@ originals-hq/
 .recover-hq/
 
 .vercel/
+supabase/.temp/
 .agents/
 .codebase-context/
 

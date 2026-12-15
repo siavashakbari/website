@@ -32,7 +32,7 @@ import { pageHead } from "@/lib/seo";
 import { BackToTop } from "@/components/BackToTop";
 import { ExpandableGallery, type GalleryPhoto } from "@/components/ui/expandable-gallery";
 import { resolveImmediateMediaSrc, resolveVideoPoster } from "@/lib/local-media-db";
-import { vercelMediaPath } from "@/lib/managed-media";
+import { managedMediaPath } from "@/lib/managed-media";
 import {
   filenameKeyFromSrc,
   FLAT_FIELDS,
@@ -257,7 +257,7 @@ function Hero({ lang }: { lang: Lang }) {
 }
 
 function portfolioMediaKey(src?: string) {
-  const pathname = vercelMediaPath(src);
+  const pathname = managedMediaPath(src);
   return pathname ? "/api/blob-media:" + pathname : filenameKeyFromSrc(src);
 }
 

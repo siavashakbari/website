@@ -1,4 +1,6 @@
-# Project Management operations
+# Historical Project Management migration notes
+
+These notes predate the Arvan cutover. Use [production operations](arvan.md) for deployment, configuration and backups. Do not run these legacy migration steps against production.
 
 ## Routes and data
 

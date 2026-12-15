@@ -17,7 +17,7 @@ import { SIGNATURE_DATA_URL } from "@/assets/signature-data";
 import type { InvoiceData, InvoiceItem, BankInfo } from "@/types/invoice";
 import { INITIAL_INVOICE_DATA } from "@/types/invoice";
 import { loadPrivateVaultContent, savePrivateVaultContent } from "@/lib/private-vault-client";
-import type { PrivateVaultData } from "@/lib/vercel-private-content.server";
+import type { PrivateVaultData } from "@/lib/invoice-archive.server";
 
 const STORAGE_BANK_CARDS_KEY = "siavash_studio_saved_bank_cards";
 const STORAGE_DEFAULT_PRESET_KEY = "siavash_invoice_default_preset";
@@ -93,7 +93,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
       const localCards = readLocalCollection<BankInfo[]>(STORAGE_BANK_CARDS_KEY, []);
       const localPreset = readLocalCollection<InvoiceData | null>(STORAGE_DEFAULT_PRESET_KEY, null);
       if (!localInvoices.length && !localCards.length && !localPreset) {
-        setPrivateMessage("No older invoices or card presets were found in this browser. Your Vercel Vault is already up to date.");
+        setPrivateMessage("No older invoices or card presets were found in this browser. Your Vault is already up to date.");
         return;
       }
       const invoicesById = new Map((existing?.data.invoices || []).map((invoice) => [invoice.id, invoice]));
@@ -114,7 +114,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
       for (const key of [STORAGE_INVOICES_KEY, STORAGE_BANK_CARDS_KEY, STORAGE_DEFAULT_PRESET_KEY]) {
         localStorage.removeItem(key);
       }
-      setPrivateMessage(`Checked ${localInvoices.length} invoice${localInvoices.length === 1 ? "" : "s"} and ${localCards.length} card preset${localCards.length === 1 ? "" : "s"} from this browser. Your Vercel Vault is up to date.`);
+      setPrivateMessage(`Checked ${localInvoices.length} invoice${localInvoices.length === 1 ? "" : "s"} and ${localCards.length} card preset${localCards.length === 1 ? "" : "s"} from this browser. Your Vault is up to date.`);
     } catch (error) {
       setPrivateError(error instanceof Error ? error.message : "Could not import this browser's private data.");
     } finally {
@@ -260,12 +260,12 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
         <div className="rounded-xl border border-white/10 bg-[#121212] p-4 text-xs text-neutral-300">
           {!privateReady ? "Loading private Vault data..." : privateRevision === null ? (
             <div className="space-y-3">
-              <p>Private invoice data has not been moved to Vercel yet. Open this page in the browser where you created your invoices, then import it once.</p>
+              <p>Private invoice data has not been moved to your private Vault yet. Open this page in the browser where you created your invoices, then import it once.</p>
               <button type="button" disabled={privateBusy} onClick={importLocalPrivateData} className="rounded-lg bg-[#2CE3C0] px-3 py-2 font-semibold text-black disabled:opacity-50">{privateBusy ? "Checking this browser..." : "Import this browser's invoices and cards"}</button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>Invoices and saved cards are stored in your private Vercel Vault.</span>
+              <span>Invoices and saved cards are stored in your private Vault.</span>
               <button type="button" disabled={privateBusy} onClick={importLocalPrivateData} className="text-[#2CE3C0] underline disabled:opacity-50">{privateBusy ? "Checking this browser..." : "Import older records from this browser"}</button>
             </div>
           )}

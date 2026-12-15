@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-/** Verify the browser's Supabase session on every privileged Vercel request. */
+/** Verify the browser's Supabase session on every privileged request. */
 export async function requireVaultAdmin(request: Request): Promise<void> {
   const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) throw new Error("Vault sign-in required.");

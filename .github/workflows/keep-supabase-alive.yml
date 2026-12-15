@@ -24,10 +24,6 @@ jobs:
           HTTP_SETTINGS=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/auth/v1/settings")
           echo "Auth settings status: $HTTP_SETTINGS"
 
-          echo "Pinging Supabase REST API..."
-          HTTP_REST=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/rest/v1/")
-          echo "REST API status: $HTTP_REST"
-
           if [ "$HTTP_HEALTH" -eq 200 ] || [ "$HTTP_SETTINGS" -eq 200 ]; then
             echo "✅ Supabase project pinged successfully. Inactivity timer reset."
           else

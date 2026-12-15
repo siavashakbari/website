@@ -797,7 +797,7 @@ function VaultMediaView() {
                         Click to select image or video (IndexedDB supports large videos)
                       </span>
                       <span className="text-[10px] text-neutral-500 font-mono">
-                        JPEG, PNG, WebP or MP4/MOV/WebM · Automatic thumbnails and Vercel storage
+                        JPEG, PNG, WebP or MP4/MOV/WebM · Automatic thumbnails and Arvan storage
                       </span>
                       <input
                         type="file"

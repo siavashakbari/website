@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the Studio main branch for updates
+
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=90s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

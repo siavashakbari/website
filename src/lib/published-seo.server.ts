@@ -67,7 +67,7 @@ export function preparePublishedSeo(previous: ContentSnapshot, next: ContentSnap
 }
 
 export async function notifyIndexNow(paths: string[]) {
-  if (!paths.length || process.env.VERCEL_ENV !== "production") return;
+  if (!paths.length || process.env.STUDIO_LIVE !== "1") return;
   try {
     const origin = new URL(getSiteUrl()).origin;
     const urlList = paths.flatMap(path => (["en", "fa"] as const).map(locale =>

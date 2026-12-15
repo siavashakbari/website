@@ -1,0 +1,9 @@
+[Unit]
+Description=Deploy the latest GitHub main commit to Studio
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/studio-deploy
+TimeoutStartSec=25min

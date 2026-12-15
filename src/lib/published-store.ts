@@ -16,7 +16,7 @@ let saving = false;
 let loading: Promise<void> | null = null;
 let status = "Loading published content…";
 const publicKeys = new Set<string>(PUBLIC_CONTENT_KEYS);
-export const isVercelContentBackend = true;
+
 
 type PublishedSnapshot = { revision: number; content: ContentSnapshot };
 declare global {
@@ -63,7 +63,7 @@ export function hasPendingRecovery() {
   return !dirty && typeof window !== "undefined" && Boolean(localStorage.getItem(OUTBOX));
 }
 
-// Synchronous readers use the current Vercel snapshot in memory.
+// Synchronous readers use the current published snapshot in memory.
 export const contentStorage = {
   getItem(key: string): string | null {
     return publicKeys.has(key) ? (requestSnapshot()?.content ?? content)[key] ?? null : null;

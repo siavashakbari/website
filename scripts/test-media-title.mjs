@@ -36,7 +36,7 @@ test("generated filenames still follow category and project changes", () => {
   );
 });
 
-test("Vercel video URLs retain the real extension and identify the managed object", () => {
+test("Managed video URLs retain the real extension and identify the stored object", () => {
   const path = "videos/12345678-1234-1234-1234-123456789abc-clip.mp4";
   const url = `/api/blob-media?pathname=${encodeURIComponent(path)}`;
   assert.equal(extFromMediaSrc(url), ".MP4");

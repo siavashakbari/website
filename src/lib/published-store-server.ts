@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ContentSnapshot } from "./published-store-core";
-import { readVercelPublishedContent } from "./vercel-blob-content.server";
+import { readPublishedContent } from "./published-content.server";
 
 export interface PublishedSnapshot {
   revision: number;
@@ -14,7 +14,7 @@ const requestSnapshots = new AsyncLocalStorage<PublishedSnapshot | undefined>();
 globalThis.__getRequestPublishedSnapshot = () => requestSnapshots.getStore();
 
 export async function loadRequestPublishedSnapshot(): Promise<PublishedSnapshot | undefined> {
-  return readVercelPublishedContent();
+  return readPublishedContent();
 }
 
 export function withRequestPublishedSnapshot<T>(

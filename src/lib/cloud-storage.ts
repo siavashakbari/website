@@ -1,4 +1,3 @@
-﻿import { uploadPresigned } from "@vercel/blob/client";
 import { requireVaultToken } from "./supabase-client";
 
 function sanitizeFileName(name: string): string {
@@ -50,32 +49,22 @@ export async function uploadToCloudStorage(
     throw new Error("This file exceeds the " + maximumMb + " MB upload limit.");
   const pathname = `${options.blog ? "blog-" : ""}${kind}/${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
   const body = blob.type === contentType ? blob : blob.slice(0, blob.size, contentType);
-  let progress = 0;
-  const uploadOptions = {
-    access: "private" as const,
-    contentType,
-    // Below 100 MB, transfer the file directly without a multipart session.
-    multipart: blob.size > 100_000_000,
-    handleUploadUrl: "/api/blob-upload",
-    onUploadProgress: ({ percentage }: { percentage: number }) => {
-      progress = Math.max(progress, Math.min(99, Math.round(percentage)));
-      options.onProgress?.(progress);
-    },
-  };
-  const send = async () =>
-    uploadPresigned(pathname, body, {
-      ...uploadOptions,
-      headers: { authorization: "Bearer " + (await requireVaultToken()) },
-    });
-  let uploaded;
-  try {
-    uploaded = await send();
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "";
-    if (!/access denied|token.*expired|failed to retrieve the presigned url/i.test(message))
-      throw error;
-    uploaded = await send();
-  }
+  const token = await requireVaultToken();
+  const uploaded = await new Promise<{ pathname: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/blob-upload?pathname=" + encodeURIComponent(pathname));
+    xhr.setRequestHeader("Authorization", "Bearer " + token);
+    xhr.setRequestHeader("Content-Type", contentType);
+    xhr.responseType = "json";
+    xhr.upload.onprogress = ({ loaded }) =>
+      options.onProgress?.(Math.min(99, Math.round((100 * loaded) / blob.size)));
+    xhr.onerror = xhr.onabort = () => reject(new Error("Media upload interrupted."));
+    xhr.onload = () => {
+      if (xhr.status === 200 && typeof xhr.response?.pathname === "string") resolve(xhr.response);
+      else reject(new Error(xhr.response?.error || "Media upload failed."));
+    };
+    xhr.send(body);
+  });
   options.onProgress?.(100);
   return {
     url: `/api/blob-media?pathname=${encodeURIComponent(uploaded.pathname)}`,

@@ -1,5 +1,5 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { sendTelegram } from "./telegram-api.server";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { sendTelegram, telegramRequest } from "./telegram-api.server";
 import {
   addResourceButton,
   resourceTelegramCallback,
@@ -48,37 +48,26 @@ export function sameSecret(expected: string | undefined, supplied: string | null
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function botToken() {
-  return process.env.STUDIO_TELEGRAM_BOT_TOKEN?.trim() || process.env.TELEGRAM_BOT_TOKEN?.trim();
+function configuredBotId() {
+  return process.env.STUDIO_TELEGRAM_BOT_ID?.trim();
 }
 
 export function webhookSecret() {
-  const token = botToken();
-  return (
-    process.env.STUDIO_TELEGRAM_WEBHOOK_SECRET?.trim() ||
-    (token
-      ? createHmac("sha256", token).update("studio/private-webhook/v1").digest("hex")
-      : undefined)
-  );
+  return process.env.STUDIO_TELEGRAM_WEBHOOK_SECRET?.trim();
 }
 
 async function telegram(db: ProjectManagementDb) {
-  const token = botToken();
-  if (!token)
-    throw new ProjectManagementInputError(
-      "Configure a Telegram bot token in the server environment.",
-    );
+  const botId = configuredBotId();
+  if (!botId) throw new ProjectManagementInputError("Configure the Telegram relay first.");
   const binding = result<{ telegram_owner_chat: string | null } | null>(
     await db
       .from("studio_settings")
       .select("telegram_owner_chat")
       .eq("id", 1)
-      .eq("telegram_bot_id", token.split(":")[0])
+      .eq("telegram_bot_id", botId)
       .maybeSingle(),
   );
-  const chat =
-    binding?.telegram_owner_chat ||
-    (process.env.STUDIO_TELEGRAM_BOT_TOKEN && process.env.STUDIO_TELEGRAM_CHAT_ID?.trim());
+  const chat = binding?.telegram_owner_chat || process.env.STUDIO_TELEGRAM_CHAT_ID?.trim();
   if (!chat || !/^[1-9]\d*$/.test(chat))
     throw new ProjectManagementInputError(
       "Open Project Management Settings and connect your private Telegram chat.",
@@ -87,52 +76,41 @@ async function telegram(db: ProjectManagementDb) {
     throw new ProjectManagementInputError(
       "Connect your private chat in Project Management Settings.",
     );
-  return { token, chat };
+  return { botId, chat };
 }
 
 async function botApi<T>(
-  token: string,
+  botId: string,
   method: string,
   payload: Record<string, unknown> = {},
 ): Promise<T> {
-  const response = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(8000),
-  });
+  const response = await telegramRequest(botId, method, payload);
   const reply = await response.json();
   if (!response.ok || !reply.ok)
     throw new ProjectManagementInputError(
-      "Telegram rejected " + method + ". Check the bot token and site address.",
+      "Telegram rejected " + method + ". Check the bot configuration and site address.",
     );
   return reply.result;
 }
 
 export async function connectProjectManagementTelegram(db: ProjectManagementDb) {
-  const token = botToken();
-  if (!token)
-    throw new ProjectManagementInputError(
-      "Configure a Telegram bot token in the server environment.",
-    );
-  const base =
-    process.env.STUDIO_SITE_URL?.trim() ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL &&
-      "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL);
-  if (!base?.startsWith("https://") || process.env.VERCEL_ENV === "preview")
+  const botId = configuredBotId();
+  if (!botId) throw new ProjectManagementInputError("Configure the Telegram relay first.");
+  const base = process.env.STUDIO_SITE_URL?.trim();
+  if (!base?.startsWith("https://") || process.env.STUDIO_LIVE !== "1")
     throw new ProjectManagementInputError(
       "Connect Telegram from the production site with its HTTPS address configured.",
     );
   const url = new URL("/api/studio-telegram", base).href;
   const [bot, hook] = await Promise.all([
-    botApi<{ username: string }>(token, "getMe"),
-    botApi<{ url: string }>(token, "getWebhookInfo"),
+    botApi<{ username: string }>(botId, "getMe"),
+    botApi<{ url: string }>(botId, "getWebhookInfo"),
   ]);
   if (hook.url && hook.url !== url)
     throw new ProjectManagementInputError(
       "This bot already has a webhook at another address. Configure a dedicated Project Management bot or correct STUDIO_SITE_URL.",
     );
-  await botApi(token, "setWebhook", {
+  await botApi(botId, "setWebhook", {
     url,
     secret_token: webhookSecret(),
     allowed_updates: ["message", "callback_query"],
@@ -223,7 +201,7 @@ export async function notifyProjectManagementNote(
   id: string,
   projectId: string,
 ) {
-  const { token, chat } = await telegram(db);
+  const { botId, chat } = await telegram(db);
   const project = await getProject(db, projectId);
   const note = result<{ title: string; body: string }>(
     await table(db, "entries")
@@ -237,7 +215,7 @@ export async function notifyProjectManagementNote(
     ? note.body
     : [note.title, note.body].filter(Boolean).join("\n");
   await sendTelegram(
-    token,
+    botId,
     "sendMessage",
     {
       chat_id: chat,
@@ -256,10 +234,10 @@ export async function notifyProjectManagementTask(
   db: ProjectManagementDb,
   task: Pick<TaskRecord, "id" | "name" | "project_id" | "due_date" | "kind">,
 ) {
-  const { token, chat } = await telegram(db);
+  const { botId, chat } = await telegram(db);
   const project = await getProject(db, task.project_id);
   await sendTelegram(
-    token,
+    botId,
     "sendMessage",
     {
       chat_id: chat,
@@ -727,14 +705,14 @@ export async function receiveProjectManagementTelegram(
     return;
   const code = /^\/start ([a-f0-9]{48})$/.exec(message?.text ?? "")?.[1];
   if (code) {
-    const token = botToken();
-    if (!token) return;
+    const botId = configuredBotId();
+    if (!botId) return;
     const owner = result<{ id: number } | null>(
       await db
         .from("studio_settings")
         .update({
           telegram_owner_chat: String(sender),
-          telegram_bot_id: token.split(":")[0],
+          telegram_bot_id: botId,
           telegram_pair_hash: null,
           telegram_pair_until: null,
         })
@@ -745,7 +723,7 @@ export async function receiveProjectManagementTelegram(
         .maybeSingle(),
     );
     if (owner)
-      await sendTelegram(token, "sendMessage", {
+      await sendTelegram(botId, "sendMessage", {
         chat_id: chat.id,
         text: "Project Management connected. Use My tasks to see your work.",
         reply_markup: botKeyboard,
@@ -764,7 +742,7 @@ export async function receiveProjectManagementTelegram(
   const claim = await table(db, "telegram_updates").insert({ id: update.update_id });
   if (claim.error?.code === "23505") return;
   result(claim);
-  const { token, chat: chatId } = configured;
+  const { botId, chat: chatId } = configured;
   let response: Awaited<ReturnType<typeof telegramCommand>>;
   try {
     if (callback) {
@@ -882,12 +860,13 @@ export async function receiveProjectManagementTelegram(
     };
   }
   if (callback?.id) {
-    await fetch("https://api.telegram.org/bot" + token + "/answerCallbackQuery", {
-      method: "POST",
-      body: JSON.stringify({ callback_query_id: callback.id }),
-      headers: { "content-type": "application/json" },
-      signal: AbortSignal.timeout(3500),
-    }).catch(() => undefined);
+    await telegramRequest(
+      botId,
+      "answerCallbackQuery",
+      { callback_query_id: callback.id },
+      fetch,
+      5000,
+    ).catch(() => undefined);
   }
   if (response.file) {
     const form = new FormData();
@@ -897,16 +876,16 @@ export async function receiveProjectManagementTelegram(
       new Blob([new Uint8Array(response.file.bytes)], { type: response.file.type }),
       response.file.filename,
     );
-    await sendTelegram(token, "sendDocument", form);
+    await sendTelegram(botId, "sendDocument", form);
   } else {
     for (const text of response.messages ?? []) {
-      await sendTelegram(token, "sendMessage", {
+      await sendTelegram(botId, "sendMessage", {
         chat_id: chatId,
         text,
         link_preview_options: { is_disabled: true },
       });
     }
-    await sendTelegram(token, "sendMessage", {
+    await sendTelegram(botId, "sendMessage", {
       chat_id: chatId,
       text: response.text.slice(0, 3900),
       reply_markup: response.buttons ? { inline_keyboard: response.buttons } : botKeyboard,
@@ -916,7 +895,7 @@ export async function receiveProjectManagementTelegram(
 }
 
 export async function sendProjectManagementDigest(db: ProjectManagementDb, test = false) {
-  const { token, chat } = await telegram(db);
+  const { botId, chat } = await telegram(db);
   const [projects, settings] = await Promise.all([
     projectManagementRows<Project>(db, "projects"),
     getSettings(db),
@@ -1003,7 +982,7 @@ export async function sendProjectManagementDigest(db: ProjectManagementDb, test 
     } else result(claim);
   }
   try {
-    await sendTelegram(token, "sendMessage", {
+    await sendTelegram(botId, "sendMessage", {
       chat_id: chat,
       text: lines.join("\n").slice(0, 3900),
       reply_markup: { inline_keyboard: buttons },

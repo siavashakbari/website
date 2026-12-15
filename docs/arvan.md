@@ -1,0 +1,18 @@
+# Production on Arvan
+
+Push the reviewed site code to `main` in siavashakbari/website. The server checks GitHub every 90 seconds after the last check finishes. Feature branches do not deploy. The server needs no GitHub write token or private SSH key for this public repository.
+
+## Deployment
+
+- The studio-deploy timer runs the installed supervisor. Source files are in deploy/arvan. Installation and supervisor updates require a separate administrator action on the server. Pushing a new supervisor does not replace the running supervisor.
+- The builder checks out the latest main commit, installs from package-lock.json with npm 11 on Node 22, runs TypeScript checks and focused tests, then builds Nitro. Only the public Vite variables come from /etc/studio/build.env.
+- A candidate runs on loopback port 3301. The checks cover English, Persian, published content and rejection of unauthenticated invoice access. Success switches /srv/studio/current and restarts studio on port 3300. If the second check fails the supervisor restores the previous directory. A failed build waits 15 minutes before retrying the same commit.
+- Review with `journalctl -u studio-deploy.service -n 80` and `readlink -f /srv/studio/current`. Run `systemctl start studio-deploy.service` to check now.
+- For a manual rollback, stop the timer, let any deployment finish, point current at the resolved previous directory and restart studio. Revert the faulty commit in Git, then start the timer. Database and storage changes need separate recovery.
+- Do not expose loopback ports. Nginx serves HTTPS. Certificates renew through Certbot. PostgreSQL, PostgREST, Vault content and S3 remain independent of releases. Never commit environment files.
+
+## Other operations
+
+The GitHub deployment only updates the website. Apply schema migrations separately. Deploy the Telegram Edge Function separately with JWT verification enabled. The app uses Supabase Auth for administrator identity and an authenticated Supabase relay for outbound Telegram calls. The Telegram webhook must target the production origin. Update the webhook IP if the origin moves.
+
+The local studio-backup timer rotates seven database dumps. Keep separate off-host copies of PostgreSQL and S3 before removing any recovery data.

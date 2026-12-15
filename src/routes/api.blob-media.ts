@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { get } from "@vercel/blob";
-import { blobCredentials } from "@/lib/blob-credentials.server";
+import { readObject } from "@/lib/storage.server";
 
 export const Route = createFileRoute("/api/blob-media")({
   server: {
@@ -16,23 +15,13 @@ export const Route = createFileRoute("/api/blob-media")({
           return new Response(null, { status: 416 });
         }
         try {
-          const result = await get(pathname, {
-            access: "private",
-            ...blobCredentials(request),
-            useCache: true,
-            abortSignal: request.signal,
-            ...(range ? { headers: { range } } : {}),
-          });
-          if (
-            !result ||
-            result.statusCode !== 200 ||
-            !result.blob.contentType.startsWith(video ? "video/" : "image/")
-          ) {
-            await result?.stream?.cancel();
+          const result = await readObject(pathname, range || undefined, request.signal);
+          if (!result || !result.type.startsWith(video ? "video/" : "image/")) {
+            await result?.body.cancel();
             return new Response("Not found", { status: 404 });
           }
           const headers = new Headers({
-            "content-type": result.blob.contentType,
+            "content-type": result.type,
             "cache-control": pathname.startsWith("blog-")
               ? "no-store"
               : video
@@ -40,27 +29,20 @@ export const Route = createFileRoute("/api/blob-media")({
                 : "public, max-age=31536000, s-maxage=86400, immutable",
             "x-content-type-options": "nosniff",
             "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
-            etag: result.blob.etag,
+            etag: result.etag,
           });
-          if (video) {
-            for (const name of ["accept-ranges", "content-range", "content-length"]) {
-              const value = result.headers.get(name);
-              if (value) headers.set(name, value);
-            }
-          }
-          return new Response(result.stream, {
+          if (video) headers.set("accept-ranges", "bytes");
+          if (result.length !== undefined) headers.set("content-length", String(result.length));
+          if (result.range) headers.set("content-range", result.range);
+          return new Response(result.body, {
             status: headers.has("content-range") ? 206 : 200,
             headers,
           });
         } catch (error) {
-          if (
-            range &&
-            error instanceof Error &&
-            error.message.includes("Failed to fetch blob: 416")
-          ) {
+          if (range && error instanceof Error && error.name === "InvalidRange") {
             return new Response(null, { status: 416 });
           }
-          if (!request.signal.aborted) console.error("Vercel media read failed:", error);
+          if (!request.signal.aborted) console.error("Media read failed:", error);
           return new Response("Media unavailable", { status: 503 });
         }
       },
