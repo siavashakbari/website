@@ -38,7 +38,7 @@ export function UI01_VerticalScroll({
           <div key={item.id || index} className="relative mb-[4px] break-inside-avoid">
             {item.href ? (
               <Link
-                to={item.href as any}
+                to={item.href}
                 className="group relative block w-full overflow-hidden bg-[#0F0F0F] transition-opacity hover:opacity-90 cursor-pointer"
               >
                 <AdaptiveThumb

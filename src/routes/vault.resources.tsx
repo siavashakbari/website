@@ -216,7 +216,10 @@ function Resources() {
                     item.name
                   )}
                 </h2>
-                <time dateTime={item.created_at} className="block text-xs tabular-nums text-neutral-400">
+                <time
+                  dateTime={item.created_at}
+                  className="block text-xs tabular-nums text-neutral-400"
+                >
                   {dateFormat.format(new Date(item.created_at))}
                 </time>
               </div>

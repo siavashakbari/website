@@ -75,7 +75,6 @@ export interface BlogPost {
   sections?: BlogSection[];
 }
 
-
 export const DEFAULT_AUTHOR: BlogAuthor = {
   name: "Siavash Akbari",
   role: "Photographer, Designer & Creative Director",
@@ -264,4 +263,3 @@ export const BLOG_POSTS: BlogPost[] = [
     ],
   },
 ];
-

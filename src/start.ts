@@ -2,7 +2,11 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 
 import { renderErrorPage } from "./lib/error-page";
-import { loadRequestPublishedSnapshot, withRequestPublishedSnapshot, type PublishedSnapshot } from "./lib/published-store-server";
+import {
+  loadRequestPublishedSnapshot,
+  withRequestPublishedSnapshot,
+  type PublishedSnapshot,
+} from "./lib/published-store-server";
 import { withRequestLocale } from "./lib/locale-request.server";
 import { isNonPublicPath, stripLocale } from "./lib/locale";
 
@@ -22,9 +26,7 @@ const publishedContentMiddleware = createMiddleware().server(async ({ next }) =>
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
     });
   }
-  return withRequestLocale(pathname, () =>
-    withRequestPublishedSnapshot(snapshot, () => next()),
-  );
+  return withRequestLocale(pathname, () => withRequestPublishedSnapshot(snapshot, () => next()));
 });
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {

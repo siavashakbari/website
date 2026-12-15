@@ -89,4 +89,3 @@ export function getThumbSrc(src: string): string {
   if (!stem) return src;
   return `/thumbs/${stem}.webp`;
 }
-

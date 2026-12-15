@@ -50,13 +50,7 @@ type GalleryLoadContextValue = {
 
 const GalleryLoadContext = createContext<GalleryLoadContextValue | null>(null);
 
-export function GalleryLoadProvider({
-  total,
-  children,
-}: {
-  total: number;
-  children: ReactNode;
-}) {
+export function GalleryLoadProvider({ total, children }: { total: number; children: ReactNode }) {
   const cols = useGalleryColumnCount();
   const [loadedThumbs, setLoadedThumbs] = useState<Set<number>>(() => new Set());
   const [currentUpgradeRank, setCurrentUpgradeRank] = useState<number>(-1);
@@ -78,8 +72,8 @@ export function GalleryLoadProvider({
   // When all visible thumbs (or all thumbs) are loaded, start sequential upgrading from rank 0 downwards
   useEffect(() => {
     // If at least EAGER_COUNT or all items are loaded, or after timeout fallback
-    const allThumbsReady = total > 0 && (loadedThumbs.size >= Math.min(total, EAGER_COUNT * 2));
-    
+    const allThumbsReady = total > 0 && loadedThumbs.size >= Math.min(total, EAGER_COUNT * 2);
+
     // Safety timer: even if some bottom lazy image hasn't scrolled into view yet,
     // start sequential upgrading after 1.5 seconds so user gets sharp images
     const timer = setTimeout(() => {
@@ -121,12 +115,10 @@ export function GalleryLoadProvider({
     [rankOf, total, cols, registerThumbLoaded, isUnlockedForFull],
   );
 
-  return (
-    <GalleryLoadContext.Provider value={value}>{children}</GalleryLoadContext.Provider>
-  );
+  return <GalleryLoadContext.Provider value={value}>{children}</GalleryLoadContext.Provider>;
 }
 
-export function useGalleryLoad() {
+function useGalleryLoad() {
   return useContext(GalleryLoadContext);
 }
 
@@ -292,7 +284,7 @@ export function AdaptiveThumb({
               className,
               "w-full h-auto object-cover",
               fullLoaded ? "opacity-0" : "opacity-100",
-              "transition-opacity duration-500 ease-out"
+              "transition-opacity duration-500 ease-out",
             )}
           />
 
@@ -306,7 +298,7 @@ export function AdaptiveThumb({
               decoding="async"
               className={cn(
                 className,
-                "absolute inset-0 w-full h-full object-cover opacity-100 transition-opacity duration-500 ease-out"
+                "absolute inset-0 w-full h-full object-cover opacity-100 transition-opacity duration-500 ease-out",
               )}
             />
           )}

@@ -23,8 +23,14 @@ export function validateSnapshot(value: unknown): asserts value is ContentSnapsh
     }
     const parsed = JSON.parse(raw);
     if (key === "siavash_site_content_v1") {
-      if (!parsed || typeof parsed !== "object" || parsed.version !== 1 ||
-          ["landing", "about", "contact"].some((page) => !Array.isArray(parsed[page]?.fields) || !Array.isArray(parsed[page]?.links))) {
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        parsed.version !== 1 ||
+        ["landing", "about", "contact"].some(
+          (page) => !Array.isArray(parsed[page]?.fields) || !Array.isArray(parsed[page]?.links),
+        )
+      ) {
         throw new Error("Invalid site content collection.");
       }
     }

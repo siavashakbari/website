@@ -10,7 +10,10 @@ export async function loadPrivateVaultContent(): Promise<PrivateVaultSnapshot | 
   return response.json();
 }
 
-export async function savePrivateVaultContent(data: PrivateVaultData, expectedRevision: number): Promise<number> {
+export async function savePrivateVaultContent(
+  data: PrivateVaultData,
+  expectedRevision: number,
+): Promise<number> {
   const response = await fetch("/api/private-content", {
     method: "POST",
     headers: {
@@ -20,6 +23,7 @@ export async function savePrivateVaultContent(data: PrivateVaultData, expectedRe
     body: JSON.stringify({ data, expectedRevision }),
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || `Private Vault save failed (${response.status}).`);
+  if (!response.ok)
+    throw new Error(result.error || `Private Vault save failed (${response.status}).`);
   return result.revision;
 }

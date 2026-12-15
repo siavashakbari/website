@@ -1,3 +1,5 @@
+import { DedicatedPhotoView } from "@/components/DedicatedPhotoView";
+import { useCallback } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -30,13 +32,12 @@ import {
   type UITypeCode,
 } from "@/components/ui-types";
 import {
-  DedicatedPhotoView,
   dedicatedPhotoHead,
   looksLikeMediaCode,
   redirectToCanonicalPath,
   resolveDedicatedPhotoLoader,
   type DedicatedPhotoLoaderData,
-} from "@/components/DedicatedPhotoView";
+} from "@/lib/dedicated-photo";
 import { NotFoundPage } from "@/components/NotFoundPage";
 import { PublishedPageLoading } from "@/components/PublishedPageLoading";
 import { pageHead } from "@/lib/seo";
@@ -216,7 +217,7 @@ export const Route = createFileRoute("/$discipline/$specialty/$project/")({
 
     const vaultPage = getPageByRoute(canonicalRoute);
     const project = findMatchingProject(normProj);
-    const pAny = project as any;
+    const pAny = project;
     const sameStaticProject =
       project && normalizeProjectSlug(project.title || project.id || "") === normProj;
 
@@ -315,14 +316,18 @@ export const Route = createFileRoute("/$discipline/$specialty/$project/")({
       image: loaderData.coverImage,
       type: "article",
       noIndex: loaderData.initialIsHidden,
-      hasPersian: vaultPage ? Boolean(vaultPage.nameFa?.trim() || vaultPage.descriptionFa?.trim()) : true,
+      hasPersian: vaultPage
+        ? Boolean(vaultPage.nameFa?.trim() || vaultPage.descriptionFa?.trim())
+        : true,
     });
   },
   component: ProjectOrPhotoRouteComponent,
-  errorComponent: ({ error }: { error: any }) => (
+  errorComponent: ({ error }) => (
     <div className="mx-auto max-w-3xl px-6 py-32 text-center">
       <h1 className="font-display text-4xl">Something went wrong</h1>
-      <p className="mt-4 text-muted-foreground">{error?.message || String(error)}</p>
+      <p className="mt-4 text-muted-foreground">
+        {error instanceof Error ? error.message : String(error)}
+      </p>
     </div>
   ),
 });
@@ -345,7 +350,7 @@ function computeClientProjectState(loaderData: ProjectRouteLoaderData) {
   const currentVaultPage = getPageByRoute(loaderData.canonicalRoute);
   const isDeleted = getDeletedVaultPageKeys().has(loaderData.canonicalRoute.toLowerCase());
   const project = findMatchingProject(loaderData.projectSlug);
-  const pAny = project as any;
+  const pAny = project;
   const sameStaticProject =
     project && normalizeProjectSlug(project.title || project.id || "") === loaderData.projectSlug;
 
@@ -440,15 +445,15 @@ function ProjectCaseStudyPage({ loaderData }: { loaderData: ProjectRouteLoaderDa
   const [contentReady, setContentReady] = useState(isContentReady);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const refreshProjectData = () => {
+  const refreshProjectData = useCallback(() => {
     if (!isContentReady()) return;
     setState(computeClientProjectState(loaderData));
     setContentReady(true);
-  };
+  }, [loaderData]);
 
   useIsomorphicLayoutEffect(() => {
     refreshProjectData();
-  }, [loaderData.canonicalRoute]);
+  }, [refreshProjectData]);
 
   useEffect(() => {
     const unsub1 = subscribeToStudioStore(() => refreshProjectData());
@@ -457,7 +462,7 @@ function ProjectCaseStudyPage({ loaderData }: { loaderData: ProjectRouteLoaderDa
       unsub1();
       unsub2();
     };
-  }, [loaderData.canonicalRoute]);
+  }, [refreshProjectData]);
 
   const { data, vaultPage, isHidden, notFound: notFoundOnClient } = state;
 
@@ -546,7 +551,7 @@ function ProjectCaseStudyPage({ loaderData }: { loaderData: ProjectRouteLoaderDa
         </h1>
 
         <Link
-          to={backUrl as any}
+          to={backUrl}
           className={`${projectBackButtonClass} hidden lg:inline-flex col-start-2 row-start-2 self-center justify-self-end translate-y-[5px]`}
         >
           <ArrowLeft className="h-4 w-4" />
@@ -636,7 +641,7 @@ function ProjectCaseStudyPage({ loaderData }: { loaderData: ProjectRouteLoaderDa
       )}
 
       <div className="mx-auto mt-6 flex lg:hidden w-full max-w-6xl justify-center px-3">
-        <Link to={backUrl as any} className={projectBackButtonMobileClass}>
+        <Link to={backUrl} className={projectBackButtonMobileClass}>
           <ArrowLeft className="h-4 w-4" />
           <span className="capitalize">Back to {backLabelName}</span>
         </Link>
@@ -657,7 +662,7 @@ function ProjectStripItem({
   const resolvedSrc = useResolvedMediaSrc(item.src);
   return (
     <Link
-      to={(item.href || fallbackRoute) as any}
+      to={item.href || fallbackRoute}
       className="group w-full cursor-pointer overflow-hidden bg-card transition-opacity hover:opacity-95 lg:flex lg:h-full lg:max-h-full lg:w-auto lg:shrink-0 lg:items-center lg:justify-center lg:bg-transparent lg:py-1"
       title={item.title}
     >

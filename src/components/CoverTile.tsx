@@ -8,8 +8,7 @@ type CoverTileProps = {
   image?: string;
   ariaLabel?: string;
   href?: string;
-  to?: any;
-  params?: any;
+  to?: string;
   index?: number;
   strongLabel?: boolean;
   doubleRadius?: boolean;
@@ -20,7 +19,6 @@ type CoverTileProps = {
  */
 export function CoverTile({
   to,
-  params,
   href,
   label,
   image,
@@ -30,7 +28,7 @@ export function CoverTile({
   doubleRadius = false,
 }: CoverTileProps) {
   const locale = useLocale();
-  const linkProps = href ? { to: href as any } : { to: to as any, params };
+  const linkProps = { to: href || to };
   const [imgFailed, setImgFailed] = useState(false);
   const [videoInView, setVideoInView] = useState(false);
   const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null);

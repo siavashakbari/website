@@ -100,7 +100,11 @@ async function writeHomepageVariants() {
       src: path.join(ROOT, "brand", "hero", "brand-hero-01.jpg"),
       outs: [
         { dest: path.join(ROOT, "brand", "hero", "brand-hero-01.webp"), width: 1920, quality: 78 },
-        { dest: path.join(ROOT, "brand", "hero", "brand-hero-01-sm.webp"), width: 960, quality: 75 },
+        {
+          dest: path.join(ROOT, "brand", "hero", "brand-hero-01-sm.webp"),
+          width: 960,
+          quality: 75,
+        },
       ],
     },
     {

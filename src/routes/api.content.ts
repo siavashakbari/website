@@ -5,7 +5,8 @@ import { validateSnapshot } from "@/lib/published-store-core";
 import { SITE_CONTENT_KEY, validateSiteContent } from "@/lib/site-content";
 
 const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers });
 
 export const Route = createFileRoute("/api/content")({
   server: {
@@ -48,7 +49,10 @@ export const Route = createFileRoute("/api/content")({
             const site = body.next_content[SITE_CONTENT_KEY];
             if (site !== undefined) validateSiteContent(JSON.parse(site));
           } catch (error) {
-            return json({ error: error instanceof Error ? error.message : "Invalid content." }, 400);
+            return json(
+              { error: error instanceof Error ? error.message : "Invalid content." },
+              400,
+            );
           }
           const revision = await savePublishedContent(body.next_content, expectedRevision);
           return json({ revision });

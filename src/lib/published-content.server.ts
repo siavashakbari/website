@@ -19,10 +19,7 @@ export async function readPublishedContent(_fresh = false): Promise<BlobContentS
   return { revision: data.revision, content: data.content };
 }
 
-export async function savePublishedContent(
-  nextContent: ContentSnapshot,
-  expectedRevision: number,
-) {
+export async function savePublishedContent(nextContent: ContentSnapshot, expectedRevision: number) {
   validateSnapshot(nextContent);
   const current = await readPublishedContent();
   const conflict = "Newer changes exist on the server. Reload before saving.";

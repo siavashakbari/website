@@ -14,7 +14,7 @@ import { aboutMilestones, sortMilestones } from "@/lib/about-milestones";
 import { AboutMilestonesEditor } from "@/components/vault/AboutMilestonesEditor";
 import { AboutSkillsEditor } from "@/components/vault/AboutSkillsEditor";
 import { aboutSkills } from "@/lib/about-skills";
-import { getAboutEditorialSeedFields } from "./about";
+import { getAboutEditorialSeedFields } from "@/lib/about-editorial";
 
 export const Route = createFileRoute("/vault/site-content")({ component: SiteContentEditor });
 
@@ -48,7 +48,11 @@ function editableDraft(): EditableSiteContent {
       milestones: aboutMilestones(seed.about),
       skills: aboutSkills(seed.about),
       fields: [
-        ...seed.about.fields.filter(field => !field.id.startsWith("milestone.") && !/^skill\.(creative|software)\.\d+$/.test(field.id)),
+        ...seed.about.fields.filter(
+          (field) =>
+            !field.id.startsWith("milestone.") &&
+            !/^skill\.(creative|software)\.\d+$/.test(field.id),
+        ),
         ...getAboutEditorialSeedFields().filter((field) => !existing.has(field.id)),
       ],
     },
@@ -123,12 +127,15 @@ function SiteContentEditor() {
     setSaving(true);
     setMessage("");
     try {
-      const saved = { ...draft, about: { ...draft.about, milestones: sortMilestones(draft.about.milestones!) } };
+      const saved = {
+        ...draft,
+        about: { ...draft.about, milestones: sortMilestones(draft.about.milestones!) },
+      };
       publishSiteContent(saved);
       await waitForPublishedContentSave();
       const reloaded = readSiteContent();
       setOriginal(reloaded);
-      setDraft(current => current === draft ? saved : current);
+      setDraft((current) => (current === draft ? saved : current));
       setMessage("Saved to server.");
     } catch (error) {
       setMessage(`Not saved: ${error instanceof Error ? error.message : String(error)}`);
@@ -168,51 +175,74 @@ function SiteContentEditor() {
         ))}
       </div>
       <form onSubmit={(event) => void save(event)} className="space-y-7">
-        {Array.from(new Set(pageId === "about" ? [...page.fields.map(field => field.section), "Skills"] : [""])).map(section => (
-          <section key={section} className={section ? "space-y-4 rounded-xl border border-white/25 p-4 sm:p-6" : "space-y-7"}>
-            {section && <h2 className="text-xl font-semibold">{section}</h2>}
-            {page.fields.filter(field => !section || field.section === section).map((field) => (
-          <fieldset
-            key={field.id}
-            className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+        {Array.from(
+          new Set(
+            pageId === "about" ? [...page.fields.map((field) => field.section), "Skills"] : [""],
+          ),
+        ).map((section) => (
+          <section
+            key={section}
+            className={
+              section ? "space-y-4 rounded-xl border border-white/25 p-4 sm:p-6" : "space-y-7"
+            }
           >
-            <legend className="px-1 text-sm font-medium text-[#2CE3C0]">
-              {section ? field.label : `${field.section} · ${field.label}`}
-            </legend>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {(["en", "fa"] as const).map((lang) => (
-                <label key={lang} className="block text-xs text-neutral-300">
-                  {lang === "en" ? "English" : "Persian"}
-                  <textarea
-                    dir={lang === "fa" ? "rtl" : "ltr"}
-                    lang={lang}
-                    rows={
-                      field.id.toLowerCase().includes("description") || field.id === "intro" ? 4 : 2
-                    }
-                    value={field.value[lang]}
-                    onChange={(event) => changeField(field.id, lang, event.target.value)}
-                    className={`mt-1.5 w-full rounded-lg border border-white/15 bg-black/50 p-3 text-sm text-white focus:border-[#2CE3C0] focus:outline-none ${lang === "fa" ? "font-farsi" : ""}`}
-                  />
-                </label>
+            {section && <h2 className="text-xl font-semibold">{section}</h2>}
+            {page.fields
+              .filter((field) => !section || field.section === section)
+              .map((field) => (
+                <fieldset
+                  key={field.id}
+                  className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+                >
+                  <legend className="px-1 text-sm font-medium text-[#2CE3C0]">
+                    {section ? field.label : `${field.section} · ${field.label}`}
+                  </legend>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {(["en", "fa"] as const).map((lang) => (
+                      <label key={lang} className="block text-xs text-neutral-300">
+                        {lang === "en" ? "English" : "Persian"}
+                        <textarea
+                          dir={lang === "fa" ? "rtl" : "ltr"}
+                          lang={lang}
+                          rows={
+                            field.id.toLowerCase().includes("description") || field.id === "intro"
+                              ? 4
+                              : 2
+                          }
+                          value={field.value[lang]}
+                          onChange={(event) => changeField(field.id, lang, event.target.value)}
+                          className={`mt-1.5 w-full rounded-lg border border-white/15 bg-black/50 p-3 text-sm text-white focus:border-[#2CE3C0] focus:outline-none ${lang === "fa" ? "font-farsi" : ""}`}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  {(!field.value.en.trim() || !field.value.fa.trim()) && (
+                    <p className="mt-2 text-xs text-amber-300">
+                      Translation incomplete. The other language will appear as fallback.
+                    </p>
+                  )}
+                </fieldset>
               ))}
-            </div>
-            {(!field.value.en.trim() || !field.value.fa.trim()) && (
-              <p className="mt-2 text-xs text-amber-300">
-                Translation incomplete. The other language will appear as fallback.
-              </p>
+            {pageId === "about" && section === "Skills" && (
+              <AboutSkillsEditor
+                skills={draft.about.skills!}
+                onChange={(skills) => {
+                  setDraft((current) => ({ ...current, about: { ...current.about, skills } }));
+                  setMessage("");
+                }}
+              />
             )}
-          </fieldset>
-            ))}
-            {pageId === "about" && section === "Skills" && <AboutSkillsEditor skills={draft.about.skills!} onChange={skills => {
-              setDraft(current => ({ ...current, about: { ...current.about, skills } }));
-              setMessage("");
-            }} />}
           </section>
         ))}
-        {pageId === "about" && <AboutMilestonesEditor entries={draft.about.milestones!} onChange={milestones => {
-          setDraft(current => ({ ...current, about: { ...current.about, milestones } }));
-          setMessage("");
-        }} />}
+        {pageId === "about" && (
+          <AboutMilestonesEditor
+            entries={draft.about.milestones!}
+            onChange={(milestones) => {
+              setDraft((current) => ({ ...current, about: { ...current.about, milestones } }));
+              setMessage("");
+            }}
+          />
+        )}
         {pageId === "landing" && (
           <div className="space-y-3 rounded-xl border border-white/10 p-4">
             <label className="block text-sm text-neutral-300">
@@ -286,17 +316,26 @@ function SiteContentEditor() {
         )}
         {pageId === "landing" && (
           <fieldset className="grid gap-4 rounded-xl border border-white/10 p-4 sm:grid-cols-2">
-            <legend className="px-1 text-sm text-[#2CE3C0]">Shared header and landing appearance</legend>
-            {appearanceSettings.map(setting => (
+            <legend className="px-1 text-sm text-[#2CE3C0]">
+              Shared header and landing appearance
+            </legend>
+            {appearanceSettings.map((setting) => (
               <label key={setting.id} className="text-xs text-neutral-300">
                 {setting.label}
-                <input type="number" min={setting.min} max={setting.max} step={setting.step}
-                  defaultValue={draft.appearance?.[setting.id] ?? setting.value} required
-                  onChange={event => {
+                <input
+                  type="number"
+                  min={setting.min}
+                  max={setting.max}
+                  step={setting.step}
+                  defaultValue={draft.appearance?.[setting.id] ?? setting.value}
+                  required
+                  onChange={(event) => {
                     const value = event.currentTarget.valueAsNumber;
-                    if (Number.isFinite(value)) setDraft(current => ({
-                      ...current, appearance: { ...current.appearance, [setting.id]: value },
-                    }));
+                    if (Number.isFinite(value))
+                      setDraft((current) => ({
+                        ...current,
+                        appearance: { ...current.appearance, [setting.id]: value },
+                      }));
                   }}
                   className="mt-1 block w-full rounded-lg border border-white/15 bg-black/50 p-2 text-sm text-white"
                 />

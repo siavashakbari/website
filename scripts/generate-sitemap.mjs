@@ -7,7 +7,10 @@ import os from "node:os";
 
 const vaultStoreFile = fs.readFileSync(path.join(process.cwd(), "src/lib/vault-store.ts"), "utf8");
 const blogPostsFile = fs.readFileSync(path.join(process.cwd(), "src/data/blog-posts.ts"), "utf8");
-const inventoryFile = fs.readFileSync(path.join(process.cwd(), "src/data/photo-inventory.ts"), "utf8");
+const inventoryFile = fs.readFileSync(
+  path.join(process.cwd(), "src/data/photo-inventory.ts"),
+  "utf8",
+);
 
 function slugifyValue(text) {
   return String(text || "")
@@ -22,7 +25,11 @@ function slugifyValue(text) {
 
 function cleanSegment(s) {
   if (!s) return "";
-  return String(s).trim().toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return String(s)
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 function normalizeProjectSlug(project) {
@@ -37,11 +44,16 @@ function normalizeProjectSlug(project) {
   ) {
     return "signature-restaurant";
   }
-  if (base === "dodareh" || base === "dobareh-accesories" || base === "dobareh-accessories") return "dobareh";
+  if (base === "dodareh" || base === "dobareh-accesories" || base === "dobareh-accessories")
+    return "dobareh";
   if (base === "shekarchian" || base === "shekarchian-honey") return "shekarchian-sweets";
   if (base === "on-swipe") return "onswipe";
   if (base === "polarity-atelier") return "polarity";
-  if (base === "nozad-publication" || base === "nozad-publication-visual-identity" || base === "nozad-vi") {
+  if (
+    base === "nozad-publication" ||
+    base === "nozad-publication-visual-identity" ||
+    base === "nozad-vi"
+  ) {
     return "nozad-publication-visual-identity";
   }
   if (base === "goats") return "goats-coffee";
@@ -64,7 +76,12 @@ function resolveMediaRoute(item, idx) {
   const discNorm = (item.disciplineSlug || item.discipline || "").toLowerCase();
   if (discNorm.includes("video") || discNorm.includes("motion")) {
     return { skip: true };
-  } else if (discNorm.includes("graphic") || discNorm.includes("identity") || discNorm.includes("book") || discNorm.includes("poster")) {
+  } else if (
+    discNorm.includes("graphic") ||
+    discNorm.includes("identity") ||
+    discNorm.includes("book") ||
+    discNorm.includes("poster")
+  ) {
     field = "graphic-design";
     if (discNorm.includes("book")) {
       category = "book-covers";
@@ -110,7 +127,9 @@ function escapeXml(str) {
 }
 
 // Extract seeded Vault page routes from getInitialScannedPages()
-const initPagesBlock = vaultStoreFile.match(/export function getInitialScannedPages\(\): VaultPageItem\[\] \{([\s\S]*?)return pages;/);
+const initPagesBlock = vaultStoreFile.match(
+  /export function getInitialScannedPages\(\): VaultPageItem\[\] \{([\s\S]*?)return pages;/,
+);
 const vaultRoutes = [];
 if (initPagesBlock) {
   const routeRegex = /route:\s*["'](\/[^"']+)["']/g;
@@ -129,7 +148,9 @@ while ((match = blogRegex.exec(blogPostsFile)) !== null) {
 }
 
 // Parse photo inventory items
-const photoMatch = inventoryFile.match(/export const PHOTO_INVENTORY: PhotoInventoryItem\[\] = (\[[\s\S]*?\]);\s*const codeMap/);
+const photoMatch = inventoryFile.match(
+  /export const PHOTO_INVENTORY: PhotoInventoryItem\[\] = (\[[\s\S]*?\]);\s*const codeMap/,
+);
 let inventoryItems = [];
 if (photoMatch) {
   try {
@@ -184,9 +205,7 @@ inventoryItems.forEach((item, idx) => {
   const stem = path.basename(item.imgSrc || "").replace(/\.[^.]+$/, "");
   const thumbDiskPath = stem ? path.join(process.cwd(), "public/thumbs", `${stem}.webp`) : "";
   const imageLoc =
-    thumbDiskPath && fs.existsSync(thumbDiskPath)
-      ? `${baseUrl}/thumbs/${stem}.webp`
-      : undefined;
+    thumbDiskPath && fs.existsSync(thumbDiskPath) ? `${baseUrl}/thumbs/${stem}.webp` : undefined;
 
   assetPages.push({
     path: resolved.path,
@@ -205,25 +224,27 @@ inventoryItems.forEach((item, idx) => {
 
 const allEntries = [...staticPages, ...vaultPageEntries, ...blogPages, ...assetPages];
 
-const urls = allEntries.flatMap((e) => ["en", "fa"].map((locale) => {
-  const localizedPath = (lang) => `/${lang}${e.path === "/" ? "" : e.path}`;
-  const loc = `${baseUrl}${localizedPath(locale)}`;
-  const parts = [
-    `  <url>`,
-    `    <loc>${escapeXml(loc)}</loc>`,
-    `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(`${baseUrl}${localizedPath("en")}`)}"/>`,
-    `    <xhtml:link rel="alternate" hreflang="fa" href="${escapeXml(`${baseUrl}${localizedPath("fa")}`)}"/>`,
-    `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(`${baseUrl}${localizedPath("en")}`)}"/>`,
-    e.lastmod ? `    <lastmod>${escapeXml(e.lastmod)}</lastmod>` : null,
-    e.changefreq ? `    <changefreq>${e.changefreq}</changefreq>` : null,
-    e.priority ? `    <priority>${e.priority}</priority>` : null,
-    e.image
-      ? `    <image:image>\n      <image:loc>${escapeXml(e.image.loc)}</image:loc>\n      <image:title>${escapeXml(e.image.title)}</image:title>\n      <image:caption>${escapeXml(e.image.caption)}</image:caption>\n    </image:image>`
-      : null,
-    `  </url>`,
-  ].filter(Boolean);
-  return parts.join("\n");
-}));
+const urls = allEntries.flatMap((e) =>
+  ["en", "fa"].map((locale) => {
+    const localizedPath = (lang) => `/${lang}${e.path === "/" ? "" : e.path}`;
+    const loc = `${baseUrl}${localizedPath(locale)}`;
+    const parts = [
+      `  <url>`,
+      `    <loc>${escapeXml(loc)}</loc>`,
+      `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(`${baseUrl}${localizedPath("en")}`)}"/>`,
+      `    <xhtml:link rel="alternate" hreflang="fa" href="${escapeXml(`${baseUrl}${localizedPath("fa")}`)}"/>`,
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(`${baseUrl}${localizedPath("en")}`)}"/>`,
+      e.lastmod ? `    <lastmod>${escapeXml(e.lastmod)}</lastmod>` : null,
+      e.changefreq ? `    <changefreq>${e.changefreq}</changefreq>` : null,
+      e.priority ? `    <priority>${e.priority}</priority>` : null,
+      e.image
+        ? `    <image:image>\n      <image:loc>${escapeXml(e.image.loc)}</image:loc>\n      <image:title>${escapeXml(e.image.title)}</image:title>\n      <image:caption>${escapeXml(e.image.caption)}</image:caption>\n    </image:image>`
+        : null,
+      `  </url>`,
+    ].filter(Boolean);
+    return parts.join("\n");
+  }),
+);
 
 const xml = [
   `<?xml version="1.0" encoding="UTF-8"?>`,

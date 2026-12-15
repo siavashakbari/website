@@ -16,7 +16,11 @@ async function browser(server, initialStorage = {}) {
     structuredClone,
     setTimeout,
     clearTimeout,
-    window: Object.assign(new EventTarget(), { location: { pathname: "/en" }, setTimeout, clearTimeout }),
+    window: Object.assign(new EventTarget(), {
+      location: { pathname: "/en" },
+      setTimeout,
+      clearTimeout,
+    }),
     document: { visibilityState: "visible" },
     localStorage: {
       getItem: (key) => storage.get(key) ?? null,
@@ -55,11 +59,15 @@ async function browser(server, initialStorage = {}) {
   }
   const entry = await module("./published-store");
   await entry.evaluate();
-  return { api: entry.namespace, storage, async siteContent() {
-    const site = await module("./site-content");
-    await site.evaluate();
-    return site.namespace;
-  } };
+  return {
+    api: entry.namespace,
+    storage,
+    async siteContent() {
+      const site = await module("./site-content");
+      await site.evaluate();
+      return site.namespace;
+    },
+  };
 }
 
 test("landing and shared menu edits survive publication and a fresh visitor load", async () => {
@@ -69,14 +77,15 @@ test("landing and shared menu edits survive publication and a fresh visitor load
   const legacy = structuredClone(site.SITE_SEED);
   delete legacy.landingCopyRevision;
   legacy.landing.links = [];
-  legacy.landing.fields.find(field => field.id === "role1").value.en = "Multi-disciplinary Designer";
+  legacy.landing.fields.find((field) => field.id === "role1").value.en =
+    "Multi-disciplinary Designer";
   server.content[site.SITE_CONTENT_KEY] = JSON.stringify(legacy);
   await editor.api.refreshPublishedContent();
   const draft = site.readSiteContent();
-  const role = draft.landing.fields.find(field => field.id === "role1");
+  const role = draft.landing.fields.find((field) => field.id === "role1");
   assert.equal(role.value.en, "Photography, Visual Identity Design");
   role.value.en = "Multi-disciplinary Designer";
-  draft.landing.fields.find(field => field.id === "nav-home").value.fa = "خانه من";
+  draft.landing.fields.find((field) => field.id === "nav-home").value.fa = "خانه من";
   draft.landing.links[0].href = "/about";
   draft.landing.links[0].label.en = "Meet me";
   draft.appearance = { outline: 0.3, "counter-weight": 300, fill: 48 };
@@ -86,7 +95,10 @@ test("landing and shared menu edits survive publication and a fresh visitor load
   const visitor = await browser(server);
   await visitor.api.refreshPublishedContent();
   const publicSite = await visitor.siteContent();
-  assert.deepEqual(JSON.parse(JSON.stringify(publicSite.readSiteContent())), JSON.parse(JSON.stringify(draft)));
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(publicSite.readSiteContent())),
+    JSON.parse(JSON.stringify(draft)),
+  );
   assert.equal(publicSite.siteField("landing", "nav-home", "fa").text, "خانه من");
   assert.equal(server.revision, 8);
 });
@@ -98,9 +110,14 @@ test("About skill names, half-point ratings, additions and removals persist for 
   await editor.api.refreshPublishedContent();
   const draft = structuredClone(site.SITE_SEED);
   const name = { en: "Edited", fa: "ویرایش" };
-  draft.about.fields.push({ id: "skill.software.1", value: name, label: "Rhino", section: "Software skills" });
+  draft.about.fields.push({
+    id: "skill.software.1",
+    value: name,
+    label: "Rhino",
+    section: "Software skills",
+  });
   const skills = aboutSkills(draft.about);
-  const rhino = skills.find(s => s.id === "skill.software.1");
+  const rhino = skills.find((s) => s.id === "skill.software.1");
   assert.deepEqual(rhino.name, name);
   assert.equal(rhino.rating, 4.5);
   const added = { ...rhino, id: "new", rating: 2.5, group: "creative" };
@@ -125,8 +142,14 @@ test("About milestones survive a server save, year change, and removal of the la
   await editor.api.refreshPublishedContent();
   const site = await editor.siteContent();
   const draft = structuredClone(site.SITE_SEED);
-  const milestone = { id: "first", year: "2021", title: { en: "First", fa: "اول" },
-    description: { en: "Description", fa: "توضیح" }, category: "Job", lengthYears: 1 };
+  const milestone = {
+    id: "first",
+    year: "2021",
+    title: { en: "First", fa: "اول" },
+    description: { en: "Description", fa: "توضیح" },
+    category: "Job",
+    lengthYears: 1,
+  };
   for (const entries of [[milestone], [{ ...milestone, year: "2010" }], []]) {
     draft.about.milestones = entries;
     site.publishSiteContent(draft);
@@ -144,7 +167,13 @@ test("blog covers and ordered bilingual blocks publish outside the media library
   const editor = await browser(server);
   await editor.api.refreshPublishedContent();
   const coverImage = "/api/blob-media?pathname=blog-images%2Fcover.jpg";
-  const media = { id: "clip", kind: "video", url: "https://example.com/clip.mp4", en: "Clip", fa: "ویدیو" };
+  const media = {
+    id: "clip",
+    kind: "video",
+    url: "https://example.com/clip.mp4",
+    en: "Clip",
+    fa: "ویدیو",
+  };
   const post = {
     slug: "studio-news",
     coverImage,
@@ -163,7 +192,7 @@ test("blog covers and ordered bilingual blocks publish outside the media library
   const visitor = await browser(server);
   await visitor.api.refreshPublishedContent();
   assert.deepEqual(JSON.parse(visitor.api.contentStorage.getItem(key)), [post]);
-  post.blocks = post.blocks.filter(block => block.id !== media.id);
+  post.blocks = post.blocks.filter((block) => block.id !== media.id);
   await publish();
   await visitor.api.refreshPublishedContent();
   assert.deepEqual(JSON.parse(visitor.api.contentStorage.getItem(key)), [post]);
@@ -237,7 +266,10 @@ test("previously saved offline drafts can still publish once and then leave brow
   const key = "siavash_pending_public_content_v1";
   const server = { revision: 3, content: {} };
   const editor = await browser(server, {
-    [key]: JSON.stringify({ revision: 3, content: { siavash_vault_pages_v2: '[{"name":"legacy"}]' } }),
+    [key]: JSON.stringify({
+      revision: 3,
+      content: { siavash_vault_pages_v2: '[{"name":"legacy"}]' },
+    }),
   });
   await editor.api.refreshPublishedContent();
   assert.equal(editor.api.hasPendingRecovery(), true);

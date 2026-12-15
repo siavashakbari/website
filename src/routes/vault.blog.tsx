@@ -62,7 +62,7 @@ function AdminBlogView() {
 
   useEffect(() => {
     setPosts(getStudioBlogPosts());
-    void retryPendingMediaCleanup().catch(error => {
+    void retryPendingMediaCleanup().catch((error) => {
       setCleanupError(error instanceof Error ? error.message : "Could not remove unused uploads.");
     });
     return subscribeToStudioStore(() => setPosts(getStudioBlogPosts()));
@@ -75,7 +75,9 @@ function AdminBlogView() {
     setTitleFa("");
     setSlug("");
     setCategory("my-blogs");
-    setCoverImage("https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=1200&q=80");
+    setCoverImage(
+      "https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?auto=format&fit=crop&w=1200&q=80",
+    );
     setExcerpt("");
     setExcerptFa("");
     setBlocks([]);
@@ -86,8 +88,17 @@ function AdminBlogView() {
     setAiSummaryFa("");
     setTagsInput("Visual Identity, Art Direction, Editorial");
     setTagsInputFa("هویت بصری, مدیریت هنری, مقاله");
-    setSeoDescription(""); setSeoDescriptionFa(""); setCoverAltEn(""); setCoverAltFa(""); setAuthorNameFa(""); setAuthorBioFa("");
-    setAuthorNameEn("Siavash Akbari"); setAuthorBioEn(""); setCategoryLabelEn(""); setCategoryLabelFa(""); setReadTimeFa("");
+    setSeoDescription("");
+    setSeoDescriptionFa("");
+    setCoverAltEn("");
+    setCoverAltFa("");
+    setAuthorNameFa("");
+    setAuthorBioFa("");
+    setAuthorNameEn("Siavash Akbari");
+    setAuthorBioEn("");
+    setCategoryLabelEn("");
+    setCategoryLabelFa("");
+    setReadTimeFa("");
     setIsEditorOpen(true);
   };
 
@@ -101,9 +112,19 @@ function AdminBlogView() {
     setCoverImage(post.coverImage);
     setExcerpt(post.excerpt);
     setExcerptFa(post.excerptFa || "");
-    setBlocks(post.blocks ?? (post.contentMarkdown || post.contentMarkdownFa ? [{
-      id: crypto.randomUUID(), kind: "text", en: post.contentMarkdown || "", fa: post.contentMarkdownFa || "",
-    }] : []));
+    setBlocks(
+      post.blocks ??
+        (post.contentMarkdown || post.contentMarkdownFa
+          ? [
+              {
+                id: crypto.randomUUID(),
+                kind: "text",
+                en: post.contentMarkdown || "",
+                fa: post.contentMarkdownFa || "",
+              },
+            ]
+          : []),
+    );
     setUploadedUrls([]);
     setReadTime(post.readTime);
     setIsPublished(post.published);
@@ -111,11 +132,17 @@ function AdminBlogView() {
     setAiSummaryFa(post.aiSummaryFa || "");
     setTagsInput((post.tags || []).join(", "));
     setTagsInputFa((post.tagsFa || []).join(", "));
-    setSeoDescription(post.seoDescription || ""); setSeoDescriptionFa(post.seoDescriptionFa || "");
-    setCoverAltEn(post.coverAltEn || ""); setCoverAltFa(post.coverAltFa || "");
-    setAuthorNameFa(post.author?.nameFa || ""); setAuthorBioFa(post.author?.bioFa || "");
-    setAuthorNameEn(post.author?.name || "Siavash Akbari"); setAuthorBioEn(post.author?.bio || "");
-    setCategoryLabelEn(post.categoryLabel || ""); setCategoryLabelFa(post.categoryLabelFa || ""); setReadTimeFa(post.readTimeFa || "");
+    setSeoDescription(post.seoDescription || "");
+    setSeoDescriptionFa(post.seoDescriptionFa || "");
+    setCoverAltEn(post.coverAltEn || "");
+    setCoverAltFa(post.coverAltFa || "");
+    setAuthorNameFa(post.author?.nameFa || "");
+    setAuthorBioFa(post.author?.bioFa || "");
+    setAuthorNameEn(post.author?.name || "Siavash Akbari");
+    setAuthorBioEn(post.author?.bio || "");
+    setCategoryLabelEn(post.categoryLabel || "");
+    setCategoryLabelFa(post.categoryLabelFa || "");
+    setReadTimeFa(post.readTimeFa || "");
     setIsEditorOpen(true);
   };
 
@@ -126,14 +153,17 @@ function AdminBlogView() {
         newTitle
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-+|-+$/g, "")
+          .replace(/^-+|-+$/g, ""),
       );
     }
   };
 
   const changeBlocks = (next: BlogBlock[]) => {
     setBlocks(next);
-    const text = next.filter(block => block.kind === "text").map(block => block.en).join(" ");
+    const text = next
+      .filter((block) => block.kind === "text")
+      .map((block) => block.en)
+      .join(" ");
     setReadTime(`${Math.max(1, Math.ceil((text.match(/\S+/g)?.length ?? 0) / 180))} min read`);
   };
 
@@ -142,9 +172,10 @@ function AdminBlogView() {
     setUploadProgress("Preparing media…");
     try {
       const media = await uploadBlogMedia(file, setUploadProgress);
-      setUploadedUrls(urls => [...urls, media.url]);
+      setUploadedUrls((urls) => [...urls, media.url]);
       if (cover) setCoverImage(media.url);
-      else setBlocks(current => [...current, { ...media, id: crypto.randomUUID(), en: "", fa: "" }]);
+      else
+        setBlocks((current) => [...current, { ...media, id: crypto.randomUUID(), en: "", fa: "" }]);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Upload failed.");
     } finally {
@@ -170,7 +201,10 @@ function AdminBlogView() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving || uploadProgress || !title.trim() || !slug.trim()) return;
-    if (slug.trim() !== editingPost?.slug && getStudioBlogPosts().some(post => post.slug === slug.trim())) {
+    if (
+      slug.trim() !== editingPost?.slug &&
+      getStudioBlogPosts().some((post) => post.slug === slug.trim())
+    ) {
       setSaveError("An article already uses this URL slug.");
       return;
     }
@@ -195,7 +229,10 @@ function AdminBlogView() {
       excerpt: excerpt.trim(),
       excerptFa: excerptFa.trim() || undefined,
       category,
-      categoryLabel: categoryLabelEn.trim() || matchedCat?.label || (category === "my-blogs" ? "My Blogs" : "News"),
+      categoryLabel:
+        categoryLabelEn.trim() ||
+        matchedCat?.label ||
+        (category === "my-blogs" ? "My Blogs" : "News"),
       categoryLabelFa: categoryLabelFa.trim() || matchedCat?.labelFa,
       coverImage: coverImage.trim(),
       coverAltEn: coverAltEn.trim(),
@@ -213,13 +250,19 @@ function AdminBlogView() {
       seoDescriptionFa: seoDescriptionFa.trim() || undefined,
       tags: parsedTags.length > 0 ? parsedTags : ["Editorial", "Design", "Studio"],
       tagsFa: parsedTagsFa.length > 0 ? parsedTagsFa : undefined,
-      author: { ...(editingPost?.author || {
-        name: "Siavash Akbari",
-        role: "Photographer, Designer & Creative Director",
-        roleFa: "عکاس، طراح و مدیر هنری",
-        avatar: "/og.jpg",
-        bio: "Multidisciplinary designer and photographer based in Esfahan, focusing on minimal aesthetics, visual identity systems, and contemporary art direction.",
-      }), name: authorNameEn.trim() || "Siavash Akbari", bio: authorBioEn.trim() || undefined, nameFa: authorNameFa.trim() || undefined, bioFa: authorBioFa.trim() || undefined },
+      author: {
+        ...(editingPost?.author || {
+          name: "Siavash Akbari",
+          role: "Photographer, Designer & Creative Director",
+          roleFa: "عکاس، طراح و مدیر هنری",
+          avatar: "/og.jpg",
+          bio: "Multidisciplinary designer and photographer based in Esfahan, focusing on minimal aesthetics, visual identity systems, and contemporary art direction.",
+        }),
+        name: authorNameEn.trim() || "Siavash Akbari",
+        bio: authorBioEn.trim() || undefined,
+        nameFa: authorNameFa.trim() || undefined,
+        bioFa: authorBioFa.trim() || undefined,
+      },
     };
 
     setSaving(true);
@@ -228,10 +271,11 @@ function AdminBlogView() {
       saveStudioBlogPost(postToSave, editingPost?.slug);
       await waitForPublishedContentSave();
       const retained = new Set(blogMediaUrls(postToSave));
-      await cleanupMedia([
-        ...uploadedUrls,
-        ...(editingPost ? blogMediaUrls(editingPost) : []),
-      ].filter(url => !retained.has(url)));
+      await cleanupMedia(
+        [...uploadedUrls, ...(editingPost ? blogMediaUrls(editingPost) : [])].filter(
+          (url) => !retained.has(url),
+        ),
+      );
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Article could not be saved.");
       return;
@@ -248,7 +292,7 @@ function AdminBlogView() {
 
   const handleDelete = async (postSlug: string, postTitle: string) => {
     if (window.confirm(`Are you sure you want to delete blog post "${postTitle}"?`)) {
-      const post = posts.find(item => item.slug === postSlug);
+      const post = posts.find((item) => item.slug === postSlug);
       try {
         deleteStudioBlogPost(postSlug);
         await waitForPublishedContentSave();
@@ -261,10 +305,14 @@ function AdminBlogView() {
   };
 
   const handleExportJSON = () => {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(posts, null, 2));
+    const dataStr =
+      "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(posts, null, 2));
     const downloadAnchor = document.createElement("a");
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `siavash_blog_posts_${new Date().toISOString().slice(0, 10)}.json`);
+    downloadAnchor.setAttribute(
+      "download",
+      `siavash_blog_posts_${new Date().toISOString().slice(0, 10)}.json`,
+    );
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -283,20 +331,28 @@ function AdminBlogView() {
   return (
     <div className="space-y-6">
       {cleanupError && (
-        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-400/30 p-3 text-amber-200">
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-400/30 p-3 text-amber-200"
+        >
           {cleanupError}
-          <button type="button" className="underline" onClick={() => void cleanupMedia([])}>Retry removal</button>
+          <button type="button" className="underline" onClick={() => void cleanupMedia([])}>
+            Retry removal
+          </button>
         </div>
       )}
-      {!isEditorOpen && saveError && <p role="alert" className="text-red-300">{saveError}</p>}
+      {!isEditorOpen && saveError && (
+        <p role="alert" className="text-red-300">
+          {saveError}
+        </p>
+      )}
       {/* Header and Action */}
       <div className="vault-page-header">
         <div>
-          <h1 className="vault-page-title">
-            Editorial & Blog Manager
-          </h1>
+          <h1 className="vault-page-title">Editorial & Blog Manager</h1>
           <p className="vault-page-description">
-            Write architectural essays, design theories, and studio news with AI Search / GEO optimization.
+            Write architectural essays, design theories, and studio news with AI Search / GEO
+            optimization.
           </p>
         </div>
 
@@ -309,10 +365,7 @@ function AdminBlogView() {
             <Download className="w-3.5 h-3.5" />
             <span>Export JSON</span>
           </button>
-          <button
-            onClick={openNewPostForm}
-            className="vault-primary-button"
-          >
+          <button onClick={openNewPostForm} className="vault-primary-button">
             <Plus className="w-4 h-4" />
             <span>Write New Article</span>
           </button>
@@ -461,7 +514,10 @@ function AdminBlogView() {
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSave} className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+            <form
+              onSubmit={handleSave}
+              className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 text-xs"
+            >
               {/* Titles & Slug */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -526,15 +582,32 @@ function AdminBlogView() {
 
               {/* Cover Image URL */}
               <div>
-                {coverImage && <img src={coverImage} alt={coverAltEn || "Cover preview"} className="mb-3 max-h-48 rounded-lg object-contain" />}
+                {coverImage && (
+                  <img
+                    src={coverImage}
+                    alt={coverAltEn || "Cover preview"}
+                    className="mb-3 max-h-48 rounded-lg object-contain"
+                  />
+                )}
                 <div className="mb-3 flex flex-wrap items-center gap-3">
-                  <label>Upload or replace cover <input type="file" accept="image/*" disabled={!!uploadProgress || saving}
-                    onChange={event => {
-                      const file = event.currentTarget.files?.[0];
-                      event.currentTarget.value = "";
-                      if (file?.type.startsWith("image/")) void uploadMedia(file, true);
-                    }} /></label>
-                  {coverImage && <VaultDeleteButton label="Remove cover" onClick={() => setCoverImage("")}>Remove cover</VaultDeleteButton>}
+                  <label>
+                    Upload or replace cover{" "}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={!!uploadProgress || saving}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        if (file?.type.startsWith("image/")) void uploadMedia(file, true);
+                      }}
+                    />
+                  </label>
+                  {coverImage && (
+                    <VaultDeleteButton label="Remove cover" onClick={() => setCoverImage("")}>
+                      Remove cover
+                    </VaultDeleteButton>
+                  )}
                 </div>
                 <label className="block font-mono uppercase tracking-wider text-neutral-400 mb-1.5">
                   Cover Image URL
@@ -550,41 +623,118 @@ function AdminBlogView() {
 
               {/* Excerpts */}
               <div className="grid grid-cols-1 gap-4 rounded-xl border border-white/10 p-4 sm:grid-cols-2">
-                <label className="text-xs text-neutral-400">Cover alternative text (English)
-                  <input dir="ltr" value={coverAltEn} onChange={(e) => setCoverAltEn(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 text-white" />
+                <label className="text-xs text-neutral-400">
+                  Cover alternative text (English)
+                  <input
+                    dir="ltr"
+                    value={coverAltEn}
+                    onChange={(e) => setCoverAltEn(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 text-white"
+                  />
                 </label>
-                <label className="text-xs text-neutral-400">Cover alternative text (Persian)
-                  <input dir="rtl" lang="fa" value={coverAltFa} onChange={(e) => setCoverAltFa(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white" />
+                <label className="text-xs text-neutral-400">
+                  Cover alternative text (Persian)
+                  <input
+                    dir="rtl"
+                    lang="fa"
+                    value={coverAltFa}
+                    onChange={(e) => setCoverAltFa(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white"
+                  />
                 </label>
-                <label className="text-xs text-neutral-400">Category display label (English)
-                  <input dir="ltr" value={categoryLabelEn} onChange={(e) => setCategoryLabelEn(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 text-white" />
+                <label className="text-xs text-neutral-400">
+                  Category display label (English)
+                  <input
+                    dir="ltr"
+                    value={categoryLabelEn}
+                    onChange={(e) => setCategoryLabelEn(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 text-white"
+                  />
                 </label>
-                <label className="text-xs text-neutral-400">Category display label (Persian)
-                  <input dir="rtl" lang="fa" value={categoryLabelFa} onChange={(e) => setCategoryLabelFa(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white" />
+                <label className="text-xs text-neutral-400">
+                  Category display label (Persian)
+                  <input
+                    dir="rtl"
+                    lang="fa"
+                    value={categoryLabelFa}
+                    onChange={(e) => setCategoryLabelFa(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white"
+                  />
                 </label>
-                <label className="text-xs text-neutral-400">Read time (Persian)
-                  <input dir="rtl" lang="fa" value={readTimeFa} onChange={(e) => setReadTimeFa(e.target.value)} placeholder="مثلاً ۴ دقیقه مطالعه" className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white" />
+                <label className="text-xs text-neutral-400">
+                  Read time (Persian)
+                  <input
+                    dir="rtl"
+                    lang="fa"
+                    value={readTimeFa}
+                    onChange={(e) => setReadTimeFa(e.target.value)}
+                    placeholder="مثلاً ۴ دقیقه مطالعه"
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white"
+                  />
                 </label>
               </div>
 
               <div className="grid grid-cols-1 gap-4 rounded-xl border border-white/10 p-4 sm:grid-cols-2">
-                <label className="text-xs text-neutral-400">SEO description (English)
-                  <textarea dir="ltr" rows={3} value={seoDescription} onChange={(e) => setSeoDescription(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 text-white" />
+                <label className="text-xs text-neutral-400">
+                  SEO description (English)
+                  <textarea
+                    dir="ltr"
+                    rows={3}
+                    value={seoDescription}
+                    onChange={(e) => setSeoDescription(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 text-white"
+                  />
                 </label>
-                <label className="text-xs text-neutral-400">SEO description (Persian)
-                  <textarea dir="rtl" lang="fa" rows={3} value={seoDescriptionFa} onChange={(e) => setSeoDescriptionFa(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white" />
+                <label className="text-xs text-neutral-400">
+                  SEO description (Persian)
+                  <textarea
+                    dir="rtl"
+                    lang="fa"
+                    rows={3}
+                    value={seoDescriptionFa}
+                    onChange={(e) => setSeoDescriptionFa(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white"
+                  />
                 </label>
-                <label className="text-xs text-neutral-400">Author display name (English)
-                  <input dir="ltr" value={authorNameEn} onChange={(e) => setAuthorNameEn(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 text-white" />
+                <label className="text-xs text-neutral-400">
+                  Author display name (English)
+                  <input
+                    dir="ltr"
+                    value={authorNameEn}
+                    onChange={(e) => setAuthorNameEn(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 text-white"
+                  />
                 </label>
-                <label className="text-xs text-neutral-400">Author display name (Persian)
-                  <input dir="rtl" lang="fa" value={authorNameFa} onChange={(e) => setAuthorNameFa(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white" />
+                <label className="text-xs text-neutral-400">
+                  Author display name (Persian)
+                  <input
+                    dir="rtl"
+                    lang="fa"
+                    value={authorNameFa}
+                    onChange={(e) => setAuthorNameFa(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white"
+                  />
                 </label>
-                <label className="text-xs text-neutral-400">Author bio (English)
-                  <textarea dir="ltr" rows={3} value={authorBioEn} onChange={(e) => setAuthorBioEn(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 text-white" />
+                <label className="text-xs text-neutral-400">
+                  Author bio (English)
+                  <textarea
+                    dir="ltr"
+                    rows={3}
+                    value={authorBioEn}
+                    onChange={(e) => setAuthorBioEn(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 text-white"
+                  />
                 </label>
-                <label className="text-xs text-neutral-400">Author bio (Persian)
-                  <textarea dir="rtl" lang="fa" rows={3} value={authorBioFa} onChange={(e) => setAuthorBioFa(e.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white" />
+                <label className="text-xs text-neutral-400">
+                  Author bio (Persian)
+                  <textarea
+                    dir="rtl"
+                    lang="fa"
+                    rows={3}
+                    value={authorBioFa}
+                    onChange={(e) => setAuthorBioFa(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 p-2 font-farsi text-white"
+                  />
                 </label>
               </div>
 
@@ -621,7 +771,9 @@ function AdminBlogView() {
               <div className="p-4 rounded-xl bg-[#2CE3C0]/5 border border-[#2CE3C0]/25 space-y-3">
                 <div className="flex items-center gap-2 text-[#2CE3C0] font-semibold">
                   <Bot className="w-4 h-4" />
-                  <span>AI Search / GEO Citation Summary (ChatGPT, Perplexity & Google AI Overviews)</span>
+                  <span>
+                    AI Search / GEO Citation Summary (ChatGPT, Perplexity & Google AI Overviews)
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -708,7 +860,11 @@ function AdminBlogView() {
               </div>
 
               {/* Footer Buttons */}
-              {saveError && <p role="alert" className="text-red-300">{saveError}</p>}
+              {saveError && (
+                <p role="alert" className="text-red-300">
+                  {saveError}
+                </p>
+              )}
               <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
                 <button
                   type="button"
@@ -729,7 +885,9 @@ function AdminBlogView() {
                       <span>Article Saved!</span>
                     </>
                   ) : (
-                    <span>{saving ? "Saving…" : editingPost ? "Update Article" : "Publish Article"}</span>
+                    <span>
+                      {saving ? "Saving…" : editingPost ? "Update Article" : "Publish Article"}
+                    </span>
                   )}
                 </button>
               </div>

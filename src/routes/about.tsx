@@ -1,15 +1,19 @@
+import {
+  type Localized,
+  type FilterKey,
+  CATEGORY,
+  CATEGORY_FILTERS,
+  FILTER_OPTIONS,
+  createDefaultFilters,
+  editableAboutIds,
+} from "@/lib/about-editorial";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLocale } from "@/lib/use-locale";
 import { aboutMilestones, type CategoryKey, type Milestone } from "@/lib/about-milestones";
 import { aboutSkills, type Skill } from "@/lib/about-skills";
 import { currentLocale, localizedText } from "@/lib/locale";
-import { readPublishedSiteContent, siteField, siteLocalized, type SiteField } from "@/lib/site-content";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { readPublishedSiteContent, siteField, siteLocalized } from "@/lib/site-content";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   motion,
   useMotionValueEvent,
@@ -66,31 +70,6 @@ export const Route = createFileRoute("/about")({
 });
 
 type Lang = "en" | "fa";
-type Localized = { en: string; fa: string };
-
-
-const CATEGORY: Record<CategoryKey, Localized> = {
-  Education: { en: "Education", fa: "تحصیلات" },
-  Job: { en: "Job", fa: "شغل" },
-  Freelance: { en: "Freelance", fa: "فریلنس" },
-};
-
-type FilterKey = CategoryKey | "All";
-
-const CATEGORY_FILTERS: CategoryKey[] = ["Job", "Freelance", "Education"];
-
-/** Default on first visit / refresh: every category + All checked */
-function createDefaultFilters() {
-  return new Set<CategoryKey>(CATEGORY_FILTERS);
-}
-
-const FILTER_OPTIONS: { key: FilterKey; label: Localized }[] = [
-  { key: "All", label: { en: "All", fa: "همه" } },
-  { key: "Job", label: { en: "Jobs", fa: "شغل‌ها" } },
-  { key: "Freelance", label: { en: "Freelance", fa: "فریلنس" } },
-  { key: "Education", label: { en: "Education", fa: "تحصیلات" } },
-];
-
 /** Universally recognized metaphors for career-timeline categories */
 const CATEGORY_ICON: Record<FilterKey, LucideIcon> = {
   All: Layers,
@@ -155,31 +134,20 @@ const ZEEE_PRODUCTS_PHOTOS: GalleryPhoto[] = [
   { id: "zeeeproducts-3", src: zeeeProduct3, alt: "ZEEEProducts — product photography" },
 ];
 
-const milestoneGalleries = { NOZAD_JOB: NOZAD_JOB_PHOTOS, CARPET_LOVERS: CARPET_LOVERS_PHOTOS, ZEEE_PRODUCTS: ZEEE_PRODUCTS_PHOTOS };
-
-
-const editableAboutIds = new WeakMap<Localized, string>();
-const ABOUT_EDITORIAL_FIELDS: SiteField[] = [];
-function registerAboutField(id: string, section: string, label: string, value: Localized) {
-  editableAboutIds.set(value, id);
-  ABOUT_EDITORIAL_FIELDS.push({ id, section, label, value });
-}
-for (const [category, value] of Object.entries(CATEGORY))
-  registerAboutField(`category.${category}`, "Timeline categories", category, value);
-for (const option of FILTER_OPTIONS)
-  registerAboutField(`filter.${option.key}`, "Timeline filters", option.key, option.label);
-
-export function getAboutEditorialSeedFields(): SiteField[] {
-  return ABOUT_EDITORIAL_FIELDS;
-}
+const milestoneGalleries = {
+  NOZAD_JOB: NOZAD_JOB_PHOTOS,
+  CARPET_LOVERS: CARPET_LOVERS_PHOTOS,
+  ZEEE_PRODUCTS: ZEEE_PRODUCTS_PHOTOS,
+};
 
 const easeOut = [0.22, 1, 0.36, 1] as const;
 
 function t(copy: Localized, lang: Lang) {
   const id = editableAboutIds.get(copy);
-  return id ? siteLocalized("about", id, copy, lang).text : localizedText(copy.en, copy.fa, lang).text;
+  return id
+    ? siteLocalized("about", id, copy, lang).text
+    : localizedText(copy.en, copy.fa, lang).text;
 }
-
 
 function AboutPage() {
   const reduceMotion = useReducedMotion();
@@ -195,11 +163,7 @@ function AboutPage() {
     >
       <Hero lang={lang} />
       <div className="mx-auto w-full max-w-6xl px-6 pb-8 md:px-10">
-        <TimelineFilters
-          lang={lang}
-          filters={filters}
-          onFiltersChange={setFilters}
-        />
+        <TimelineFilters lang={lang} filters={filters} onFiltersChange={setFilters} />
       </div>
       <Timeline lang={lang} filters={filters} />
       <SelectedWork lang={lang} />
@@ -269,7 +233,8 @@ function readPortfolioWork() {
     media.flatMap((item) => [portfolioMediaKey(item.imgSrc), portfolioMediaKey(item.thumbSrc)]),
   );
   const hiddenMedia = new Set(
-    media.filter((item) => item.isHidden)
+    media
+      .filter((item) => item.isHidden)
       .flatMap((item) => [portfolioMediaKey(item.imgSrc), portfolioMediaKey(item.thumbSrc)]),
   );
   const mediaByRoute = new Map<string, VaultMediaItem[]>();
@@ -280,62 +245,73 @@ function readPortfolioWork() {
     mediaByRoute.set(item.assignedRoute, assets);
   }
 
-  return pages.flatMap((page) => {
-    const segments = page.route.split("/").filter(Boolean);
-    const [discipline, specialty, slug] = segments;
-    const flat = FLAT_FIELDS.has(discipline);
-    if (segments.length !== (flat ? 2 : 3) || isRouteOrAncestorHidden(page.route, pages)) return [];
+  return pages
+    .flatMap((page) => {
+      const segments = page.route.split("/").filter(Boolean);
+      const [discipline, specialty, slug] = segments;
+      const flat = FLAT_FIELDS.has(discipline);
+      if (segments.length !== (flat ? 2 : 3) || isRouteOrAncestorHidden(page.route, pages))
+        return [];
 
-    const parent = pagesByRoute.get(page.parentRoute);
-    const category = page.pairedBoxes?.find(({ key, keyFa }) =>
-      key?.trim().toLowerCase() === "category" || keyFa?.trim() === "دسته‌بندی",
-    );
-    const year = page.pairedBoxes?.find(({ key, keyFa }) =>
-      key?.trim().toLowerCase() === "year" || keyFa?.trim() === "سال",
-    );
-    const assets = mediaByRoute.get(page.route) ?? [];
-    const coverKey = portfolioMediaKey(page.coverPhoto);
-    const assignedCover = assets.find((item) =>
-      coverKey && [item.imgSrc, item.thumbSrc].some((src) => portfolioMediaKey(src) === coverKey),
-    );
-    const availableSources = [assignedCover, ...assets]
-      .flatMap((item) => [item?.imgSrc, item?.thumbSrc])
-      .filter((src): src is string => Boolean(src) && !hiddenMedia.has(portfolioMediaKey(src)));
-    // A separately uploaded page cover may have no Vault Media assignment.
-    const canUsePageCover = assignedCover || (page.coverModifiedByUser && !mediaKeys.has(coverKey));
-    const cover = coverKey && canUsePageCover && !hiddenMedia.has(coverKey)
-      ? page.coverPhoto
-      : availableSources[0];
-    const coverFallback = availableSources.find((src) => src !== cover);
-    const categoryEn = category?.value?.trim() || parent?.name || "";
-    const yearEn = year?.value?.trim() || assignedCover?.year || assets.find((item) => item.year)?.year || "";
+      const parent = pagesByRoute.get(page.parentRoute);
+      const category = page.pairedBoxes?.find(
+        ({ key, keyFa }) =>
+          key?.trim().toLowerCase() === "category" || keyFa?.trim() === "دسته‌بندی",
+      );
+      const year = page.pairedBoxes?.find(
+        ({ key, keyFa }) => key?.trim().toLowerCase() === "year" || keyFa?.trim() === "سال",
+      );
+      const assets = mediaByRoute.get(page.route) ?? [];
+      const coverKey = portfolioMediaKey(page.coverPhoto);
+      const assignedCover = assets.find(
+        (item) =>
+          coverKey &&
+          [item.imgSrc, item.thumbSrc].some((src) => portfolioMediaKey(src) === coverKey),
+      );
+      const availableSources = [assignedCover, ...assets]
+        .flatMap((item) => [item?.imgSrc, item?.thumbSrc])
+        .filter((src): src is string => Boolean(src) && !hiddenMedia.has(portfolioMediaKey(src)));
+      // A separately uploaded page cover may have no Vault Media assignment.
+      const canUsePageCover =
+        assignedCover || (page.coverModifiedByUser && !mediaKeys.has(coverKey));
+      const cover =
+        coverKey && canUsePageCover && !hiddenMedia.has(coverKey)
+          ? page.coverPhoto
+          : availableSources[0];
+      const coverFallback = availableSources.find((src) => src !== cover);
+      const categoryEn = category?.value?.trim() || parent?.name || "";
+      const yearEn =
+        year?.value?.trim() || assignedCover?.year || assets.find((item) => item.year)?.year || "";
 
-    return [{
-      route: page.route,
-      discipline,
-      specialty,
-      slug,
-      flat,
-      title: page.name,
-      titleFa: page.nameFa?.trim() || page.name,
-      category: categoryEn,
-      categoryFa: category?.valueFa?.trim() || category?.value?.trim() || parent?.nameFa?.trim() || categoryEn,
-      year: yearEn,
-      yearFa: year?.valueFa?.trim() || yearEn,
-      cover,
-      coverFallback,
-      order: page.order,
-    }];
-  }).sort((a, b) => b.year.localeCompare(a.year, undefined, { numeric: true }) || a.order - b.order);
+      return [
+        {
+          route: page.route,
+          discipline,
+          specialty,
+          slug,
+          flat,
+          title: page.name,
+          titleFa: page.nameFa?.trim() || page.name,
+          category: categoryEn,
+          categoryFa:
+            category?.valueFa?.trim() ||
+            category?.value?.trim() ||
+            parent?.nameFa?.trim() ||
+            categoryEn,
+          year: yearEn,
+          yearFa: year?.valueFa?.trim() || yearEn,
+          cover,
+          coverFallback,
+          order: page.order,
+        },
+      ];
+    })
+    .sort(
+      (a, b) => b.year.localeCompare(a.year, undefined, { numeric: true }) || a.order - b.order,
+    );
 }
 
-function WorkImage({
-  source,
-  fallback,
-}: {
-  source?: string;
-  fallback?: string;
-}) {
+function WorkImage({ source, fallback }: { source?: string; fallback?: string }) {
   const [failed, setFailed] = useState<string>();
   const activeSource = failed === source ? fallback : source;
   const src = resolveImmediateMediaSrc(activeSource);
@@ -402,7 +378,10 @@ function WorkOrbit({
 }) {
   const scrollRange = useRef<HTMLDivElement>(null);
   const steps = Math.max(1, projects.length - 1);
-  const { scrollYProgress } = useScroll({ target: scrollRange, offset: ["start start", "end start"] });
+  const { scrollYProgress } = useScroll({
+    target: scrollRange,
+    offset: ["start start", "end start"],
+  });
   const destination = useTransform(scrollYProgress, (progress) =>
     Math.round(progress * (projects.length - 1)),
   );
@@ -418,8 +397,9 @@ function WorkOrbit({
   const index = Math.min(activeIndex, projects.length - 1);
   const active = projects[index];
   const firstVisible = Math.max(0, index - 3);
-  const titleOffset = useTransform(position, (value) =>
-    `translateY(calc(var(--work-title-height) * ${-value}))`,
+  const titleOffset = useTransform(
+    position,
+    (value) => `translateY(calc(var(--work-title-height) * ${-value}))`,
   );
   const titleBlur = useTransform(position, (value) => {
     const distance = Math.abs(value - Math.round(value));
@@ -622,14 +602,10 @@ function TimelineFilters({
   );
 }
 
-function Timeline({
-  lang,
-  filters,
-}: {
-  lang: Lang;
-  filters: Set<CategoryKey>;
-}) {
-  const milestones = aboutMilestones(readPublishedSiteContent()?.about).filter(m => filters.has(m.category));
+function Timeline({ lang, filters }: { lang: Lang; filters: Set<CategoryKey> }) {
+  const milestones = aboutMilestones(readPublishedSiteContent()?.about).filter((m) =>
+    filters.has(m.category),
+  );
   const isFa = lang === "fa";
 
   return (
@@ -649,13 +625,7 @@ function Timeline({
 
         <ol className="relative z-[2] flex flex-col gap-16 py-3 md:gap-24">
           {milestones.map((m, i) => (
-            <TimelineEntry
-              key={m.id}
-              milestone={m}
-              flip={i % 2 === 1}
-              lang={lang}
-              isFa={isFa}
-            />
+            <TimelineEntry key={m.id} milestone={m} flip={i % 2 === 1} lang={lang} isFa={isFa} />
           ))}
         </ol>
       </div>
@@ -697,9 +667,7 @@ function TimelineEntry({
           {/* Hollow stadium outline */}
           <span className="absolute inset-0 overflow-hidden rounded-full border border-secondary/45 bg-background/40">
             {/* Fill tracks the spine tip exactly (clip grows top → bottom) */}
-            <span
-              className="career-marker-fill absolute inset-0 origin-top rounded-full bg-secondary"
-            />
+            <span className="career-marker-fill absolute inset-0 origin-top rounded-full bg-secondary" />
           </span>
           <span
             className="career-marker-light pointer-events-none absolute inset-0 rounded-full"
@@ -714,41 +682,28 @@ function TimelineEntry({
           aria-hidden
           className="absolute left-[7px] top-3 z-[4] h-[9px] w-[9px] -translate-x-1/2 md:left-1/2"
         >
-          <span
-            className="career-marker-light absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-secondary/25 blur-[3px]"
-          />
+          <span className="career-marker-light absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-secondary/25 blur-[3px]" />
           <span className="absolute inset-0 rounded-full border border-secondary/45 bg-background" />
           <span className="career-marker-light absolute inset-0 rounded-full bg-secondary" />
         </span>
       )}
 
       <div className="grid gap-0 md:grid-cols-2">
-        <div
-          className={`hidden items-center gap-3 md:flex ${yearAlign}`}
-        >
+        <div className={`hidden items-center gap-3 md:flex ${yearAlign}`}>
           {/* Gallery sits between year and spine */}
-          {!flip && photos && (
-            <ExpandableGallery photos={photos} compact expandable={false} />
-          )}
+          {!flip && photos && <ExpandableGallery photos={photos} compact expandable={false} />}
           <p className="font-display text-[clamp(2.88rem,6.72vw,5.76rem)] font-bold leading-none tracking-tight text-foreground/[0.14]">
             {milestone.year}
           </p>
-          {flip && photos && (
-            <ExpandableGallery photos={photos} compact expandable={false} />
-          )}
+          {flip && photos && <ExpandableGallery photos={photos} compact expandable={false} />}
         </div>
 
-        <div
-          className={`pl-8 md:pl-0 ${cardAlign}`}
-          dir={isFa ? "rtl" : "ltr"}
-        >
+        <div className={`pl-8 md:pl-0 ${cardAlign}`} dir={isFa ? "rtl" : "ltr"}>
           <div className="mb-2 flex flex-col items-start gap-2 md:hidden">
             <p className="font-display text-[2.16rem] font-bold leading-none tracking-tight text-foreground/[0.16]">
               {milestone.year}
             </p>
-            {photos && (
-              <ExpandableGallery photos={photos} compact expandable={false} />
-            )}
+            {photos && <ExpandableGallery photos={photos} compact expandable={false} />}
           </div>
 
           <p
@@ -756,11 +711,7 @@ function TimelineEntry({
               isFa ? "font-farsi tracking-normal" : "uppercase tracking-[0.3em]"
             }`}
           >
-            <CategoryIcon
-              aria-hidden
-              className="size-[0.9rem] shrink-0"
-              strokeWidth={1.75}
-            />
+            <CategoryIcon aria-hidden className="size-[0.9rem] shrink-0" strokeWidth={1.75} />
             {t(CATEGORY[milestone.category], lang)}
           </p>
           <h2
@@ -833,12 +784,12 @@ function SkillsSection({ reduceMotion, lang }: { reduceMotion: boolean; lang: La
         <div className="mt-16 grid gap-16 md:mt-24 md:grid-cols-2 md:gap-24">
           <SkillColumn
             heading={siteField("about", "creative", lang).text}
-            skills={skills.filter(skill => skill.group === "creative")}
+            skills={skills.filter((skill) => skill.group === "creative")}
             lang={lang}
           />
           <SkillColumn
             heading={siteField("about", "software", lang).text}
-            skills={skills.filter(skill => skill.group === "software")}
+            skills={skills.filter((skill) => skill.group === "software")}
             lang={lang}
           />
         </div>
@@ -853,25 +804,42 @@ function SkillColumn({ heading, skills, lang }: { heading: string; skills: Skill
   if (!skills.length) return null;
   return (
     <div className={isFa ? "font-farsi" : "font-display"}>
-      <h3 className={`text-xs font-medium text-foreground/60 ${isFa ? "" : "uppercase tracking-[0.3em]"}`}>{heading}</h3>
+      <h3
+        className={`text-xs font-medium text-foreground/60 ${isFa ? "" : "uppercase tracking-[0.3em]"}`}
+      >
+        {heading}
+      </h3>
       <ul className="mt-8 space-y-9">
-        {skills.map(skill => {
+        {skills.map((skill) => {
           const name = t(skill.name, lang);
           const position = `${(skill.rating - 1) * 25}%`;
           return (
             <li key={skill.id}>
-              <p className="text-lg font-medium tracking-tight text-foreground md:text-xl">{name}</p>
-              <div role="meter" aria-label={name} aria-valuemin={1} aria-valuemax={5} aria-valuenow={skill.rating}
-                aria-valuetext={isFa ? `${number.format(skill.rating)} از ۵` : `${skill.rating} out of 5`}
-                className="mx-3 mt-3 text-xs">
+              <p className="text-lg font-medium tracking-tight text-foreground md:text-xl">
+                {name}
+              </p>
+              <div
+                role="meter"
+                aria-label={name}
+                aria-valuemin={1}
+                aria-valuemax={5}
+                aria-valuenow={skill.rating}
+                aria-valuetext={
+                  isFa ? `${number.format(skill.rating)} از ۵` : `${skill.rating} out of 5`
+                }
+                className="mx-3 mt-3 text-xs"
+              >
                 <div aria-hidden="true" className="flex justify-between text-foreground/65">
                   <span>{isFa ? "مبتدی" : "Beginner"}</span>
                   <span>{isFa ? "متخصص" : "Expert"}</span>
                 </div>
                 <div aria-hidden="true" className="relative mt-2 h-6">
                   <span className="absolute inset-x-0 top-3 h-px bg-foreground/20" />
-                  <span className="absolute start-0 top-3 h-px bg-secondary" style={{ width: position }} />
-                  {[1, 2, 3, 4, 5].map(tick => (
+                  <span
+                    className="absolute start-0 top-3 h-px bg-secondary"
+                    style={{ width: position }}
+                  />
+                  {[1, 2, 3, 4, 5].map((tick) => (
                     <span
                       key={tick}
                       style={{ insetInlineStart: `${(tick - 1) * 25}%` }}

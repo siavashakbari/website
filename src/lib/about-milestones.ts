@@ -1,7 +1,7 @@
 import type { Localized, SiteField } from "./site-content";
 
 export const categories = ["Job", "Freelance", "Education"] as const;
-export type CategoryKey = typeof categories[number];
+export type CategoryKey = (typeof categories)[number];
 export type Milestone = {
   id: string;
   year: string;
@@ -199,10 +199,12 @@ export function sortMilestones(entries: Milestone[]) {
 
 export function aboutMilestones(about?: { milestones?: Milestone[]; fields: SiteField[] }) {
   if (about?.milestones) return sortMilestones(about.milestones);
-  const overrides = new Map(about?.fields.map(field => [field.id, field.value]));
-  return legacy.map(entry => {
-    const stem = `${entry.year}-${entry.category}-${entry.title.en}`.toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const overrides = new Map(about?.fields.map((field) => [field.id, field.value]));
+  return legacy.map((entry) => {
+    const stem = `${entry.year}-${entry.category}-${entry.title.en}`
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
     const id = `milestone.${stem}`;
     const milestone: Milestone = { ...entry, id };
     for (const key of ["title", "description", "period", "role"] as const) {
@@ -216,16 +218,31 @@ export function aboutMilestones(about?: { milestones?: Milestone[]; fields: Site
 export function validateMilestones(entries: Milestone[]) {
   if (!Array.isArray(entries)) throw new Error("Invalid timeline.");
   const ids = new Set<string>();
-  const translated = (v: Localized | undefined) => v && typeof v.en === "string" && typeof v.fa === "string";
+  const translated = (v: Localized | undefined) =>
+    v && typeof v.en === "string" && typeof v.fa === "string";
   for (const m of entries) {
-    if (!m || typeof m.id !== "string" || !m.id || ids.has(m.id) ||
-        typeof m.year !== "string" || !/^\d{4}(?:[–-]\d{4})?$/.test(m.year) ||
-        (m.year.length > 4 && m.year.slice(5) < m.year.slice(0, 4)) ||
-        !categories.includes(m.category) || !Number.isFinite(m.lengthYears) || m.lengthYears < 0 ||
-        !translated(m.title) || !(m.title.en.trim() || m.title.fa.trim()) || !translated(m.description) ||
-        (m.period !== undefined && !translated(m.period)) || (m.role !== undefined && !translated(m.role)) ||
-        (m.gallery !== undefined && !["NOZAD_JOB", "CARPET_LOVERS", "ZEEE_PRODUCTS"].includes(m.gallery)))
-      throw new Error("Each timeline milestone needs a unique ID, a title and a valid year or year range.");
+    if (
+      !m ||
+      typeof m.id !== "string" ||
+      !m.id ||
+      ids.has(m.id) ||
+      typeof m.year !== "string" ||
+      !/^\d{4}(?:[–-]\d{4})?$/.test(m.year) ||
+      (m.year.length > 4 && m.year.slice(5) < m.year.slice(0, 4)) ||
+      !categories.includes(m.category) ||
+      !Number.isFinite(m.lengthYears) ||
+      m.lengthYears < 0 ||
+      !translated(m.title) ||
+      !(m.title.en.trim() || m.title.fa.trim()) ||
+      !translated(m.description) ||
+      (m.period !== undefined && !translated(m.period)) ||
+      (m.role !== undefined && !translated(m.role)) ||
+      (m.gallery !== undefined &&
+        !["NOZAD_JOB", "CARPET_LOVERS", "ZEEE_PRODUCTS"].includes(m.gallery))
+    )
+      throw new Error(
+        "Each timeline milestone needs a unique ID, a title and a valid year or year range.",
+      );
     ids.add(m.id);
   }
 }

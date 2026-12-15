@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { motion } from "motion/react";
 import {
   ArrowRight,
@@ -299,276 +299,279 @@ export function BrandDiscoveryPage() {
   // Generate PDF:
   // isAdmin = false -> User PDF (Hides feelings/vibes, only mentions brand names)
   // isAdmin = true -> Admin PDF (Sent to Telegram, reveals feelings and strategic rationale)
-  const generatePdf = async (isAdmin: boolean): Promise<{ doc: jsPDF; base64: string }> => {
-    const doc = new jsPDF({
-      orientation: "portrait",
-      unit: "mm",
-      format: "a4",
-    });
+  const generatePdf = useCallback(
+    async (isAdmin: boolean): Promise<{ doc: jsPDF; base64: string }> => {
+      const doc = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
 
-    // Register Peyda font into jsPDF VFS for genuine Farsi/Persian support
-    try {
-      doc.addFileToVFS("Peyda-Regular.ttf", PEYDA_BASE64);
-      doc.addFont("Peyda-Regular.ttf", "Peyda", "normal");
-      doc.setLanguage("fa");
-    } catch (fontErr) {
-      console.error("Could not register Peyda font in jsPDF", fontErr);
-    }
-
-    const primaryColor = [15, 15, 15]; // #0F0F0F
-
-    // Header bar (Height 42mm)
-    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.rect(0, 0, 210, 42, "F");
-
-    // White Logo spanning full width (180mm width with 15mm margins, strictly proportional ~9.85:1 -> height 18.28mm)
-    try {
-      const whiteLogo = await renderWhiteLogoDataUrl();
-      if (whiteLogo) {
-        doc.addImage(whiteLogo, "PNG", 15, 7, 180, 18.28);
+      // Register Peyda font into jsPDF VFS for genuine Farsi/Persian support
+      try {
+        doc.addFileToVFS("Peyda-Regular.ttf", PEYDA_BASE64);
+        doc.addFont("Peyda-Regular.ttf", "Peyda", "normal");
+        doc.setLanguage("fa");
+      } catch (fontErr) {
+        console.error("Could not register Peyda font in jsPDF", fontErr);
       }
-    } catch (logoErr) {
-      console.error("Could not render logo for PDF", logoErr);
-    }
 
-    // Under it: VISUAL IDENTITY FORM (all caps)
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
-    doc.text("VISUAL IDENTITY FORM", 15, 30);
+      const primaryColor = [15, 15, 15]; // #0F0F0F
 
-    // Under it: Siavash Akbari
-    doc.setFontSize(8.5);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(200, 200, 200);
-    doc.text(isAdmin ? "Siavash Akbari — Studio Internal Brief" : "Siavash Akbari", 15, 36);
+      // Header bar (Height 42mm)
+      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.rect(0, 0, 210, 42, "F");
 
-    let currentY = 52;
-
-    const addSectionTitle = (title: string) => {
-      if (currentY > 260) {
-        doc.addPage();
-        currentY = 20;
+      // White Logo spanning full width (180mm width with 15mm margins, strictly proportional ~9.85:1 -> height 18.28mm)
+      try {
+        const whiteLogo = await renderWhiteLogoDataUrl();
+        if (whiteLogo) {
+          doc.addImage(whiteLogo, "PNG", 15, 7, 180, 18.28);
+        }
+      } catch (logoErr) {
+        console.error("Could not render logo for PDF", logoErr);
       }
-      doc.setFillColor(242, 242, 242);
-      doc.rect(15, currentY - 4, 180, 7, "F");
+
+      // Under it: VISUAL IDENTITY FORM (all caps)
+      doc.setTextColor(255, 255, 255);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.setTextColor(15, 15, 15);
-      doc.text(title, 18, currentY + 1);
-      currentY += 9;
-    };
+      doc.setFontSize(13);
+      doc.text("VISUAL IDENTITY FORM", 15, 30);
 
-    const addField = (label: string, value: string) => {
-      if (!value) return;
-      if (currentY > 265) {
-        doc.addPage();
-        currentY = 20;
-      }
-
-      // Print English Label on the left
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(9);
-      doc.setTextColor(50, 50, 50);
-      doc.text(`${label}:`, 18, currentY);
-
-      // Print Value: use Peyda font and processArabic if Farsi/Arabic characters are detected
-      const isPersian = hasRTL(value);
-      if (isPersian) {
-        doc.setFont("Peyda", "normal");
-        doc.setFontSize(9);
-        doc.setTextColor(60, 60, 60);
-
-        try {
-          const shaped = doc.processArabic(value);
-          const lines = doc.splitTextToSize(shaped, 125);
-          for (let i = 0; i < lines.length; i++) {
-            doc.text(lines[i], 195, currentY + i * 4.8, { align: "right" });
-          }
-          currentY += Math.max(lines.length * 4.8, 6);
-        } catch {
-          doc.text(value, 195, currentY, { align: "right" });
-          currentY += 6;
-        }
-      } else {
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(9);
-        doc.setTextColor(80, 80, 80);
-        const lines = doc.splitTextToSize(value, 125);
-        doc.text(lines, 68, currentY);
-        currentY += Math.max(lines.length * 4.5, 6);
-      }
-    };
-
-    // SECTION 1: QUESTIONNAIRE
-    addSectionTitle("SECTION 1: BRAND IDENTITY & BASIC INFORMATION");
-    addField("Brand Name (Persian)", formData.brandNameFa);
-    addField("Brand Name (English)", formData.brandNameEn);
-    addField("Language Priority", formData.primaryLanguage);
-    addField("Slogan / Tagline", formData.slogan);
-    addField("Field of Activity", formData.activity);
-    addField("Name History / Story", formData.nameHistory);
-    if (formData.wantMascot) {
-      addField("Mascot Requested", "Yes");
-      if (formData.mascotDescription) {
-        addField("Mascot Description", formData.mascotDescription);
-      }
-    }
-    currentY += 2;
-
-    addSectionTitle("TARGET AUDIENCE & MARKET");
-    addField("Target Audience", formData.targetAudience);
-    addField("Main Competitors", formData.competitors);
-    currentY += 2;
-
-    addSectionTitle("VISUAL STYLE & BRAND PERSONALITY");
-    addField("Brand Attributes", formData.brandAttributes);
-    addField("Preferred Forms / Shapes", formData.favoriteForms);
-    currentY += 2;
-
-    addSectionTitle("TECHNICAL REQUIREMENTS & APPLICATIONS");
-    addField("Bilingual Layout", formData.layoutPreference);
-    addField("Main Applications", formData.mainApplications);
-    addField("Scalability", formData.scalability);
-    currentY += 2;
-
-    addSectionTitle("SPECIAL PREFERENCES & FORBIDDEN ELEMENTS");
-    addField("Forbidden Elements", formData.forbiddenElements);
-    if (formData.additionalNotes) {
-      addField("Additional Notes", formData.additionalNotes);
-    }
-    currentY += 4;
-
-    // SECTION 2: MOODBOARD SELECTIONS
-    if (selectedMoodboardIndices.length > 0) {
-      if (currentY > 230) {
-        doc.addPage();
-        currentY = 20;
-      }
-      addSectionTitle(
-        `SECTION 2: MOODBOARD SELECTIONS (${selectedMoodboardIndices.length} SELECTED)`,
-      );
-      currentY += 2;
-
-      const mbWidth = 25;
-      const mbHeight = 25;
-      const mbGap = 5;
-      let mbX = 18;
-
-      for (let i = 0; i < selectedMoodboardIndices.length; i++) {
-        const itemIdx = selectedMoodboardIndices[i];
-        const item = MOODBOARD_GRID_IMAGES[itemIdx];
-        if (!item) continue;
-
-        if (mbX + mbWidth > 195) {
-          mbX = 18;
-          currentY += mbHeight + 4;
-          if (currentY > 260) {
-            doc.addPage();
-            currentY = 20;
-          }
-        }
-
-        try {
-          const b64 = await getLowQualityBase64(item.image);
-          if (b64) {
-            doc.addImage(b64, "JPEG", mbX, currentY, mbWidth, mbHeight);
-          }
-        } catch (e) {
-          console.error(e);
-        }
-        mbX += mbWidth + mbGap;
-      }
-      currentY += mbHeight + 6;
-    }
-
-    // SECTION 3: PICK ONE / PREFERRED AESTHETICS (Exactly 3 Columns)
-    if (selections.length > 0) {
-      if (currentY > 200) {
-        doc.addPage();
-        currentY = 20;
-      }
-      addSectionTitle("SECTION 3: PREFERRED AESTHETICS (COUPLED LOGO SELECTIONS)");
-      currentY += 2;
-
-      // 3 columns layout: 180mm content width / 3 cols = 54mm width each + 9mm gap
-      const colWidth = 54;
-      const colGap = 9;
-      const imgHeight = 44;
-      const cardHeight = imgHeight + 10;
-      const startX = 15;
-
-      for (let i = 0; i < selections.length; i++) {
-        const colIndex = i % 3;
-        if (colIndex === 0 && i > 0) {
-          currentY += cardHeight + 4;
-          if (currentY > 240) {
-            doc.addPage();
-            currentY = 20;
-          }
-        }
-
-        const s = selections[i];
-        const xOffset = startX + colIndex * (colWidth + colGap);
-
-        try {
-          const base64Data = await getLowQualityBase64(s.imageSrc);
-          if (base64Data) {
-            // Draw neat border frame for each aesthetic card
-            doc.setDrawColor(230, 230, 230);
-            doc.setFillColor(252, 252, 252);
-            doc.roundedRect(xOffset, currentY, colWidth, cardHeight, 2, 2, "FD");
-
-            // Embed image within card
-            doc.addImage(
-              base64Data,
-              "JPEG",
-              xOffset + 3,
-              currentY + 3,
-              colWidth - 6,
-              imgHeight - 6,
-            );
-
-            // Label text below image
-            doc.setFontSize(8);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(40, 40, 40);
-
-            const labelText = isAdmin
-              ? `Pair ${s.pairId}: ${s.chosenBrand} (${s.chosenFeeling})`
-              : `Pair ${s.pairId}: ${s.chosenBrand}`;
-
-            doc.text(labelText, xOffset + colWidth / 2, currentY + imgHeight + 5, {
-              align: "center",
-            });
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      }
-      currentY += cardHeight + 8;
-    }
-
-    // Footer on all pages
-    const pageCount = doc.getNumberOfPages();
-    for (let p = 1; p <= pageCount; p++) {
-      doc.setPage(p);
+      // Under it: Siavash Akbari
+      doc.setFontSize(8.5);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(140, 140, 140);
-      doc.text("siavashakbari.ir", 15, 288);
-    }
+      doc.setTextColor(200, 200, 200);
+      doc.text(isAdmin ? "Siavash Akbari — Studio Internal Brief" : "Siavash Akbari", 15, 36);
 
-    const pdfOutput = doc.output("arraybuffer");
-    let binary = "";
-    const bytes = new Uint8Array(pdfOutput);
-    for (let i = 0; i < bytes.byteLength; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    const base64 = btoa(binary);
+      let currentY = 52;
 
-    return { doc, base64 };
-  };
+      const addSectionTitle = (title: string) => {
+        if (currentY > 260) {
+          doc.addPage();
+          currentY = 20;
+        }
+        doc.setFillColor(242, 242, 242);
+        doc.rect(15, currentY - 4, 180, 7, "F");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.setTextColor(15, 15, 15);
+        doc.text(title, 18, currentY + 1);
+        currentY += 9;
+      };
+
+      const addField = (label: string, value: string) => {
+        if (!value) return;
+        if (currentY > 265) {
+          doc.addPage();
+          currentY = 20;
+        }
+
+        // Print English Label on the left
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(50, 50, 50);
+        doc.text(`${label}:`, 18, currentY);
+
+        // Print Value: use Peyda font and processArabic if Farsi/Arabic characters are detected
+        const isPersian = hasRTL(value);
+        if (isPersian) {
+          doc.setFont("Peyda", "normal");
+          doc.setFontSize(9);
+          doc.setTextColor(60, 60, 60);
+
+          try {
+            const shaped = doc.processArabic(value);
+            const lines = doc.splitTextToSize(shaped, 125);
+            for (let i = 0; i < lines.length; i++) {
+              doc.text(lines[i], 195, currentY + i * 4.8, { align: "right" });
+            }
+            currentY += Math.max(lines.length * 4.8, 6);
+          } catch {
+            doc.text(value, 195, currentY, { align: "right" });
+            currentY += 6;
+          }
+        } else {
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(9);
+          doc.setTextColor(80, 80, 80);
+          const lines = doc.splitTextToSize(value, 125);
+          doc.text(lines, 68, currentY);
+          currentY += Math.max(lines.length * 4.5, 6);
+        }
+      };
+
+      // SECTION 1: QUESTIONNAIRE
+      addSectionTitle("SECTION 1: BRAND IDENTITY & BASIC INFORMATION");
+      addField("Brand Name (Persian)", formData.brandNameFa);
+      addField("Brand Name (English)", formData.brandNameEn);
+      addField("Language Priority", formData.primaryLanguage);
+      addField("Slogan / Tagline", formData.slogan);
+      addField("Field of Activity", formData.activity);
+      addField("Name History / Story", formData.nameHistory);
+      if (formData.wantMascot) {
+        addField("Mascot Requested", "Yes");
+        if (formData.mascotDescription) {
+          addField("Mascot Description", formData.mascotDescription);
+        }
+      }
+      currentY += 2;
+
+      addSectionTitle("TARGET AUDIENCE & MARKET");
+      addField("Target Audience", formData.targetAudience);
+      addField("Main Competitors", formData.competitors);
+      currentY += 2;
+
+      addSectionTitle("VISUAL STYLE & BRAND PERSONALITY");
+      addField("Brand Attributes", formData.brandAttributes);
+      addField("Preferred Forms / Shapes", formData.favoriteForms);
+      currentY += 2;
+
+      addSectionTitle("TECHNICAL REQUIREMENTS & APPLICATIONS");
+      addField("Bilingual Layout", formData.layoutPreference);
+      addField("Main Applications", formData.mainApplications);
+      addField("Scalability", formData.scalability);
+      currentY += 2;
+
+      addSectionTitle("SPECIAL PREFERENCES & FORBIDDEN ELEMENTS");
+      addField("Forbidden Elements", formData.forbiddenElements);
+      if (formData.additionalNotes) {
+        addField("Additional Notes", formData.additionalNotes);
+      }
+      currentY += 4;
+
+      // SECTION 2: MOODBOARD SELECTIONS
+      if (selectedMoodboardIndices.length > 0) {
+        if (currentY > 230) {
+          doc.addPage();
+          currentY = 20;
+        }
+        addSectionTitle(
+          `SECTION 2: MOODBOARD SELECTIONS (${selectedMoodboardIndices.length} SELECTED)`,
+        );
+        currentY += 2;
+
+        const mbWidth = 25;
+        const mbHeight = 25;
+        const mbGap = 5;
+        let mbX = 18;
+
+        for (let i = 0; i < selectedMoodboardIndices.length; i++) {
+          const itemIdx = selectedMoodboardIndices[i];
+          const item = MOODBOARD_GRID_IMAGES[itemIdx];
+          if (!item) continue;
+
+          if (mbX + mbWidth > 195) {
+            mbX = 18;
+            currentY += mbHeight + 4;
+            if (currentY > 260) {
+              doc.addPage();
+              currentY = 20;
+            }
+          }
+
+          try {
+            const b64 = await getLowQualityBase64(item.image);
+            if (b64) {
+              doc.addImage(b64, "JPEG", mbX, currentY, mbWidth, mbHeight);
+            }
+          } catch (e) {
+            console.error(e);
+          }
+          mbX += mbWidth + mbGap;
+        }
+        currentY += mbHeight + 6;
+      }
+
+      // SECTION 3: PICK ONE / PREFERRED AESTHETICS (Exactly 3 Columns)
+      if (selections.length > 0) {
+        if (currentY > 200) {
+          doc.addPage();
+          currentY = 20;
+        }
+        addSectionTitle("SECTION 3: PREFERRED AESTHETICS (COUPLED LOGO SELECTIONS)");
+        currentY += 2;
+
+        // 3 columns layout: 180mm content width / 3 cols = 54mm width each + 9mm gap
+        const colWidth = 54;
+        const colGap = 9;
+        const imgHeight = 44;
+        const cardHeight = imgHeight + 10;
+        const startX = 15;
+
+        for (let i = 0; i < selections.length; i++) {
+          const colIndex = i % 3;
+          if (colIndex === 0 && i > 0) {
+            currentY += cardHeight + 4;
+            if (currentY > 240) {
+              doc.addPage();
+              currentY = 20;
+            }
+          }
+
+          const s = selections[i];
+          const xOffset = startX + colIndex * (colWidth + colGap);
+
+          try {
+            const base64Data = await getLowQualityBase64(s.imageSrc);
+            if (base64Data) {
+              // Draw neat border frame for each aesthetic card
+              doc.setDrawColor(230, 230, 230);
+              doc.setFillColor(252, 252, 252);
+              doc.roundedRect(xOffset, currentY, colWidth, cardHeight, 2, 2, "FD");
+
+              // Embed image within card
+              doc.addImage(
+                base64Data,
+                "JPEG",
+                xOffset + 3,
+                currentY + 3,
+                colWidth - 6,
+                imgHeight - 6,
+              );
+
+              // Label text below image
+              doc.setFontSize(8);
+              doc.setFont("helvetica", "bold");
+              doc.setTextColor(40, 40, 40);
+
+              const labelText = isAdmin
+                ? `Pair ${s.pairId}: ${s.chosenBrand} (${s.chosenFeeling})`
+                : `Pair ${s.pairId}: ${s.chosenBrand}`;
+
+              doc.text(labelText, xOffset + colWidth / 2, currentY + imgHeight + 5, {
+                align: "center",
+              });
+            }
+          } catch (e) {
+            console.error(e);
+          }
+        }
+        currentY += cardHeight + 8;
+      }
+
+      // Footer on all pages
+      const pageCount = doc.getNumberOfPages();
+      for (let p = 1; p <= pageCount; p++) {
+        doc.setPage(p);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(140, 140, 140);
+        doc.text("siavashakbari.ir", 15, 288);
+      }
+
+      const pdfOutput = doc.output("arraybuffer");
+      let binary = "";
+      const bytes = new Uint8Array(pdfOutput);
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      const base64 = btoa(binary);
+
+      return { doc, base64 };
+    },
+    [formData, selectedMoodboardIndices, selections],
+  );
 
   // Helper to format date string YYYY-MM-DD
   const getDateString = () => {
@@ -640,9 +643,8 @@ export function BrandDiscoveryPage() {
         setDeliveryStatus("error");
       }
     }
-
-    submitAutomatically();
-  }, [step]);
+    void submitAutomatically();
+  }, [step, formData, generatePdf, selectedMoodboardIndices, selections]);
 
   // Download User PDF with naming format: Name of brand-Date-Visual Identity Brief.pdf
   const handleDownloadPdf = async () => {
@@ -840,7 +842,10 @@ export function BrandDiscoveryPage() {
                 <div className="md:col-span-2 rounded-3xl border border-foreground/15 bg-foreground/[0.02] p-6 transition-all">
                   <div className="flex items-center justify-between">
                     <div>
-                      <span id="mascot-switch-label" className="text-sm font-semibold text-foreground">
+                      <span
+                        id="mascot-switch-label"
+                        className="text-sm font-semibold text-foreground"
+                      >
                         {isFa ? "آیا مایل به طراحی مسکات (کاراکتر برند) هستید؟" : "Want a Mascot?"}
                       </span>
                       <p className="text-xs text-muted-foreground mt-0.5">
@@ -1488,7 +1493,7 @@ export function BrandDiscoveryPage() {
                       >
                         <img
                           src={item.image}
-                          alt={(item as any).title || (item as any).label || "Moodboard"}
+                          alt={item.originalName || "Moodboard " + (idx + 1)}
                           className="h-full w-full object-cover"
                         />
                         <div className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-secondary text-secondary-foreground text-[8px] font-bold">

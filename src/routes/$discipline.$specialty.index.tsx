@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useEffect, useLayoutEffect, useState } from "react";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -32,7 +33,7 @@ import {
   HiddenPageNotice,
   type UITypeCode,
 } from "@/components/ui-types";
-import { looksLikeMediaCode, redirectToCanonicalPath } from "@/components/DedicatedPhotoView";
+import { looksLikeMediaCode, redirectToCanonicalPath } from "@/lib/dedicated-photo";
 import { NotFoundPage } from "@/components/NotFoundPage";
 import { PublishedPageLoading } from "@/components/PublishedPageLoading";
 import { pageHead } from "@/lib/seo";
@@ -105,7 +106,7 @@ function computeSpecialtyProjectCards(normDisc: string, normSpec: string): Proje
   const allVault = getVaultPages();
 
   // Enrich year/cover fallback only for active Vault Pages
-  const studioByRouteOrSlug = new Map<string, any>();
+  const studioByRouteOrSlug = new Map<string, ReturnType<typeof getStudioProjects>[number]>();
   getStudioProjects()
     .filter((p) => {
       const pDisc = normalizeDisciplineSlug(p.discipline || "");
@@ -114,7 +115,7 @@ function computeSpecialtyProjectCards(normDisc: string, normSpec: string): Proje
     })
     .forEach((p) => {
       const pSlug = normalizeProjectSlug(p.title || p.id);
-      if ((p as any).route) studioByRouteOrSlug.set(String((p as any).route).toLowerCase(), p);
+      if (p.route) studioByRouteOrSlug.set(String(p.route).toLowerCase(), p);
       if (pSlug) studioByRouteOrSlug.set(pSlug, p);
       if (p.id) studioByRouteOrSlug.set(String(p.id).toLowerCase(), p);
     });
@@ -384,14 +385,18 @@ export const Route = createFileRoute("/$discipline/$specialty/")({
       description: blurb,
       path: routePath,
       noIndex: loaderData?.initialIsHidden,
-      hasPersian: vaultPage ? Boolean(vaultPage.nameFa?.trim() || vaultPage.descriptionFa?.trim()) : true,
+      hasPersian: vaultPage
+        ? Boolean(vaultPage.nameFa?.trim() || vaultPage.descriptionFa?.trim())
+        : true,
     });
   },
   component: SpecialtyPage,
-  errorComponent: ({ error }: { error: any }) => (
+  errorComponent: ({ error }) => (
     <div className="mx-auto max-w-3xl px-6 py-32 text-center">
       <h1 className="font-display text-4xl">Something went wrong</h1>
-      <p className="mt-4 text-muted-foreground">{error?.message || String(error)}</p>
+      <p className="mt-4 text-muted-foreground">
+        {error instanceof Error ? error.message : String(error)}
+      </p>
     </div>
   ),
 });
@@ -444,7 +449,7 @@ function SpecialtyPage() {
   const [photoLookupDone, setPhotoLookupDone] = useState(false);
   const isDesktop = useIsDesktop();
 
-  const refreshSpecialtyData = () => {
+  const refreshSpecialtyData = useCallback(() => {
     if (!isContentReady()) return;
     if (loaderData.pendingPhotoRedirect && loaderData.rawPhotoCode) {
       const vm = getMediaByCode(loaderData.rawPhotoCode);
@@ -457,11 +462,11 @@ function SpecialtyPage() {
     }
     setState(computeClientSpecialtyState(loaderData));
     setContentReady(true);
-  };
+  }, [loaderData, locale]);
 
   useIsomorphicLayoutEffect(() => {
     refreshSpecialtyData();
-  }, [loaderData.canonicalRoute, loaderData.pendingPhotoRedirect, loaderData.rawPhotoCode]);
+  }, [refreshSpecialtyData]);
 
   useEffect(() => {
     const unsub1 = subscribeToStudioStore(() => refreshSpecialtyData());
@@ -470,7 +475,7 @@ function SpecialtyPage() {
       unsub1();
       unsub2();
     };
-  }, [loaderData.canonicalRoute]);
+  }, [refreshSpecialtyData]);
 
   const { data, vaultPage, isHidden, notFound: notFoundOnClient } = state;
 

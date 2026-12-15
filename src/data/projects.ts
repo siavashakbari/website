@@ -343,7 +343,8 @@ export const projects: Project[] = [
     discipline: "video",
     category: "Video",
     year: "2026",
-    description: "Motion and visual effects sequences spanning dynamic transitions and rhythmic editing.",
+    description:
+      "Motion and visual effects sequences spanning dynamic transitions and rhythmic editing.",
     image: echoPrimeVideos[0],
     aspect: "portrait",
     gallery: [...echoPrimeVideos],
@@ -370,14 +371,7 @@ export const projects: Project[] = [
       "Proposed visual identity for Shekarchian Sweets — a conceptual identity proposal for the established Esfahani confectionery (est. 1300), featuring angular Persian calligraphy, warm chocolate tones, and a brand system proposal spanning packaging, social media, and print.",
     image: shekarchian1,
     aspect: "portrait",
-    gallery: [
-      shekarchian1,
-      shekarchian2,
-      shekarchian3,
-      shekarchian4,
-      shekarchian5,
-      shekarchian6,
-    ],
+    gallery: [shekarchian1, shekarchian2, shekarchian3, shekarchian4, shekarchian5, shekarchian6],
   },
   {
     id: "dobareh",
@@ -401,15 +395,7 @@ export const projects: Project[] = [
       "Visual identity for Ahura CCTV — a surveillance systems brand with angular Persian typography and cinematic security imagery.",
     image: ahuraCctv3,
     aspect: "portrait",
-    gallery: [
-      ahuraCctv1,
-      ahuraCctv2,
-      ahuraCctv3,
-      ahuraCctv4,
-      ahuraCctv5,
-      ahuraCctv6,
-      ahuraCctv7,
-    ],
+    gallery: [ahuraCctv1, ahuraCctv2, ahuraCctv3, ahuraCctv4, ahuraCctv5, ahuraCctv6, ahuraCctv7],
   },
   {
     id: "femiq",
@@ -643,7 +629,8 @@ export const projects: Project[] = [
     discipline: "photography",
     category: "Food Photography",
     year: "2026",
-    description: "Fine dining culinary showcase, atmospheric interior lighting, and signature dish plating.",
+    description:
+      "Fine dining culinary showcase, atmospheric interior lighting, and signature dish plating.",
     image: gastronomie19,
     aspect: "portrait",
     gallery: [
@@ -698,7 +685,8 @@ export const projects: Project[] = [
     discipline: "photography",
     category: "Food Photography",
     year: "2024",
-    description: "A culinary series of plated moments \u2014 steam, glaze, and the quiet geometry of the table.",
+    description:
+      "A culinary series of plated moments \u2014 steam, glaze, and the quiet geometry of the table.",
     image: cuisine1,
     aspect: "portrait",
     gallery: [
@@ -721,7 +709,8 @@ export const projects: Project[] = [
     discipline: "photography",
     category: "Fashion Photography",
     year: "2024",
-    description: "A studio fashion story built around hand-woven textiles, sculptural silhouettes, and quiet gesture.",
+    description:
+      "A studio fashion story built around hand-woven textiles, sculptural silhouettes, and quiet gesture.",
     image: atlasi1,
     aspect: "portrait",
     gallery: [
@@ -747,13 +736,11 @@ export const projects: Project[] = [
     discipline: "photography",
     category: "Fashion Photography",
     year: "2019",
-    description: "A fashion story rooted in place \u2014 heritage textiles and the architecture of Persian light.",
+    description:
+      "A fashion story rooted in place \u2014 heritage textiles and the architecture of Persian light.",
     image: zeeen1,
     aspect: "portrait",
-    gallery: [
-      zeeen1,
-      zeeen2,
-    ],
+    gallery: [zeeen1, zeeen2],
   },
   {
     id: "sepidar",
@@ -812,14 +799,7 @@ export const projects: Project[] = [
       "A studio portrait series pairing quiet gesture with Persian calligraphy \u2014 script as halo, script as light.",
     image: calligraphy1,
     aspect: "portrait",
-    gallery: [
-      calligraphy1,
-      calligraphy2,
-      calligraphy3,
-      calligraphy4,
-      calligraphy5,
-      calligraphy6,
-    ],
+    gallery: [calligraphy1, calligraphy2, calligraphy3, calligraphy4, calligraphy5, calligraphy6],
   },
   {
     id: "photos",
@@ -827,8 +807,7 @@ export const projects: Project[] = [
     discipline: "photography",
     category: "Portrait Photography",
     year: "2024",
-    description:
-      "A quiet studio portrait series \u2014 warm light, presence, and steady gaze.",
+    description: "A quiet studio portrait series \u2014 warm light, presence, and steady gaze.",
     image: photos1,
     aspect: "portrait",
     gallery: [
@@ -862,9 +841,7 @@ export const projects: Project[] = [
     description: "A single portrait held in soft light \u2014 presence without distraction.",
     image: gaze1,
     aspect: "portrait",
-    gallery: [
-      gaze1,
-    ],
+    gallery: [gaze1],
   },
   {
     id: "objects",
@@ -872,7 +849,8 @@ export const projects: Project[] = [
     discipline: "photography",
     category: "Product Photography",
     year: "2024",
-    description: "A product photography series of crafted objects \u2014 form, material, and careful studio light.",
+    description:
+      "A product photography series of crafted objects \u2014 form, material, and careful studio light.",
     image: objects92,
     aspect: "portrait",
     gallery: [

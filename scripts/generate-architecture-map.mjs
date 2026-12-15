@@ -42,7 +42,11 @@ if (initPagesMatch) {
 
 function cleanSegment(s) {
   if (!s) return "";
-  return s.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return s
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 function slugify(text) {
@@ -67,11 +71,16 @@ function normalizeProjectSlug(project) {
   ) {
     return "signature-restaurant";
   }
-  if (base === "dodareh" || base === "dobareh-accesories" || base === "dobareh-accessories") return "dobareh";
+  if (base === "dodareh" || base === "dobareh-accesories" || base === "dobareh-accessories")
+    return "dobareh";
   if (base === "shekarchian" || base === "shekarchian-honey") return "shekarchian-sweets";
   if (base === "on-swipe") return "onswipe";
   if (base === "polarity-atelier") return "polarity";
-  if (base === "nozad-publication" || base === "nozad-publication-visual-identity" || base === "nozad-vi") {
+  if (
+    base === "nozad-publication" ||
+    base === "nozad-publication-visual-identity" ||
+    base === "nozad-vi"
+  ) {
     return "nozad-publication-visual-identity";
   }
   if (base === "goats") return "goats-coffee";

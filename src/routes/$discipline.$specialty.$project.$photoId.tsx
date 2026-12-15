@@ -1,9 +1,6 @@
+import { DedicatedPhotoView } from "@/components/DedicatedPhotoView";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  DedicatedPhotoView,
-  dedicatedPhotoHead,
-  resolveDedicatedPhotoLoader,
-} from "@/components/DedicatedPhotoView";
+import { dedicatedPhotoHead, resolveDedicatedPhotoLoader } from "@/lib/dedicated-photo";
 
 export const Route = createFileRoute("/$discipline/$specialty/$project/$photoId")({
   loader: ({ params }) =>
@@ -16,10 +13,12 @@ export const Route = createFileRoute("/$discipline/$specialty/$project/$photoId"
     })!,
   head: ({ loaderData }) => dedicatedPhotoHead(loaderData),
   component: DedicatedPhotoRouteComponent,
-  errorComponent: ({ error }: { error: any }) => (
+  errorComponent: ({ error }) => (
     <div className="mx-auto max-w-3xl px-6 py-32 text-center">
       <h1 className="font-display text-4xl">Something went wrong</h1>
-      <p className="mt-4 text-muted-foreground">{error?.message || String(error)}</p>
+      <p className="mt-4 text-muted-foreground">
+        {error instanceof Error ? error.message : String(error)}
+      </p>
     </div>
   ),
 });

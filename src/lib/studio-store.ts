@@ -1,4 +1,9 @@
-import { contentStorage, getPublishedArray, isContentReady, queueContentSave } from "./published-store";
+import {
+  contentStorage,
+  getPublishedArray,
+  isContentReady,
+  queueContentSave,
+} from "./published-store";
 import type { StudioProjectItem, StudioBlogItem } from "@/types/admin";
 export type { StudioProjectItem, StudioBlogItem };
 import { BLOG_POSTS } from "@/data/blog-posts";
@@ -190,7 +195,7 @@ export function getCanonicalProjectSlug(item: { id: string; title?: string }): s
 
 export function isProjectDeleted(
   item: { id: string; title?: string },
-  deletedSet: Set<string>
+  deletedSet: Set<string>,
 ): boolean {
   if (!deletedSet || deletedSet.size === 0) return false;
   const canonical = getCanonicalProjectSlug(item);
@@ -208,8 +213,8 @@ export function isProjectDeleted(
 export function getStudioProjects(): StudioProjectItem[] {
   if (isContentReady()) {
     const deleted = getDeletedProjectIds();
-    return getPublishedArray<StudioProjectItem>(STORAGE_PROJECTS_KEY).filter((item) =>
-      item?.id && !isProjectDeleted(item, deleted),
+    return getPublishedArray<StudioProjectItem>(STORAGE_PROJECTS_KEY).filter(
+      (item) => item?.id && !isProjectDeleted(item, deleted),
     );
   }
   const deletedSet = getDeletedProjectIds();
@@ -251,11 +256,29 @@ export function getStudioProjects(): StudioProjectItem[] {
           } else if (canonicalSlug === "echo-prime") {
             cleanItem = { ...cleanItem, id: "echo-prime", title: "Echo Prime" };
           } else if (canonicalSlug === "meatlab") {
-            cleanItem = { ...cleanItem, id: "meatlab", title: "Meatlab", discipline: "graphic-design", category: "visual-identity" };
+            cleanItem = {
+              ...cleanItem,
+              id: "meatlab",
+              title: "Meatlab",
+              discipline: "graphic-design",
+              category: "visual-identity",
+            };
           } else if (canonicalSlug === "signature-restaurant") {
-            cleanItem = { ...cleanItem, id: "signature-restaurant", title: "Signature Restaurant", discipline: "photography", category: "food-photography" };
+            cleanItem = {
+              ...cleanItem,
+              id: "signature-restaurant",
+              title: "Signature Restaurant",
+              discipline: "photography",
+              category: "food-photography",
+            };
           } else if (canonicalSlug === "zen-studio") {
-            cleanItem = { ...cleanItem, id: "zen-studio", title: "Zen Studio Products", discipline: "graphic-design", category: "visual-identity" };
+            cleanItem = {
+              ...cleanItem,
+              id: "zen-studio",
+              title: "Zen Studio Products",
+              discipline: "graphic-design",
+              category: "visual-identity",
+            };
           }
 
           if (canonicalMap.has(canonicalSlug)) {
@@ -264,14 +287,14 @@ export function getStudioProjects(): StudioProjectItem[] {
               existing.images && existing.images.length > 0
                 ? existing.images
                 : existing.coverImage
-                ? [{ id: "c-1", url: existing.coverImage }]
-                : [];
+                  ? [{ id: "c-1", url: existing.coverImage }]
+                  : [];
             const newImgs =
               cleanItem.images && cleanItem.images.length > 0
                 ? cleanItem.images
                 : cleanItem.coverImage
-                ? [{ id: "c-2", url: cleanItem.coverImage }]
-                : [];
+                  ? [{ id: "c-2", url: cleanItem.coverImage }]
+                  : [];
             const betterImages =
               newImgs.length >= existingImgs.length ? cleanItem.images : existing.images;
             const betterCover = cleanItem.coverImage || existing.coverImage;
@@ -301,7 +324,7 @@ export function getStudioProjects(): StudioProjectItem[] {
 
     if (canonicalMap.has(canonicalSlug)) {
       const custom = canonicalMap.get(canonicalSlug)!;
-      const customImagesModified = Boolean((custom as any).imagesModifiedByUser);
+      const customImagesModified = Boolean(custom.imagesModifiedByUser);
       const hasCustomImages = customImagesModified && custom.images && custom.images.length > 0;
 
       // Protect default project coverImage against expired blob URLs, stale hashes, or cross-project corruption
@@ -310,11 +333,7 @@ export function getStudioProjects(): StudioProjectItem[] {
         const resolvedCustomCover = resolveInventoryImage(custom.coverImage);
         const cLower = resolvedCustomCover.toLowerCase();
         const dId = def.id.toLowerCase();
-        if (
-          (custom as any).coverImageModifiedByUser ||
-          cLower.includes(dId) ||
-          cLower.startsWith("data:")
-        ) {
+        if (custom.coverImageModifiedByUser || cLower.includes(dId) || cLower.startsWith("data:")) {
           finalCover = resolvedCustomCover;
         }
       }
@@ -442,7 +461,7 @@ import {
 export function extractAssetFilename(imgSrc?: string): string {
   if (!imgSrc) return "";
   const clean = imgSrc.split("?")[0].split("#")[0].trim();
-  let basename = clean.replace(/^.*[\\\/]/, "").toLowerCase();
+  let basename = clean.replace(/^.*[\\/]/, "").toLowerCase();
   basename = basename.replace(/[-_]thumb\./i, ".");
   // Vite 8-character build hash right before file extension
   basename = basename.replace(/[-_][a-zA-Z0-9]{8}(\.[a-z0-9]+)$/i, "$1");
@@ -516,13 +535,19 @@ export function getCustomPhotoMetadata(): Record<string, Partial<PhotoInventoryI
  */
 function inferItemSpecialty(item: PhotoInventoryItem): string {
   if (item.specialtySlug) return taxNormSpec(item.specialtySlug);
-  const combined = `${item.disciplineSlug} ${item.discipline} ${item.subdiscipline} ${item.project}`.toLowerCase();
+  const combined =
+    `${item.disciplineSlug} ${item.discipline} ${item.subdiscipline} ${item.project}`.toLowerCase();
   if (combined.includes("fashion")) return "fashion-photography";
   if (combined.includes("food")) return "food-photography";
   if (combined.includes("portrait")) return "portrait-photography";
   if (combined.includes("product design") || combined.includes("product-design")) return "products";
   if (combined.includes("product") || combined.includes("object")) return "product-photography";
-  if (combined.includes("visual identity") || combined.includes("brand") || combined.includes("identity")) return "visual-identity";
+  if (
+    combined.includes("visual identity") ||
+    combined.includes("brand") ||
+    combined.includes("identity")
+  )
+    return "visual-identity";
   if (combined.includes("book cover") || combined.includes("book")) return "book-covers";
   if (combined.includes("poster")) return "posters";
   if (combined.includes("video") || combined.includes("motion")) return "videos";
@@ -555,7 +580,8 @@ export function getMergedPhotoInventory(): PhotoInventoryItem[] {
     else if (projSlug === "onswipe") projName = "OnSwipe";
     else if (projSlug === "polarity") projName = "Polarity";
     else if (projSlug === "goats-coffee") projName = "Goats Coffee";
-    else if (projSlug === "nozad-publication-visual-identity") projName = "Nozad Publication Visual Identity";
+    else if (projSlug === "nozad-publication-visual-identity")
+      projName = "Nozad Publication Visual Identity";
     else if (projSlug === "nozad-publications") projName = "Nozad Publications";
     else if (projSlug === "echo-prime") projName = "Echo Prime";
     else if (projSlug === "signature-restaurant") projName = "Signature Restaurant";
@@ -567,8 +593,7 @@ export function getMergedPhotoInventory(): PhotoInventoryItem[] {
     const seq = projectSequenceMap[projSlug];
 
     const matchNum =
-      item.imgSrc?.match(/[-_](\d+)(?:-thumb)?\.[a-z0-9]+$/i) ||
-      item.code?.match(/[-_](\d+)$/);
+      item.imgSrc?.match(/[-_](\d+)(?:-thumb)?\.[a-z0-9]+$/i) || item.code?.match(/[-_](\d+)$/);
     const numInt = matchNum ? parseInt(matchNum[1], 10) : seq;
 
     const standardCode =
@@ -578,7 +603,9 @@ export function getMergedPhotoInventory(): PhotoInventoryItem[] {
         : generate4PartPhotoCode(discSlug, specSlug, projName, numInt));
 
     const urlProjSlug =
-      discSlug === "graphic-design" && specSlug === "posters" && (projSlug === "posters" || !projSlug)
+      discSlug === "graphic-design" &&
+      specSlug === "posters" &&
+      (projSlug === "posters" || !projSlug)
         ? ""
         : projSlug;
     const canonicalPath = buildPhotoUrl(discSlug, specSlug, urlProjSlug, standardCode);
@@ -594,7 +621,7 @@ export function getMergedPhotoInventory(): PhotoInventoryItem[] {
       specialtySlug: specSlug,
       projectSlug: projSlug,
       canonicalPath,
-      uniqueCode: item.uniqueCode || (item as any).uniqueCode || String(1001 + idx),
+      uniqueCode: item.uniqueCode || String(1001 + idx),
     };
 
     const key = getPhotoDedupeKey(mergedItem);
@@ -604,9 +631,13 @@ export function getMergedPhotoInventory(): PhotoInventoryItem[] {
   // 2. Process custom photos: if same image exists, OVERWRITE/MERGE fields without duplicating!
   customPhotos.forEach((item, idx) => {
     const custom = customMetadataMap[item.code] || customMetadataMap[item.standardCode || ""];
-    const discSlug = custom?.disciplineSlug || taxNormDisc(item.disciplineSlug || item.discipline || "photography");
-    const specSlug = custom?.specialtySlug || taxNormSpec(item.specialtySlug || item.subdiscipline || "fashion");
-    const projSlug = custom?.projectSlug || taxNormProj(custom?.project || item.project || "custom-project");
+    const discSlug =
+      custom?.disciplineSlug ||
+      taxNormDisc(item.disciplineSlug || item.discipline || "photography");
+    const specSlug =
+      custom?.specialtySlug || taxNormSpec(item.specialtySlug || item.subdiscipline || "fashion");
+    const projSlug =
+      custom?.projectSlug || taxNormProj(custom?.project || item.project || "custom-project");
 
     let projName = custom?.project || item.project || "custom-project";
     if (projSlug === "gastronomie") projName = "Gastronomie";
@@ -615,7 +646,8 @@ export function getMergedPhotoInventory(): PhotoInventoryItem[] {
     else if (projSlug === "onswipe") projName = "OnSwipe";
     else if (projSlug === "polarity") projName = "Polarity";
     else if (projSlug === "goats-coffee") projName = "Goats Coffee";
-    else if (projSlug === "nozad-publication-visual-identity") projName = "Nozad Publication Visual Identity";
+    else if (projSlug === "nozad-publication-visual-identity")
+      projName = "Nozad Publication Visual Identity";
     else if (projSlug === "nozad-publications") projName = "Nozad Publications";
     else if (projSlug === "echo-prime") projName = "Echo Prime";
     else if (projSlug === "signature-restaurant") projName = "Signature Restaurant";
@@ -650,8 +682,10 @@ export function getMergedPhotoInventory(): PhotoInventoryItem[] {
     } else {
       for (const [existingKey, existingItem] of resultMap.entries()) {
         if (
-          (existingItem.standardCode && existingItem.standardCode.toUpperCase() === standardCode.toUpperCase()) ||
-          (existingItem.code && existingItem.code.toUpperCase() === mergedItem.code.toUpperCase()) ||
+          (existingItem.standardCode &&
+            existingItem.standardCode.toUpperCase() === standardCode.toUpperCase()) ||
+          (existingItem.code &&
+            existingItem.code.toUpperCase() === mergedItem.code.toUpperCase()) ||
           (item.code && existingItem.code.toUpperCase() === item.code.toUpperCase()) ||
           (taxNormProj(existingItem.projectSlug || existingItem.project) === projSlug &&
             existingItem.imgSrc &&
@@ -690,7 +724,11 @@ export function getPhotoItemBySlugOrCode(
 
   // Alias for duplicate Atlasi 16 -> Atlasi 09
   if (q === "phot-fash-atla-0016" || q === "sa-fash-atl-15" || q === "fashion-atlasi-16") {
-    const atla9 = all.find((i) => i.code.toUpperCase() === "PHOT-FASH-ATLA-0009" || (i.imgSrc && i.imgSrc.includes("fashion-atlasi-09")));
+    const atla9 = all.find(
+      (i) =>
+        i.code.toUpperCase() === "PHOT-FASH-ATLA-0009" ||
+        (i.imgSrc && i.imgSrc.includes("fashion-atlasi-09")),
+    );
     if (atla9) return atla9;
   }
 
@@ -722,8 +760,10 @@ export function getPhotoItemBySlugOrCode(
 
   // 3. Match on explicit or computed seoSlug
   const bySlug = all.find((i) => {
-    if (disciplineSlug && taxNormDisc(i.disciplineSlug) !== taxNormDisc(disciplineSlug)) return false;
-    if (specialtySlug && taxNormSpec(i.specialtySlug || "") !== taxNormSpec(specialtySlug)) return false;
+    if (disciplineSlug && taxNormDisc(i.disciplineSlug) !== taxNormDisc(disciplineSlug))
+      return false;
+    if (specialtySlug && taxNormSpec(i.specialtySlug || "") !== taxNormSpec(specialtySlug))
+      return false;
     if (i.seoSlug && i.seoSlug.toLowerCase() === q) return true;
     const computed = computeItemSeoSlug(i);
     return computed.toLowerCase() === q;
@@ -733,7 +773,12 @@ export function getPhotoItemBySlugOrCode(
   // 4. Match on filename stem (e.g. "fashion-sepidar-01")
   const cleanQ = q.replace(/[-_][a-z0-9]{8,10}$/, "");
   const byStem = all.find((i) => {
-    const stem = i.imgSrc?.split("/").pop()?.replace(/\.[^.]+$/, "").toLowerCase() || "";
+    const stem =
+      i.imgSrc
+        ?.split("/")
+        .pop()
+        ?.replace(/\.[^.]+$/, "")
+        .toLowerCase() || "";
     return stem === q || stem === cleanQ;
   });
   if (byStem) return byStem;

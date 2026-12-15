@@ -21,7 +21,11 @@ function slugify(text) {
 
 function cleanSegment(s) {
   if (!s) return "";
-  return s.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return s
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 function normalizeProjectSlug(project) {
@@ -36,11 +40,16 @@ function normalizeProjectSlug(project) {
   ) {
     return "signature-restaurant";
   }
-  if (base === "dodareh" || base === "dobareh-accesories" || base === "dobareh-accessories") return "dobareh";
+  if (base === "dodareh" || base === "dobareh-accesories" || base === "dobareh-accessories")
+    return "dobareh";
   if (base === "shekarchian" || base === "shekarchian-honey") return "shekarchian-sweets";
   if (base === "on-swipe") return "onswipe";
   if (base === "polarity-atelier") return "polarity";
-  if (base === "nozad-publication" || base === "nozad-publication-visual-identity" || base === "nozad-vi") {
+  if (
+    base === "nozad-publication" ||
+    base === "nozad-publication-visual-identity" ||
+    base === "nozad-vi"
+  ) {
     return "nozad-publication-visual-identity";
   }
   if (base === "goats") return "goats-coffee";
@@ -59,7 +68,12 @@ function resolveMedia(item, idx) {
     field = "video";
     category = "";
     if (!project) project = "echo-prime";
-  } else if (discNorm.includes("graphic") || discNorm.includes("identity") || discNorm.includes("book") || discNorm.includes("poster")) {
+  } else if (
+    discNorm.includes("graphic") ||
+    discNorm.includes("identity") ||
+    discNorm.includes("book") ||
+    discNorm.includes("poster")
+  ) {
     field = "graphic-design";
     if (discNorm.includes("book")) {
       category = "book-covers";
@@ -85,12 +99,26 @@ function resolveMedia(item, idx) {
 
   const isVideo = field === "video" || /\.(mp4|webm|mov)$/i.test(item.imgSrc || "");
   const assignedRoute = `/${[field, category, project].filter(Boolean).join("/")}`;
-  const dynamicCode = [uniqueCode, cleanSegment(field), cleanSegment(category), cleanSegment(project)]
+  const dynamicCode = [
+    uniqueCode,
+    cleanSegment(field),
+    cleanSegment(category),
+    cleanSegment(project),
+  ]
     .filter(Boolean)
     .join("-");
   const liveDetailPath = isVideo ? assignedRoute : `${assignedRoute}/${dynamicCode}`;
 
-  return { uniqueCode, field, category, project, assignedRoute, dynamicCode, liveDetailPath, isVideo };
+  return {
+    uniqueCode,
+    field,
+    category,
+    project,
+    assignedRoute,
+    dynamicCode,
+    liveDetailPath,
+    isVideo,
+  };
 }
 
 function parseTestRoutes() {
@@ -101,8 +129,12 @@ function parseTestRoutes() {
   const inventory = JSON.parse(invContent.slice(startIdx + startMarker.length, endMatch.index + 1));
 
   const vsContent = fs.readFileSync(path.join(root, "src/lib/vault-store.ts"), "utf8");
-  const initPagesBlock = vsContent.match(/export function getInitialScannedPages\(\): VaultPageItem\[\] \{([\s\S]*?)return pages;/)[1];
-  const vaultPages = [...initPagesBlock.matchAll(/route:\s*["'](\/[^"']+)["'],\s*name:\s*["']([^"']+)["']/g)].map((m) => ({
+  const initPagesBlock = vsContent.match(
+    /export function getInitialScannedPages\(\): VaultPageItem\[\] \{([\s\S]*?)return pages;/,
+  )[1];
+  const vaultPages = [
+    ...initPagesBlock.matchAll(/route:\s*["'](\/[^"']+)["'],\s*name:\s*["']([^"']+)["']/g),
+  ].map((m) => ({
     route: m[1],
     name: m[2],
   }));
@@ -181,11 +213,15 @@ async function main() {
     }
     const port = await getFreePort();
     baseUrl = `http://127.0.0.1:${port}`;
-    serverProc = spawn(process.execPath, [viteBin, "preview", "--port", String(port), "--host", "127.0.0.1", "--strictPort"], {
-      cwd: root,
-      env: { ...process.env },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    serverProc = spawn(
+      process.execPath,
+      [viteBin, "preview", "--port", String(port), "--host", "127.0.0.1", "--strictPort"],
+      {
+        cwd: root,
+        env: { ...process.env },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
     await waitForServer(baseUrl);
   }
 
@@ -193,17 +229,32 @@ async function main() {
     const { vaultPages, media } = parseTestRoutes();
     const failures = [];
 
-    const staticRoutes = ["/", "/about", "/contact", "/blog", "/brand-discovery", "/sitemap.xml", "/vault/pages", "/vault/media"];
+    const staticRoutes = [
+      "/",
+      "/about",
+      "/contact",
+      "/blog",
+      "/brand-discovery",
+      "/sitemap.xml",
+      "/vault/pages",
+      "/vault/media",
+    ];
     const uniqueMediaDetailRoutes = Array.from(new Set(media.map((m) => m.liveDetailPath)));
-    const all200Targets = Array.from(new Set([...staticRoutes, ...vaultPages.map((p) => p.route), ...uniqueMediaDetailRoutes]));
+    const all200Targets = Array.from(
+      new Set([...staticRoutes, ...vaultPages.map((p) => p.route), ...uniqueMediaDetailRoutes]),
+    );
 
     console.log(`=== LIVE SSR ROUTE VERIFICATION (${baseUrl}) ===`);
-    console.log(`Testing ${all200Targets.length} canonical routes (${vaultPages.length} Vault Pages, ${uniqueMediaDetailRoutes.length} Media Live routes, ${staticRoutes.length} Core routes)...`);
+    console.log(
+      `Testing ${all200Targets.length} canonical routes (${vaultPages.length} Vault Pages, ${uniqueMediaDetailRoutes.length} Media Live routes, ${staticRoutes.length} Core routes)...`,
+    );
 
     await runBatch(all200Targets, 16, async (routePath) => {
       const res = await fetchWithTimeout(`${baseUrl}${routePath}`);
       if (res.status !== 200) {
-        failures.push(`Expected HTTP 200 for ${routePath}, got ${res.status} (final: ${res.finalUrl})`);
+        failures.push(
+          `Expected HTTP 200 for ${routePath}, got ${res.status} (final: ${res.finalUrl})`,
+        );
         return;
       }
       if (routePath === "/sitemap.xml") {
@@ -292,19 +343,23 @@ async function main() {
       },
       {
         from: "/photography/1001",
-        expectedEnd: "/photography/fashion-photography/atlasi/1001-PHOTOGRAPHY-FASHION-PHOTOGRAPHY-ATLASI",
+        expectedEnd:
+          "/photography/fashion-photography/atlasi/1001-PHOTOGRAPHY-FASHION-PHOTOGRAPHY-ATLASI",
       },
       {
         from: "/photography/fashion-photography/sepidar/PHOT-FASH-SEPI-0001",
-        expectedEnd: "/photography/fashion-photography/sepidar/1015-PHOTOGRAPHY-FASHION-PHOTOGRAPHY-SEPIDAR",
+        expectedEnd:
+          "/photography/fashion-photography/sepidar/1015-PHOTOGRAPHY-FASHION-PHOTOGRAPHY-SEPIDAR",
       },
       {
         from: "/graphic-design/visual-identity/shekarchian-sweets/SA-VI-SHEK-01",
-        expectedEnd: "/graphic-design/visual-identity/shekarchian-sweets/1211-GRAPHIC-DESIGN-VISUAL-IDENTITY-SHEKARCHIAN-SWEETS",
+        expectedEnd:
+          "/graphic-design/visual-identity/shekarchian-sweets/1211-GRAPHIC-DESIGN-VISUAL-IDENTITY-SHEKARCHIAN-SWEETS",
       },
       {
         from: "/1211",
-        expectedEnd: "/graphic-design/visual-identity/shekarchian-sweets/1211-GRAPHIC-DESIGN-VISUAL-IDENTITY-SHEKARCHIAN-SWEETS",
+        expectedEnd:
+          "/graphic-design/visual-identity/shekarchian-sweets/1211-GRAPHIC-DESIGN-VISUAL-IDENTITY-SHEKARCHIAN-SWEETS",
       },
       {
         from: "/1306",
@@ -316,7 +371,8 @@ async function main() {
       },
       {
         from: "/1317",
-        expectedEnd: "/graphic-design/visual-identity/meatlab/1317-GRAPHIC-DESIGN-VISUAL-IDENTITY-MEATLAB",
+        expectedEnd:
+          "/graphic-design/visual-identity/meatlab/1317-GRAPHIC-DESIGN-VISUAL-IDENTITY-MEATLAB",
       },
     ];
 
@@ -324,12 +380,16 @@ async function main() {
       const res = await fetchWithTimeout(`${baseUrl}${rc.from}`);
       const finalPathname = new URL(res.finalUrl).pathname.replace(/\/+$/, "") || "/";
       if (res.status !== 200 || finalPathname !== rc.expectedEnd) {
-        failures.push(`Redirect ${rc.from} -> expected HTTP 200 at ${rc.expectedEnd}, got ${res.status} at ${finalPathname}`);
+        failures.push(
+          `Redirect ${rc.from} -> expected HTTP 200 at ${rc.expectedEnd}, got ${res.status} at ${finalPathname}`,
+        );
       }
     }
 
     if (failures.length === 0) {
-      console.log(`✓ PASSED ALL ${all200Targets.length} CANONICAL ROUTES, ${contentChecks.length} SSR REGRESSION CHECKS, AND ${redirectChecks.length} REDIRECTS WITH ZERO ERRORS!`);
+      console.log(
+        `✓ PASSED ALL ${all200Targets.length} CANONICAL ROUTES, ${contentChecks.length} SSR REGRESSION CHECKS, AND ${redirectChecks.length} REDIRECTS WITH ZERO ERRORS!`,
+      );
     } else {
       console.error(`\n❌ ${failures.length} FAILURES:`);
       failures.forEach((f) => console.error(`  - ${f}`));

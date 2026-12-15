@@ -29,7 +29,11 @@ export function DisciplinesMarquee() {
         key: d.path || d.slug,
         href: d.path,
         label: localizedText(vp?.name || d.label, vp?.nameFa || d.labelFa, locale).text,
-        image: coverTileImage((vp?.coverPhoto ? resolveInventoryImage(vp.coverPhoto) || vp.coverPhoto : "") || d.image || ""),
+        image: coverTileImage(
+          (vp?.coverPhoto ? resolveInventoryImage(vp.coverPhoto) || vp.coverPhoto : "") ||
+            d.image ||
+            "",
+        ),
       };
     });
 
@@ -37,13 +41,21 @@ export function DisciplinesMarquee() {
     const existingHrefs = new Set(tiles.map((t) => t.href.toLowerCase()));
     const builtInFolders = new Set(["/graphic-design", "/photography"]);
     pages
-      .filter((p) => !p.parentRoute && !p.isHidden && !existingHrefs.has(p.route.toLowerCase()) && !builtInFolders.has(p.route.toLowerCase()))
+      .filter(
+        (p) =>
+          !p.parentRoute &&
+          !p.isHidden &&
+          !existingHrefs.has(p.route.toLowerCase()) &&
+          !builtInFolders.has(p.route.toLowerCase()),
+      )
       .forEach((p) => {
         tiles.push({
           key: p.route,
           href: p.route,
           label: localizedText(p.name, p.nameFa, locale).text,
-          image: coverTileImage(p.coverPhoto ? resolveInventoryImage(p.coverPhoto) || p.coverPhoto : ""),
+          image: coverTileImage(
+            p.coverPhoto ? resolveInventoryImage(p.coverPhoto) || p.coverPhoto : "",
+          ),
         });
       });
 

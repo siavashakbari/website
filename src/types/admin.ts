@@ -1,6 +1,10 @@
 import type { BlogCategory, BlogAuthor } from "@/data/blog-posts";
 
 export interface StudioProjectItem {
+  route?: string;
+  image?: string;
+  imagesModifiedByUser?: boolean;
+  coverImageModifiedByUser?: boolean;
   id: string;
   title: string;
   titleFa?: string;
@@ -35,6 +39,7 @@ export type BlogBlock =
   | { id: string; kind: "image" | "video" | "gif"; url: string; en: string; fa: string };
 
 export interface StudioBlogItem {
+  sections?: import("@/data/blog-posts").BlogSection[];
   slug: string;
   title: string;
   titleFa?: string;

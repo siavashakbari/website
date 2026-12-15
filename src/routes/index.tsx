@@ -119,12 +119,21 @@ function Index() {
                   })}
                 </div>
                 <div className="home-hero-links">
-                  {content.landing.links.map(link => {
+                  {content.landing.links.map((link) => {
                     const label = localizedText(link.label.en, link.label.fa, locale);
                     return link.href.startsWith("/") && !link.href.startsWith("//") ? (
-                      <Link key={link.id} to={link.href} className="home-hero-cta" lang={label.lang}>{label.text}</Link>
+                      <Link
+                        key={link.id}
+                        to={link.href}
+                        className="home-hero-cta"
+                        lang={label.lang}
+                      >
+                        {label.text}
+                      </Link>
                     ) : (
-                      <a key={link.id} href={link.href} className="home-hero-cta" lang={label.lang}>{label.text}</a>
+                      <a key={link.id} href={link.href} className="home-hero-cta" lang={label.lang}>
+                        {label.text}
+                      </a>
                     );
                   })}
                 </div>

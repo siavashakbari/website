@@ -18,7 +18,10 @@ export const Route = createFileRoute("/blog/")({
     const blogCollectionSchema = {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
-      name: locale === "fa" ? "وبلاگ و اخبار استودیو — سیاوش اکبری" : "Blog & Studio News — Siavash Akbari",
+      name:
+        locale === "fa"
+          ? "وبلاگ و اخبار استودیو — سیاوش اکبری"
+          : "Blog & Studio News — Siavash Akbari",
       description:
         "Essays, architectural studies, design notes, and studio news by Siavash Akbari.",
       url: `${siteUrl}${withLocale("/blog", locale)}`,
@@ -27,22 +30,32 @@ export const Route = createFileRoute("/blog/")({
         name: "Siavash Akbari",
         url: siteUrl,
       },
-      hasPart: getMergedBlogPosts().filter((post) => post.published !== false).map((post) => ({
-        "@type": "BlogPosting",
-        headline: localizedText(post.title, post.titleFa, locale).text,
-        url: `${siteUrl}${withLocale(`/blog/${post.slug}`, post.titleFa?.trim() ? locale : "en")}`,
-        datePublished: post.publishedAt,
-        author: {
-          "@type": "Person",
-          name: localizedText(post.author?.name, post.author?.nameFa, locale).text || "Siavash Akbari",
-        },
-      })),
+      hasPart: getMergedBlogPosts()
+        .filter((post) => post.published !== false)
+        .map((post) => ({
+          "@type": "BlogPosting",
+          headline: localizedText(post.title, post.titleFa, locale).text,
+          url: `${siteUrl}${withLocale(`/blog/${post.slug}`, post.titleFa?.trim() ? locale : "en")}`,
+          datePublished: post.publishedAt,
+          author: {
+            "@type": "Person",
+            name:
+              localizedText(post.author?.name, post.author?.nameFa, locale).text ||
+              "Siavash Akbari",
+          },
+        })),
     };
 
     return {
       ...pageHead({
-        title: locale === "fa" ? "وبلاگ و اخبار استودیو — سیاوش اکبری" : "Blog & Studio News — Siavash Akbari",
-        description: locale === "fa" ? "یادداشت‌ها، پژوهش‌های طراحی و اخبار استودیوی سیاوش اکبری." : "Essays, architectural studies, design notes, and studio announcements by Siavash Akbari.",
+        title:
+          locale === "fa"
+            ? "وبلاگ و اخبار استودیو — سیاوش اکبری"
+            : "Blog & Studio News — Siavash Akbari",
+        description:
+          locale === "fa"
+            ? "یادداشت‌ها، پژوهش‌های طراحی و اخبار استودیوی سیاوش اکبری."
+            : "Essays, architectural studies, design notes, and studio announcements by Siavash Akbari.",
         path: "/blog",
         image: "/og.jpg",
         type: "website",
@@ -89,7 +102,10 @@ function BlogIndexPage() {
   }, [posts, selectedCategory, searchQuery]);
 
   const featuredPost = useMemo(() => {
-    return posts.find((p) => p.featured && p.published !== false) || posts.find((p) => p.published !== false);
+    return (
+      posts.find((p) => p.featured && p.published !== false) ||
+      posts.find((p) => p.published !== false)
+    );
   }, [posts]);
 
   return (
@@ -109,14 +125,15 @@ function BlogIndexPage() {
               <span className="h-1.5 w-1.5 rounded-full bg-secondary shadow-[0_0_8px_#3febcc]" />
               <span>{isFa ? "یادداشت‌ها و اخبار استودیو" : "Studio Journal & News"}</span>
             </div>
-
           </div>
 
           <h1 className="mt-6 font-display text-4xl font-normal tracking-tight text-foreground md:text-6xl lg:text-7xl">
             {isFa ? (
               <>
                 معماری اندیشه، <br />
-                <span className="italic text-foreground/70 font-normal">جستارها و اخبار استودیو</span>
+                <span className="italic text-foreground/70 font-normal">
+                  جستارها و اخبار استودیو
+                </span>
               </>
             ) : (
               <>
@@ -200,7 +217,13 @@ function BlogIndexPage() {
                 <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-foreground/5 lg:col-span-7">
                   <BlogCover
                     src={featuredPost.coverImage || "/og.jpg"}
-                    alt={localizedText(featuredPost.coverAltEn || featuredPost.title, featuredPost.coverAltFa || featuredPost.titleFa, lang).text}
+                    alt={
+                      localizedText(
+                        featuredPost.coverAltEn || featuredPost.title,
+                        featuredPost.coverAltFa || featuredPost.titleFa,
+                        lang,
+                      ).text
+                    }
                     className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent opacity-60" />
@@ -210,7 +233,14 @@ function BlogIndexPage() {
                     }`}
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-secondary shadow-[0_0_6px_#3febcc]" />
-                    {localizedText(featuredPost.categoryLabel, featuredPost.categoryLabelFa || BLOG_CATEGORIES.find((c) => c.key === featuredPost.category)?.labelFa, lang).text}
+                    {
+                      localizedText(
+                        featuredPost.categoryLabel,
+                        featuredPost.categoryLabelFa ||
+                          BLOG_CATEGORIES.find((c) => c.key === featuredPost.category)?.labelFa,
+                        lang,
+                      ).text
+                    }
                   </div>
                 </div>
 
@@ -219,49 +249,58 @@ function BlogIndexPage() {
                   <div className="flex items-center gap-4 text-xs text-foreground/50">
                     <span className="flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5" />
-                      {new Date(featuredPost.publishedAt).toLocaleDateString(isFa ? "fa-IR-u-ca-gregory" : "en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
+                      {new Date(featuredPost.publishedAt).toLocaleDateString(
+                        isFa ? "fa-IR-u-ca-gregory" : "en-US",
+                        {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        },
+                      )}
                     </span>
                     <span>·</span>
                     <span className="flex items-center gap-1.5">
                       <Clock className="h-3.5 w-3.5" />
-                      {isFa ? featuredPost.readTimeFa || featuredPost.readTime : featuredPost.readTime}
+                      {isFa
+                        ? featuredPost.readTimeFa || featuredPost.readTime
+                        : featuredPost.readTime}
                     </span>
                   </div>
 
                   <h2 className="mt-4 font-display text-2xl font-normal leading-snug tracking-tight text-foreground transition-colors group-hover:text-secondary md:text-3xl">
-                    {isFa ? (featuredPost.titleFa || featuredPost.title) : featuredPost.title}
+                    {isFa ? featuredPost.titleFa || featuredPost.title : featuredPost.title}
                   </h2>
 
                   <p className="mt-4 line-clamp-3 text-sm leading-relaxed text-foreground/70">
-                    {isFa ? (featuredPost.excerptFa || featuredPost.excerpt) : featuredPost.excerpt}
+                    {isFa ? featuredPost.excerptFa || featuredPost.excerpt : featuredPost.excerpt}
                   </p>
 
-                  {((isFa && featuredPost.tagsFa && featuredPost.tagsFa.length > 0)
+                  {(isFa && featuredPost.tagsFa && featuredPost.tagsFa.length > 0
                     ? featuredPost.tagsFa
-                    : (featuredPost.tags || [])
+                    : featuredPost.tags || []
                   ).length > 0 && (
                     <div className="mt-6 flex flex-wrap items-center gap-2">
                       {(isFa && featuredPost.tagsFa && featuredPost.tagsFa.length > 0
                         ? featuredPost.tagsFa
-                        : (featuredPost.tags || [])
-                      ).slice(0, 3).map((tag: string) => (
-                        <span
-                          key={tag}
-                          className="rounded-full border border-foreground/10 bg-foreground/5 px-3 py-1 text-[11px] text-foreground/60"
-                        >
-                          #{tag}
-                        </span>
-                      ))}
+                        : featuredPost.tags || []
+                      )
+                        .slice(0, 3)
+                        .map((tag: string) => (
+                          <span
+                            key={tag}
+                            className="rounded-full border border-foreground/10 bg-foreground/5 px-3 py-1 text-[11px] text-foreground/60"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
                     </div>
                   )}
 
                   <div className="mt-8 inline-flex items-center gap-2 text-xs font-medium tracking-widest uppercase text-secondary">
                     <span>{isFa ? "مطالعه‌ی کامل" : "Read Full Story"}</span>
-                    <ArrowRight className={`h-4 w-4 transition-transform duration-300 ${isFa ? "rotate-180 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`} />
+                    <ArrowRight
+                      className={`h-4 w-4 transition-transform duration-300 ${isFa ? "rotate-180 group-hover:-translate-x-1" : "group-hover:translate-x-1"}`}
+                    />
                   </div>
                 </div>
               </div>
@@ -273,13 +312,19 @@ function BlogIndexPage() {
         <div className="mb-8 flex items-center justify-between border-b border-foreground/10 pb-4">
           <h3 className="font-display text-lg uppercase tracking-widest text-foreground">
             {selectedCategory === "all"
-              ? (isFa ? "همه مطالب" : "All Posts")
+              ? isFa
+                ? "همه مطالب"
+                : "All Posts"
               : selectedCategory === "my-blogs"
-                ? (isFa ? "وبلاگ من" : "My Blogs")
-                : (isFa ? "اخبار" : "News")}
+                ? isFa
+                  ? "وبلاگ من"
+                  : "My Blogs"
+                : isFa
+                  ? "اخبار"
+                  : "News"}
           </h3>
           <span className="text-xs text-foreground/50">
-            {filteredPosts.length} {isFa ? "مطلب" : (filteredPosts.length === 1 ? "post" : "posts")}
+            {filteredPosts.length} {isFa ? "مطلب" : filteredPosts.length === 1 ? "post" : "posts"}
           </span>
         </div>
 
@@ -291,7 +336,9 @@ function BlogIndexPage() {
               {isFa ? "مطلبی یافت نشد" : "No posts found"}
             </h4>
             <p className="mt-1 text-xs text-foreground/50">
-              {isFa ? "لطفاً عبارت جستجو یا فیلتر دسته‌بندی را تغییر دهید." : "Try adjusting your search terms or filter selection."}
+              {isFa
+                ? "لطفاً عبارت جستجو یا فیلتر دسته‌بندی را تغییر دهید."
+                : "Try adjusting your search terms or filter selection."}
             </p>
             <button
               onClick={() => {
@@ -309,8 +356,14 @@ function BlogIndexPage() {
               {filteredPosts.map((post, idx) => {
                 const cardTitle = localizedText(post.title, post.titleFa, lang).text;
                 const cardExcerpt = localizedText(post.excerpt, post.excerptFa, lang).text;
-                const cardCategoryLabel = localizedText(post.categoryLabel, post.categoryLabelFa || BLOG_CATEGORIES.find((c) => c.key === post.category)?.labelFa, lang).text;
-                const cardTags = isFa && post.tagsFa && post.tagsFa.length > 0 ? post.tagsFa : (post.tags || []);
+                const cardCategoryLabel = localizedText(
+                  post.categoryLabel,
+                  post.categoryLabelFa ||
+                    BLOG_CATEGORIES.find((c) => c.key === post.category)?.labelFa,
+                  lang,
+                ).text;
+                const cardTags =
+                  isFa && post.tagsFa && post.tagsFa.length > 0 ? post.tagsFa : post.tags || [];
 
                 return (
                   <motion.div
@@ -331,7 +384,13 @@ function BlogIndexPage() {
                       <div className="relative aspect-[16/10] w-full overflow-hidden bg-foreground/5">
                         <BlogCover
                           src={post.coverImage || "/og.jpg"}
-                          alt={localizedText(post.coverAltEn || post.title, post.coverAltFa || post.titleFa, lang).text}
+                          alt={
+                            localizedText(
+                              post.coverAltEn || post.title,
+                              post.coverAltFa || post.titleFa,
+                              lang,
+                            ).text
+                          }
                           className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                           loading="lazy"
                         />
@@ -353,11 +412,14 @@ function BlogIndexPage() {
                         {/* Meta: Date & Read Time */}
                         <div className="flex items-center gap-3 text-[11px] text-foreground/50">
                           <span>
-                            {new Date(post.publishedAt).toLocaleDateString(isFa ? "fa-IR-u-ca-gregory" : "en-US", {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })}
+                            {new Date(post.publishedAt).toLocaleDateString(
+                              isFa ? "fa-IR-u-ca-gregory" : "en-US",
+                              {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              },
+                            )}
                           </span>
                           <span>·</span>
                           <span>{isFa ? post.readTimeFa || post.readTime : post.readTime}</span>
@@ -377,7 +439,10 @@ function BlogIndexPage() {
                         <div className="mt-5 flex items-center justify-between border-t border-foreground/10 pt-4">
                           <div className="flex flex-wrap gap-1.5">
                             {cardTags.slice(0, 2).map((t: string) => (
-                              <span key={t} className="text-[10px] tracking-wider text-foreground/40">
+                              <span
+                                key={t}
+                                className="text-[10px] tracking-wider text-foreground/40"
+                              >
                                 #{t}
                               </span>
                             ))}

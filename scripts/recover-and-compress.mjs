@@ -180,12 +180,13 @@ async function main() {
     // HQ over 3MB: compress into 2-3MB band and replace
     try {
       const input = fs.readFileSync(hqLocal);
-      const preferJpeg = dest.toLowerCase().endsWith(".jpg") || dest.toLowerCase().endsWith(".jpeg");
+      const preferJpeg =
+        dest.toLowerCase().endsWith(".jpg") || dest.toLowerCase().endsWith(".jpeg");
       const out = await compressToBand(input, preferJpeg);
       fs.writeFileSync(dest, out);
       const ok = out.length >= MIN && out.length <= MAX;
       console.log(
-        `${label} ${(hqSize / (1024 * 1024)).toFixed(2)}MB -> ${(out.length / (1024 * 1024)).toFixed(2)}MB${ok ? "" : " WARN out-of-band"}`
+        `${label} ${(hqSize / (1024 * 1024)).toFixed(2)}MB -> ${(out.length / (1024 * 1024)).toFixed(2)}MB${ok ? "" : " WARN out-of-band"}`,
       );
       compressed++;
       if (!ok && out.length < MIN) tinySource++;

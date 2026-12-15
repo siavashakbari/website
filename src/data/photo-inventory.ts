@@ -42,6 +42,8 @@ export interface PhotoInventoryItem {
   inheritProjectCredits?: boolean;
 }
 
+// This generated literal is also parsed as strict JSON by inventory tools.
+// prettier-ignore
 export const PHOTO_INVENTORY: PhotoInventoryItem[] = [
   {
     "code": "SA-FASH-ATL-01",
@@ -4864,8 +4866,8 @@ function slugifyValue(text: string): string {
     .toLowerCase()
     .trim()
     .replace(/\s+/g, "-")
-    .replace(/[^\w\-]+/g, "")
-    .replace(/\-\-+/g, "-")
+    .replace(/[^\w-]+/g, "")
+    .replace(/--+/g, "-")
     .replace(/^-+/, "")
     .replace(/-+$/, "");
 }
@@ -4884,7 +4886,11 @@ export function computeItemSeoSlug(item: PhotoInventoryItem): string {
 
 PHOTO_INVENTORY.forEach((item) => {
   codeMap.set(item.code.toUpperCase(), item);
-  const stem = item.imgSrc.split("/").pop()?.replace(/\.[^.]+$/, "") || "";
+  const stem =
+    item.imgSrc
+      .split("/")
+      .pop()
+      ?.replace(/\.[^.]+$/, "") || "";
   if (stem) {
     stemMap.set(stem.toLowerCase(), item);
   }
@@ -4899,7 +4905,10 @@ export function getPhotoByCode(code: string): PhotoInventoryItem | undefined {
   return codeMap.get(code.toUpperCase());
 }
 
-export function getPhotoBySeoSlug(slugOrPath: string, disciplineSlug?: string): PhotoInventoryItem | undefined {
+export function getPhotoBySeoSlug(
+  slugOrPath: string,
+  disciplineSlug?: string,
+): PhotoInventoryItem | undefined {
   if (!slugOrPath) return undefined;
   const clean = slugOrPath.toLowerCase().trim();
   if (disciplineSlug) {
@@ -4911,6 +4920,11 @@ export function getPhotoBySeoSlug(slugOrPath: string, disciplineSlug?: string): 
 
 export function getPhotoByStem(stemOrSrc: string): PhotoInventoryItem | undefined {
   if (!stemOrSrc) return undefined;
-  const stem = stemOrSrc.split("/").pop()?.replace(/\.[^.]+$/, "").toLowerCase() || "";
+  const stem =
+    stemOrSrc
+      .split("/")
+      .pop()
+      ?.replace(/\.[^.]+$/, "")
+      .toLowerCase() || "";
   return stemMap.get(stem);
 }

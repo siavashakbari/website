@@ -80,18 +80,14 @@ export function ExpandableGallery({
   });
 
   // Compact stacks use half-overlap layout sized for the larger cards
-  const layout = compact
-    ? isMd
-      ? COMPACT_STACK_LAYOUT
-      : COMPACT_STACK_MOBILE
-    : STACK_LAYOUT;
+  const layout = compact ? (isMd ? COMPACT_STACK_LAYOUT : COMPACT_STACK_MOBILE) : STACK_LAYOUT;
   const single = photos.length === 1;
 
   const stackPhotos = photos.slice(0, 3).map((photo, i) => ({
     ...photo,
-    rotation: photo.rotation ?? (single ? 0 : layout[i]?.rotation ?? 0),
-    x: photo.x ?? (single ? 0 : layout[i]?.x ?? 0),
-    y: photo.y ?? (single ? 0 : layout[i]?.y ?? 0),
+    rotation: photo.rotation ?? (single ? 0 : (layout[i]?.rotation ?? 0)),
+    x: photo.x ?? (single ? 0 : (layout[i]?.x ?? 0)),
+    y: photo.y ?? (single ? 0 : (layout[i]?.y ?? 0)),
     zIndex: photo.zIndex ?? layout[i]?.zIndex ?? i + 1,
   }));
 
@@ -147,11 +143,7 @@ export function ExpandableGallery({
                 return (
                   <motion.div
                     key={photo.id}
-                    layoutId={
-                      expandable
-                        ? `card-${layoutGroupId}-${photo.id}`
-                        : undefined
-                    }
+                    layoutId={expandable ? `card-${layoutGroupId}-${photo.id}` : undefined}
                     layout={expandable}
                     initial={expandable ? { opacity: 0, scale: 0.92 } : false}
                     animate={{
@@ -209,11 +201,7 @@ export function ExpandableGallery({
                     }}
                   >
                     <motion.div
-                      layoutId={
-                        expandable
-                          ? `image-${layoutGroupId}-${photo.id}`
-                          : undefined
-                      }
+                      layoutId={expandable ? `image-${layoutGroupId}-${photo.id}` : undefined}
                       layout={expandable ? "position" : false}
                       className="relative h-full w-full"
                       transition={transition}

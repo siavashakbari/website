@@ -3,10 +3,7 @@ import { createFileRoute, notFound, rootRouteId } from "@tanstack/react-router";
 import { getPhotoItemBySlugOrCode } from "@/lib/studio-store";
 import { buildMediaLiveDetailUrl, getMediaByCode } from "@/lib/vault-store";
 import { getPhotoByCode, getPhotoBySeoSlug, getPhotoByStem } from "@/data/photo-inventory";
-import {
-  looksLikeMediaCode,
-  redirectToCanonicalPath,
-} from "@/components/DedicatedPhotoView";
+import { looksLikeMediaCode, redirectToCanonicalPath } from "@/lib/dedicated-photo";
 import { NotFoundPage } from "@/components/NotFoundPage";
 import { useLocale } from "@/lib/use-locale";
 import { withLocale } from "@/lib/locale";

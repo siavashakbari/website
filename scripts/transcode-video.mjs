@@ -17,8 +17,7 @@ import path from "node:path";
 
 const inputFile = process.argv[2];
 const outputFile =
-  process.argv[3] ||
-  (inputFile ? inputFile.replace(/\.[^/.]+$/, "") + "_1080p.mp4" : null);
+  process.argv[3] || (inputFile ? inputFile.replace(/\.[^/.]+$/, "") + "_1080p.mp4" : null);
 
 if (!inputFile || !fs.existsSync(inputFile)) {
   console.log(`
@@ -39,7 +38,7 @@ console.log(`🎬 Reading metadata for: ${inputFile}`);
 try {
   const probeOutput = execSync(
     `ffprobe -v error -show_entries format=duration:stream=width,height,codec_name -of default=noprint_wrappers=1 "${inputFile}"`,
-    { encoding: "utf8" }
+    { encoding: "utf8" },
   );
 
   const durationMatch = probeOutput.match(/duration=([\d.]+)/);

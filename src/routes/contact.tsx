@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ExternalLink, Instagram, Mail, MapPin, Phone } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { pageHead } from "@/lib/seo";
 import { ContactForm } from "@/components/ContactForm";
 import { BackToTop } from "@/components/BackToTop";
@@ -23,17 +23,21 @@ function easeInOutCubic(t: number) {
 function TypewriterHeadline() {
   const locale = useLocale();
   const headline = siteField("contact", "headline", locale);
-  const HEADLINES = [
-    {
-      text: headline.text,
-      lang: headline.lang,
-      dir: headline.lang === "fa" ? "rtl" : "ltr",
-      className:
-        headline.lang === "fa"
-          ? "font-farsi text-[clamp(1.85rem,3.4vw,3.75rem)] font-medium leading-[1.25]"
-          : "font-display text-[clamp(1.6rem,2.9vw,3.15rem)] font-medium leading-[1.15]",
-    },
-  ] as const;
+  const HEADLINES = useMemo(
+    () =>
+      [
+        {
+          text: headline.text,
+          lang: headline.lang,
+          dir: headline.lang === "fa" ? "rtl" : "ltr",
+          className:
+            headline.lang === "fa"
+              ? "font-farsi text-[clamp(1.85rem,3.4vw,3.75rem)] font-medium leading-[1.25]"
+              : "font-display text-[clamp(1.6rem,2.9vw,3.15rem)] font-medium leading-[1.15]",
+        },
+      ] as const,
+    [headline.lang, headline.text],
+  );
   const [index, setIndex] = useState(0);
   const [charCount, setCharCount] = useState(0);
   const [phase, setPhase] = useState<"typing" | "holding" | "deleting">("typing");
@@ -114,7 +118,7 @@ function TypewriterHeadline() {
       cancelAnimationFrame(raf);
       window.clearTimeout(holdTimer);
     };
-  }, [phase, index, reduceMotion, headline.text]);
+  }, [phase, index, reduceMotion, HEADLINES]);
 
   if (reduceMotion) {
     return (

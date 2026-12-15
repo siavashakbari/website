@@ -6,6 +6,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const root = path.resolve(__dirname, "..");
 
+// The managed deployment stores its inventory in Postgres, not the bootstrap
+// files. Keep the older checks available for legacy static exports.
+if (!process.argv.includes("--legacy-static")) {
+  await import("./check-published-connectivity.mjs");
+  process.exit(process.exitCode ?? 0);
+}
+
 function slugify(text) {
   return String(text || "")
     .toLowerCase()
@@ -19,7 +26,11 @@ function slugify(text) {
 
 function cleanSegment(s) {
   if (!s) return "";
-  return s.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return s
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 function normalizeProjectSlug(project) {
@@ -34,11 +45,16 @@ function normalizeProjectSlug(project) {
   ) {
     return "signature-restaurant";
   }
-  if (base === "dodareh" || base === "dobareh-accesories" || base === "dobareh-accessories") return "dobareh";
+  if (base === "dodareh" || base === "dobareh-accesories" || base === "dobareh-accessories")
+    return "dobareh";
   if (base === "shekarchian" || base === "shekarchian-honey") return "shekarchian-sweets";
   if (base === "on-swipe") return "onswipe";
   if (base === "polarity-atelier") return "polarity";
-  if (base === "nozad-publication" || base === "nozad-publication-visual-identity" || base === "nozad-vi") {
+  if (
+    base === "nozad-publication" ||
+    base === "nozad-publication-visual-identity" ||
+    base === "nozad-vi"
+  ) {
     return "nozad-publication-visual-identity";
   }
   if (base === "goats") return "goats-coffee";
@@ -57,7 +73,12 @@ function resolveMedia(item, idx) {
     field = "video";
     category = "";
     if (!project) project = "echo-prime";
-  } else if (discNorm.includes("graphic") || discNorm.includes("identity") || discNorm.includes("book") || discNorm.includes("poster")) {
+  } else if (
+    discNorm.includes("graphic") ||
+    discNorm.includes("identity") ||
+    discNorm.includes("book") ||
+    discNorm.includes("poster")
+  ) {
     field = "graphic-design";
     if (discNorm.includes("book")) {
       category = "book-covers";
@@ -83,12 +104,26 @@ function resolveMedia(item, idx) {
 
   const isVideo = field === "video" || /\.(mp4|webm|mov)$/i.test(item.imgSrc || "");
   const assignedRoute = `/${[field, category, project].filter(Boolean).join("/")}`;
-  const dynamicCode = [uniqueCode, cleanSegment(field), cleanSegment(category), cleanSegment(project)]
+  const dynamicCode = [
+    uniqueCode,
+    cleanSegment(field),
+    cleanSegment(category),
+    cleanSegment(project),
+  ]
     .filter(Boolean)
     .join("-");
   const liveDetailPath = isVideo ? assignedRoute : `${assignedRoute}/${dynamicCode}`;
 
-  return { uniqueCode, field, category, project, assignedRoute, dynamicCode, liveDetailPath, isVideo };
+  return {
+    uniqueCode,
+    field,
+    category,
+    project,
+    assignedRoute,
+    dynamicCode,
+    liveDetailPath,
+    isVideo,
+  };
 }
 
 // 1. Photo Inventory
@@ -100,7 +135,9 @@ const inventory = JSON.parse(invContent.slice(startIdx + startMarker.length, end
 
 // 2. Vault Pages from vault-store.ts (getInitialScannedPages)
 const vsContent = fs.readFileSync(path.join(root, "src/lib/vault-store.ts"), "utf8");
-const initPagesBlock = vsContent.match(/export function getInitialScannedPages\(\): VaultPageItem\[\] \{([\s\S]*?)return pages;/)[1];
+const initPagesBlock = vsContent.match(
+  /export function getInitialScannedPages\(\): VaultPageItem\[\] \{([\s\S]*?)return pages;/,
+)[1];
 const pageObjMatches = [
   ...initPagesBlock.matchAll(
     /id:\s*["']([^"']+)["'][\s\S]*?route:\s*["']([^"']+)["'][\s\S]*?name:\s*["']([^"']+)["'][\s\S]*?parentRoute:\s*["']([^"']*)["'][\s\S]*?coverPhoto:\s*["']([^"']+)["']/g,
@@ -117,7 +154,9 @@ const vaultRouteSet = new Set(vaultPages.map((p) => p.route));
 
 // 3. Projects from projects.ts
 const prjContent = fs.readFileSync(path.join(root, "src/data/projects.ts"), "utf8");
-const projects = [...prjContent.matchAll(/id:\s*["']([^"']+)["'],\s*title:\s*["']([^"']+)["']/g)].map((m) => ({
+const projects = [
+  ...prjContent.matchAll(/id:\s*["']([^"']+)["'],\s*title:\s*["']([^"']+)["']/g),
+].map((m) => ({
   id: m[1],
   title: m[2],
 }));
@@ -144,7 +183,9 @@ inventory.forEach((item, idx) => {
     errors.push(`Asset file missing on disk: ${item.imgSrc} (code: ${item.code})`);
   }
 });
-console.log(`✓ Unique Code & Disk Files: ${codeSet.size}/${inventory.length} valid and present on disk`);
+console.log(
+  `✓ Unique Code & Disk Files: ${codeSet.size}/${inventory.length} valid and present on disk`,
+);
 
 // B. Check each Vault Page route, parentRoute, coverPhoto on disk, and project slug
 vaultPages.forEach((p) => {
@@ -155,22 +196,31 @@ vaultPages.forEach((p) => {
     errors.push(`Vault Page ${p.route} has missing coverPhoto on disk: ${p.coverPhoto}`);
   }
   const segs = p.route.split("/").filter(Boolean);
-  if (segs.length === 3 || (segs.length === 2 && (segs[0] === "video" || segs[0] === "product-design"))) {
+  if (
+    segs.length === 3 ||
+    (segs.length === 2 && (segs[0] === "video" || segs[0] === "product-design"))
+  ) {
     const projSlug = segs[segs.length - 1];
     if (!projectSet.has(projSlug)) {
-      errors.push(`Vault project page route ${p.route} has slug '${projSlug}' missing in projects.ts`);
+      errors.push(
+        `Vault project page route ${p.route} has slug '${projSlug}' missing in projects.ts`,
+      );
     }
   }
 });
 console.log(`✓ Vault Pages Tree & Covers: ${vaultPages.length}/${vaultPages.length} valid`);
 
 // C. Check every media item resolves to a real Vault Page, matching cascading dropdown options, & valid Live Detail URL
-const fieldOptionsSet = new Set(vaultPages.filter((p) => !p.parentRoute).map((p) => p.route.replace(/^\//, "")));
+const fieldOptionsSet = new Set(
+  vaultPages.filter((p) => !p.parentRoute).map((p) => p.route.replace(/^\//, "")),
+);
 const livePaths = [];
 inventory.forEach((item, idx) => {
   const m = resolveMedia(item, idx);
   if (!vaultRouteSet.has(m.assignedRoute)) {
-    errors.push(`Media #${m.uniqueCode} (${m.dynamicCode}) assignedRoute '${m.assignedRoute}' does not match any Vault Page!`);
+    errors.push(
+      `Media #${m.uniqueCode} (${m.dynamicCode}) assignedRoute '${m.assignedRoute}' does not match any Vault Page!`,
+    );
   }
   if (!fieldOptionsSet.has(m.field)) {
     errors.push(`Media #${m.uniqueCode} field '${m.field}' missing from Vault Field dropdown!`);
@@ -181,7 +231,9 @@ inventory.forEach((item, idx) => {
       .filter((p) => p.parentRoute === `/${m.field}`)
       .map((p) => p.route.split("/").pop());
     if (!validCategories.includes(m.category)) {
-      errors.push(`Media #${m.uniqueCode} category '${m.category}' missing from Vault Category dropdown under /${m.field}`);
+      errors.push(
+        `Media #${m.uniqueCode} category '${m.category}' missing from Vault Category dropdown under /${m.field}`,
+      );
     }
   }
   if (m.project) {
@@ -190,12 +242,16 @@ inventory.forEach((item, idx) => {
       .filter((p) => p.parentRoute === parentRoute)
       .map((p) => p.route.split("/").pop());
     if (!validProjects.includes(m.project)) {
-      errors.push(`Media #${m.uniqueCode} project '${m.project}' missing from Vault Project dropdown under ${parentRoute}`);
+      errors.push(
+        `Media #${m.uniqueCode} project '${m.project}' missing from Vault Project dropdown under ${parentRoute}`,
+      );
     }
   }
   livePaths.push(m.liveDetailPath);
 });
-console.log(`✓ Media-to-Page Connectivity & Vault Dropdown Option Parity: ${inventory.length}/${inventory.length} mapped directly to Vault Pages`);
+console.log(
+  `✓ Media-to-Page Connectivity & Vault Dropdown Option Parity: ${inventory.length}/${inventory.length} mapped directly to Vault Pages`,
+);
 
 // D. Cross-check public/sitemap.xml contains every Vault Page & every non-video Live Detail path
 const sitemapPath = path.join(root, "public/sitemap.xml");
@@ -222,11 +278,15 @@ if (!fs.existsSync(sitemapPath)) {
   if (sitemapXml.includes("/projects/")) {
     errors.push("public/sitemap.xml contains legacy '/projects/' URLs!");
   }
-  console.log(`✓ Sitemap Verification: ${vaultPages.length} Vault Pages + ${photoSitemapCount} photo URLs present in public/sitemap.xml`);
+  console.log(
+    `✓ Sitemap Verification: ${vaultPages.length} Vault Pages + ${photoSitemapCount} photo URLs present in public/sitemap.xml`,
+  );
 }
 
 if (errors.length === 0) {
-  console.log(`\nALL ${vaultPages.length} VAULT PAGES AND ${inventory.length} MEDIA ASSETS ARE 100% CONNECTED!`);
+  console.log(
+    `\nALL ${vaultPages.length} VAULT PAGES AND ${inventory.length} MEDIA ASSETS ARE 100% CONNECTED!`,
+  );
 } else {
   console.error(`\n❌ Found ${errors.length} issues:`);
   errors.forEach((e) => console.error("  - " + e));

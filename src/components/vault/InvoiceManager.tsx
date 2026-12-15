@@ -1,16 +1,7 @@
 import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  Download,
-  Plus,
-  Check,
-  FileText,
-  CreditCard,
-  User,
-  Sparkles,
-  Printer,
-} from "lucide-react";
+import { Download, Plus, Check, FileText, CreditCard, User, Sparkles, Printer } from "lucide-react";
 import "@/styles/invoice-sandbox.css";
 import { Logo } from "@/components/Logo";
 import { SIGNATURE_DATA_URL } from "@/assets/signature-data";
@@ -26,13 +17,19 @@ const STORAGE_INVOICES_KEY = "siavash_studio_invoices_archive";
 function readLocalCollection<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) as T : fallback;
+    return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
   }
 }
 
-export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string; projectId?: string }) {
+export function AdminInvoicesView({
+  invoiceId,
+  projectId,
+}: {
+  invoiceId?: string;
+  projectId?: string;
+}) {
   const [invoices, setInvoices] = useState<InvoiceData[]>([]);
   const [currentInvoice, setCurrentInvoice] = useState<InvoiceData>(INITIAL_INVOICE_DATA);
   const [defaultPreset, setDefaultPreset] = useState<InvoiceData | null>(null);
@@ -50,19 +47,30 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
   const [savedCards, setSavedCards] = useState<BankInfo[]>([]);
 
   useEffect(() => {
-    void loadPrivateVaultContent().then((snapshot) => {
-      setPrivateRevision(snapshot?.revision ?? -1);
-      if (snapshot) {
-        setInvoices(snapshot.data.invoices);
-        setSavedCards(snapshot.data.savedCards);
-        setDefaultPreset(snapshot.data.defaultPreset);
-        const linked = invoiceId ? snapshot.data.invoices.find(invoice => invoice.id === invoiceId) : undefined;
-        setCurrentInvoice(invoiceId ? linked ?? INITIAL_INVOICE_DATA : snapshot.data.defaultPreset || snapshot.data.invoices[0] || INITIAL_INVOICE_DATA);
-        if (invoiceId && !linked) setPrivateError("This invoice is no longer in the archive.");
-      }
-    }).catch((error) => {
-      setPrivateError(error instanceof Error ? error.message : "Could not load private Vault data.");
-    }).finally(() => setPrivateReady(true));
+    void loadPrivateVaultContent()
+      .then((snapshot) => {
+        setPrivateRevision(snapshot?.revision ?? -1);
+        if (snapshot) {
+          setInvoices(snapshot.data.invoices);
+          setSavedCards(snapshot.data.savedCards);
+          setDefaultPreset(snapshot.data.defaultPreset);
+          const linked = invoiceId
+            ? snapshot.data.invoices.find((invoice) => invoice.id === invoiceId)
+            : undefined;
+          setCurrentInvoice(
+            invoiceId
+              ? (linked ?? INITIAL_INVOICE_DATA)
+              : snapshot.data.defaultPreset || snapshot.data.invoices[0] || INITIAL_INVOICE_DATA,
+          );
+          if (invoiceId && !linked) setPrivateError("This invoice is no longer in the archive.");
+        }
+      })
+      .catch((error) => {
+        setPrivateError(
+          error instanceof Error ? error.message : "Could not load private Vault data.",
+        );
+      })
+      .finally(() => setPrivateReady(true));
   }, [invoiceId]);
 
   const savePrivate = async (data: PrivateVaultData, onSuccess: () => void) => {
@@ -77,7 +85,9 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
       setDefaultPreset(data.defaultPreset);
       onSuccess();
     } catch (error) {
-      setPrivateError(error instanceof Error ? error.message : "Could not save private Vault data.");
+      setPrivateError(
+        error instanceof Error ? error.message : "Could not save private Vault data.",
+      );
     } finally {
       setPrivateBusy(false);
     }
@@ -93,12 +103,18 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
       const localCards = readLocalCollection<BankInfo[]>(STORAGE_BANK_CARDS_KEY, []);
       const localPreset = readLocalCollection<InvoiceData | null>(STORAGE_DEFAULT_PRESET_KEY, null);
       if (!localInvoices.length && !localCards.length && !localPreset) {
-        setPrivateMessage("No older invoices or card presets were found in this browser. Your Vault is already up to date.");
+        setPrivateMessage(
+          "No older invoices or card presets were found in this browser. Your Vault is already up to date.",
+        );
         return;
       }
-      const invoicesById = new Map((existing?.data.invoices || []).map((invoice) => [invoice.id, invoice]));
+      const invoicesById = new Map(
+        (existing?.data.invoices || []).map((invoice) => [invoice.id, invoice]),
+      );
       for (const invoice of localInvoices) invoicesById.set(invoice.id, invoice);
-      const cardsById = new Map((existing?.data.savedCards || []).map((card) => [card.id || card.cardNumber, card]));
+      const cardsById = new Map(
+        (existing?.data.savedCards || []).map((card) => [card.id || card.cardNumber, card]),
+      );
       for (const card of localCards) cardsById.set(card.id || card.cardNumber, card);
       const data: PrivateVaultData = {
         invoices: [...invoicesById.values()],
@@ -111,12 +127,20 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
       setSavedCards(data.savedCards);
       setDefaultPreset(data.defaultPreset);
       setCurrentInvoice(data.defaultPreset || data.invoices[0] || INITIAL_INVOICE_DATA);
-      for (const key of [STORAGE_INVOICES_KEY, STORAGE_BANK_CARDS_KEY, STORAGE_DEFAULT_PRESET_KEY]) {
+      for (const key of [
+        STORAGE_INVOICES_KEY,
+        STORAGE_BANK_CARDS_KEY,
+        STORAGE_DEFAULT_PRESET_KEY,
+      ]) {
         localStorage.removeItem(key);
       }
-      setPrivateMessage(`Checked ${localInvoices.length} invoice${localInvoices.length === 1 ? "" : "s"} and ${localCards.length} card preset${localCards.length === 1 ? "" : "s"} from this browser. Your Vault is up to date.`);
+      setPrivateMessage(
+        `Checked ${localInvoices.length} invoice${localInvoices.length === 1 ? "" : "s"} and ${localCards.length} card preset${localCards.length === 1 ? "" : "s"} from this browser. Your Vault is up to date.`,
+      );
     } catch (error) {
-      setPrivateError(error instanceof Error ? error.message : "Could not import this browser's private data.");
+      setPrivateError(
+        error instanceof Error ? error.message : "Could not import this browser's private data.",
+      );
     } finally {
       setPrivateBusy(false);
     }
@@ -131,7 +155,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
   // Real-time financial calculations
   const totalSum = currentInvoice.items.reduce(
     (sum, item) => sum + (item.rate || 0) * (item.quantity || 0),
-    0
+    0,
   );
   const amountRemaining = Math.max(0, totalSum - (currentInvoice.advancePayment || 0));
 
@@ -150,12 +174,14 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
     }));
   };
 
-  const handleUpdateItem = (id: string, field: keyof InvoiceItem, value: any) => {
+  const handleUpdateItem = (
+    id: string,
+    field: keyof InvoiceItem,
+    value: InvoiceItem[keyof InvoiceItem],
+  ) => {
     setCurrentInvoice((prev) => ({
       ...prev,
-      items: prev.items.map((item) =>
-        item.id === id ? { ...item, [field]: value } : item
-      ),
+      items: prev.items.map((item) => (item.id === id ? { ...item, [field]: value } : item)),
     }));
   };
 
@@ -171,14 +197,20 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
   };
 
   const handleSetAsDefault = () => {
-    void savePrivate({
-      invoices: [currentInvoice, ...invoices.filter((invoice) => invoice.id !== currentInvoice.id)],
-      savedCards,
-      defaultPreset: currentInvoice,
-    }, () => {
-      setDefaultSuccess(true);
-      setTimeout(() => setDefaultSuccess(false), 1500);
-    });
+    void savePrivate(
+      {
+        invoices: [
+          currentInvoice,
+          ...invoices.filter((invoice) => invoice.id !== currentInvoice.id),
+        ],
+        savedCards,
+        defaultPreset: currentInvoice,
+      },
+      () => {
+        setDefaultSuccess(true);
+        setTimeout(() => setDefaultSuccess(false), 1500);
+      },
+    );
   };
 
   const handleNewInvoice = () => {
@@ -194,9 +226,9 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
       items: [
         {
           id: `item-1`,
-        description: "",
-        subDescription: "",
-        rate: 0,
+          description: "",
+          subDescription: "",
+          rate: 0,
           quantity: 1,
         },
       ],
@@ -252,27 +284,62 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
   return (
     <div className="space-y-6">
       {projectId && (
-        <Link className="inline-block text-[#2CE3C0] hover:underline" to="/vault/project-management/projects/$projectId" params={{ projectId }}>
+        <Link
+          className="inline-block text-[#2CE3C0] hover:underline"
+          to="/vault/project-management/projects/$projectId"
+          params={{ projectId }}
+        >
           Back to project flow
         </Link>
       )}
-      {(
+      {
         <div className="rounded-xl border border-white/10 bg-[#121212] p-4 text-xs text-neutral-300">
-          {!privateReady ? "Loading private Vault data..." : privateRevision === null ? (
+          {!privateReady ? (
+            "Loading private Vault data..."
+          ) : privateRevision === null ? (
             <div className="space-y-3">
-              <p>Private invoice data has not been moved to your private Vault yet. Open this page in the browser where you created your invoices, then import it once.</p>
-              <button type="button" disabled={privateBusy} onClick={importLocalPrivateData} className="rounded-lg bg-[#2CE3C0] px-3 py-2 font-semibold text-black disabled:opacity-50">{privateBusy ? "Checking this browser..." : "Import this browser's invoices and cards"}</button>
+              <p>
+                Private invoice data has not been moved to your private Vault yet. Open this page in
+                the browser where you created your invoices, then import it once.
+              </p>
+              <button
+                type="button"
+                disabled={privateBusy}
+                onClick={importLocalPrivateData}
+                className="rounded-lg bg-[#2CE3C0] px-3 py-2 font-semibold text-black disabled:opacity-50"
+              >
+                {privateBusy
+                  ? "Checking this browser..."
+                  : "Import this browser's invoices and cards"}
+              </button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span>Invoices and saved cards are stored in your private Vault.</span>
-              <button type="button" disabled={privateBusy} onClick={importLocalPrivateData} className="text-[#2CE3C0] underline disabled:opacity-50">{privateBusy ? "Checking this browser..." : "Import older records from this browser"}</button>
+              <button
+                type="button"
+                disabled={privateBusy}
+                onClick={importLocalPrivateData}
+                className="text-[#2CE3C0] underline disabled:opacity-50"
+              >
+                {privateBusy
+                  ? "Checking this browser..."
+                  : "Import older records from this browser"}
+              </button>
             </div>
           )}
-          {privateError && <p role="alert" className="mt-2 text-red-300">{privateError}</p>}
-          {privateMessage && <p role="status" className="mt-2 text-[#2CE3C0]">{privateMessage}</p>}
+          {privateError && (
+            <p role="alert" className="mt-2 text-red-300">
+              {privateError}
+            </p>
+          )}
+          {privateMessage && (
+            <p role="status" className="mt-2 text-[#2CE3C0]">
+              {privateMessage}
+            </p>
+          )}
         </div>
-      )}
+      }
       {/* Studio Header */}
       <div className="vault-page-header">
         <div>
@@ -283,16 +350,14 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
             </span>
           </h1>
           <p className="vault-page-description">
-            Exact reverse-engineered reproduction of your Illustrator template with isolated Gotham X Narrow typography and vector PDF export.
+            Exact reverse-engineered reproduction of your Illustrator template with isolated Gotham
+            X Narrow typography and vector PDF export.
           </p>
         </div>
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={handleNewInvoice}
-            className="vault-secondary-button"
-          >
+          <button onClick={handleNewInvoice} className="vault-secondary-button">
             <Plus className="w-3.5 h-3.5" />
             <span>New Invoice</span>
           </button>
@@ -325,11 +390,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
             )}
           </button>
 
-          <button
-            onClick={handleExportPDF}
-            disabled={isExporting}
-            className="vault-primary-button"
-          >
+          <button onClick={handleExportPDF} disabled={isExporting} className="vault-primary-button">
             {isExporting ? (
               <>
                 <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black border-t-transparent" />
@@ -380,7 +441,9 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
             </h3>
 
             <div>
-              <label className="block text-[11px] text-neutral-400 mb-1">Billed to (Client Name)</label>
+              <label className="block text-[11px] text-neutral-400 mb-1">
+                Billed to (Client Name)
+              </label>
               <input
                 type="text"
                 value={currentInvoice.clientName}
@@ -406,7 +469,9 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
               </div>
 
               <div>
-                <label className="block text-[11px] text-neutral-400 mb-1">Date of Issue (Shamsi)</label>
+                <label className="block text-[11px] text-neutral-400 mb-1">
+                  Date of Issue (Shamsi)
+                </label>
                 <input
                   type="text"
                   value={currentInvoice.issueDateShamsi}
@@ -424,7 +489,9 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
               <input
                 type="date"
                 value={currentInvoice.issueDateGregorian || ""}
-                onChange={(event) => setCurrentInvoice((prev) => ({ ...prev, issueDateGregorian: event.target.value }))}
+                onChange={(event) =>
+                  setCurrentInvoice((prev) => ({ ...prev, issueDateGregorian: event.target.value }))
+                }
                 className="mt-1 w-full rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-xs text-white"
               />
             </label>
@@ -537,7 +604,11 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
                   </div>
 
                   <div className="text-right text-[11px] text-neutral-400 pt-0.5 font-mono">
-                    Total: <strong className="text-white">{formatNumber(item.rate * item.quantity)}</strong> {currentInvoice.currency}
+                    Total:{" "}
+                    <strong className="text-white">
+                      {formatNumber(item.rate * item.quantity)}
+                    </strong>{" "}
+                    {currentInvoice.currency}
                   </div>
                 </div>
               ))}
@@ -618,7 +689,9 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
             <div className="space-y-2 pt-2 border-t border-white/5 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] text-neutral-400 block mb-0.5">Account Holder</label>
+                  <label className="text-[10px] text-neutral-400 block mb-0.5">
+                    Account Holder
+                  </label>
                   <input
                     type="text"
                     value={currentInvoice.bankInfo.accountHolder}
@@ -664,7 +737,9 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
               </div>
 
               <div>
-                <label className="text-[10px] text-neutral-400 block mb-0.5">Sheba / IBAN Number</label>
+                <label className="text-[10px] text-neutral-400 block mb-0.5">
+                  Sheba / IBAN Number
+                </label>
                 <input
                   type="text"
                   value={currentInvoice.bankInfo.shebaNumber}
@@ -697,7 +772,8 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
                 </span>
               </div>
               <p className="text-[11px] text-neutral-400 mt-1">
-                Toggle your authentic handwritten signature on the bottom-left of the invoice canvas.
+                Toggle your authentic handwritten signature on the bottom-left of the invoice
+                canvas.
               </p>
             </div>
 
@@ -717,7 +793,9 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
             >
               <span
                 className={`pointer-events-none inline-block h-5 w-5 transform rounded-full shadow ring-0 transition duration-200 ease-in-out ${
-                  currentInvoice.includeSignature ? "translate-x-5 bg-black" : "translate-x-0 bg-white"
+                  currentInvoice.includeSignature
+                    ? "translate-x-5 bg-black"
+                    : "translate-x-0 bg-white"
                 }`}
               />
             </button>
@@ -732,9 +810,7 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
             <span className="font-mono uppercase tracking-wider text-[11px] text-neutral-500">
               Live WYSIWYG Illustrator Rendering (Gotham X Narrow Isolated)
             </span>
-            <span className="text-[#2CE3C0] text-[11px] font-mono">
-              Auto-updating
-            </span>
+            <span className="text-[#2CE3C0] text-[11px] font-mono">Auto-updating</span>
           </div>
 
           {/* THE EXACT 1:1 ILLUSTRATOR ARTWORK REPRODUCTION CONTAINER */}
@@ -875,7 +951,9 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
                   <div className="col-span-6 space-y-2.5 overflow-visible">
                     <div className="flex justify-between items-center text-xs sm:text-sm">
                       <span className="text-[#2CE3C0] text-xs font-normal">Total Sum</span>
-                      <span className="text-white font-bold leading-normal">{formatNumber(totalSum)}</span>
+                      <span className="text-white font-bold leading-normal">
+                        {formatNumber(totalSum)}
+                      </span>
                     </div>
 
                     <div className="flex justify-between items-center text-xs sm:text-sm">
@@ -901,7 +979,8 @@ export function AdminInvoicesView({ invoiceId, projectId }: { invoiceId?: string
           </div>
 
           <div className="text-[11px] text-neutral-500 text-center font-mono">
-            Preview is scaled for display. PDF export generates exact uncompressed 300 DPI graphics matching your Illustrator artwork.
+            Preview is scaled for display. PDF export generates exact uncompressed 300 DPI graphics
+            matching your Illustrator artwork.
           </div>
         </div>
       </div>

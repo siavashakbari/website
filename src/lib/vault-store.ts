@@ -1,4 +1,9 @@
-import { contentStorage, getPublishedArray, isContentReady, queueContentSave } from "./published-store";
+import {
+  contentStorage,
+  getPublishedArray,
+  isContentReady,
+  queueContentSave,
+} from "./published-store";
 import { echoPrimeVideos } from "@/data/video-assets";
 /**
  * Studio Vault Master Store
@@ -25,7 +30,7 @@ export interface VaultPageItem {
   updatedAt?: string;
   id: string;
   route: string; // e.g. "/photography/fashion-photography/sepidar"
-  name: string;  // e.g. "Sepidar" -> tab title "Siavash Akbari - Sepidar"
+  name: string; // e.g. "Sepidar" -> tab title "Siavash Akbari - Sepidar"
   nameFa?: string;
   parentRoute: string; // e.g. "/photography/fashion-photography" or ""
   coverPhoto: string;
@@ -45,13 +50,13 @@ export interface VaultMediaItem {
   videoUploadDate?: string;
   videoDurationSeconds?: number;
   id: string;
-  uniqueCode: string;   // 4-digit unique code, e.g. "5826"
-  dynamicCode: string;  // e.g. "5826-PHOTOGRAPHY-FASHION-SEPIDAR"
+  uniqueCode: string; // 4-digit unique code, e.g. "5826"
+  dynamicCode: string; // e.g. "5826-PHOTOGRAPHY-FASHION-SEPIDAR"
   imgSrc: string;
   thumbSrc: string;
-  field: string;        // e.g. "photography"
-  category: string;     // e.g. "fashion-photography" ("" for flat fields)
-  project: string;      // e.g. "sepidar" ("" for Posters)
+  field: string; // e.g. "photography"
+  category: string; // e.g. "fashion-photography" ("" for flat fields)
+  project: string; // e.g. "sepidar" ("" for Posters)
   assignedRoute: string; // e.g. "/photography/fashion-photography/sepidar"
   title: string;
   titleFa?: string;
@@ -144,7 +149,9 @@ export function buildAssignedRoute(field?: string, category?: string, project?: 
   return `/${f}`;
 }
 
-export function buildMediaLiveDetailUrl(item: Pick<VaultMediaItem, "field" | "assignedRoute" | "dynamicCode">): string {
+export function buildMediaLiveDetailUrl(
+  item: Pick<VaultMediaItem, "field" | "assignedRoute" | "dynamicCode">,
+): string {
   const assigned = normalizeRouteStr(item.assignedRoute);
   if (item.field === "video") {
     return assigned === "/" ? "/video" : assigned;
@@ -277,7 +284,10 @@ export function subscribeToVaultStore(callback: () => void): () => void {
 
 function cleanSegment(s?: string): string {
   if (!s) return "";
-  let str = s.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "-");
+  let str = s
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-");
   str = str.replace(/^-+|-+$/g, "");
   return str;
 }
@@ -290,7 +300,7 @@ export function buildDynamicMediaCode(
   uniqueCode: string,
   field?: string,
   category?: string,
-  project?: string
+  project?: string,
 ): string {
   const segs = [
     uniqueCode.trim(),
@@ -486,7 +496,10 @@ export function getInitialScannedPages(): VaultPageItem[] {
       descriptionFa: "مجموعه مد و پوشاک سپیدار — فرم‌های مدرن ایرانی.",
       uiType: "UI01",
       isHidden: false,
-      pairedBoxes: [{ key: "Year", value: "2024" }, { key: "Client", value: "Sepidar" }],
+      pairedBoxes: [
+        { key: "Year", value: "2024" },
+        { key: "Client", value: "Sepidar" },
+      ],
       order: 30,
     },
     {
@@ -495,11 +508,15 @@ export function getInitialScannedPages(): VaultPageItem[] {
       name: "Atlasi",
       parentRoute: "/photography/fashion-photography",
       coverPhoto: "src/assets/fashion/atlasi/fashion-atlasi-01.jpg",
-      descriptionEn: "Atlasi Textile & Silhouette Campaign — minimal drapery and natural illumination.",
+      descriptionEn:
+        "Atlasi Textile & Silhouette Campaign — minimal drapery and natural illumination.",
       descriptionFa: "کمپین پارچه و پوشش اطلسی با نورپردازی طبیعی.",
       uiType: "UI01",
       isHidden: false,
-      pairedBoxes: [{ key: "Year", value: "2024" }, { key: "Client", value: "Atlasi" }],
+      pairedBoxes: [
+        { key: "Year", value: "2024" },
+        { key: "Client", value: "Atlasi" },
+      ],
       order: 31,
     },
     {
@@ -512,7 +529,10 @@ export function getInitialScannedPages(): VaultPageItem[] {
       descriptionFa: "اکسسوری و استایل زین.",
       uiType: "UI01",
       isHidden: false,
-      pairedBoxes: [{ key: "Year", value: "2023" }, { key: "Client", value: "Zeeen" }],
+      pairedBoxes: [
+        { key: "Year", value: "2023" },
+        { key: "Client", value: "Zeeen" },
+      ],
       order: 32,
     },
 
@@ -523,11 +543,16 @@ export function getInitialScannedPages(): VaultPageItem[] {
       name: "Signature Restaurant",
       parentRoute: "/photography/food-photography",
       coverPhoto: "src/assets/food/gastronomie/food-gastronomie-19.jpg",
-      descriptionEn: "Fine dining culinary showcase, atmospheric interior lighting, and signature dish plating.",
-      descriptionFa: "عکاسی غذا و فضای رستوران سیگنچر — روایتی از طعم، نورپردازی و هنر پذیرایی مدرن.",
+      descriptionEn:
+        "Fine dining culinary showcase, atmospheric interior lighting, and signature dish plating.",
+      descriptionFa:
+        "عکاسی غذا و فضای رستوران سیگنچر — روایتی از طعم، نورپردازی و هنر پذیرایی مدرن.",
       uiType: "UI01",
       isHidden: false,
-      pairedBoxes: [{ key: "Category", value: "Fine Dining" }, { key: "Year", value: "2026" }],
+      pairedBoxes: [
+        { key: "Category", value: "Fine Dining" },
+        { key: "Year", value: "2026" },
+      ],
       order: 40,
     },
     {
@@ -641,7 +666,10 @@ export function getInitialScannedPages(): VaultPageItem[] {
       descriptionFa: "هویت بصری شیرینی سنتی شکرچیان با پیشینه اصیل اصفهان.",
       uiType: "UI02",
       isHidden: false,
-      pairedBoxes: [{ key: "Client", value: "Shekarchian" }, { key: "Year", value: "2024" }],
+      pairedBoxes: [
+        { key: "Client", value: "Shekarchian" },
+        { key: "Year", value: "2024" },
+      ],
       order: 70,
     },
     {
@@ -654,7 +682,10 @@ export function getInitialScannedPages(): VaultPageItem[] {
       descriptionFa: "هویت بصری و بسته‌بندی برند دوباره.",
       uiType: "UI02",
       isHidden: false,
-      pairedBoxes: [{ key: "Client", value: "Dobareh" }, { key: "Year", value: "2024" }],
+      pairedBoxes: [
+        { key: "Client", value: "Dobareh" },
+        { key: "Year", value: "2024" },
+      ],
       order: 71,
     },
     {
@@ -667,7 +698,10 @@ export function getInitialScannedPages(): VaultPageItem[] {
       descriptionFa: "هویت برند سیستم‌های نظارتی و امنیتی اهورا.",
       uiType: "UI02",
       isHidden: false,
-      pairedBoxes: [{ key: "Client", value: "Ahura" }, { key: "Year", value: "2024" }],
+      pairedBoxes: [
+        { key: "Client", value: "Ahura" },
+        { key: "Year", value: "2024" },
+      ],
       order: 72,
     },
     {
@@ -680,7 +714,10 @@ export function getInitialScannedPages(): VaultPageItem[] {
       descriptionFa: "هویت بصری و بسته‌بندی محصولات فمیک.",
       uiType: "UI02",
       isHidden: false,
-      pairedBoxes: [{ key: "Client", value: "FEMIQ" }, { key: "Year", value: "2024" }],
+      pairedBoxes: [
+        { key: "Client", value: "FEMIQ" },
+        { key: "Year", value: "2024" },
+      ],
       order: 73,
     },
     {
@@ -701,7 +738,8 @@ export function getInitialScannedPages(): VaultPageItem[] {
       route: "/graphic-design/visual-identity/echo-supplements",
       name: "Echo Supplements",
       parentRoute: "/graphic-design/visual-identity",
-      coverPhoto: "src/assets/graphic-design/echo-supplements/graphic-design-echo-supplements-01.jpg",
+      coverPhoto:
+        "src/assets/graphic-design/echo-supplements/graphic-design-echo-supplements-01.jpg",
       descriptionEn: "Nutritional supplements modern identity & packaging.",
       descriptionFa: "هویت بصری و بسته‌بندی مکمل‌های اکو.",
       uiType: "UI02",
@@ -727,7 +765,8 @@ export function getInitialScannedPages(): VaultPageItem[] {
       route: "/graphic-design/visual-identity/nozad-publication-visual-identity",
       name: "Nozad Publication",
       parentRoute: "/graphic-design/visual-identity",
-      coverPhoto: "src/assets/graphic-design/nozad-publication/graphic-design-nozad-publication-01.jpg",
+      coverPhoto:
+        "src/assets/graphic-design/nozad-publication/graphic-design-nozad-publication-01.jpg",
       descriptionEn: "Publishing house identity, colophon mark, and stationery system.",
       descriptionFa: "هویت بصری و نشان نشر نوزاد.",
       uiType: "UI02",
@@ -877,7 +916,10 @@ export function getInitialScannedPages(): VaultPageItem[] {
       descriptionFa: "طراحی جلدهای ادبی و لی‌اوت کتاب نشر نوزاد.",
       uiType: "UI02",
       isHidden: false,
-      pairedBoxes: [{ key: "Client", value: "Nozad" }, { key: "Year", value: "2024" }],
+      pairedBoxes: [
+        { key: "Client", value: "Nozad" },
+        { key: "Year", value: "2024" },
+      ],
       order: 95,
     },
 
@@ -892,7 +934,10 @@ export function getInitialScannedPages(): VaultPageItem[] {
       descriptionFa: "جلوه‌های موشن و ریتم تدوین اکو پرایم.",
       uiType: "UI04",
       isHidden: false,
-      pairedBoxes: [{ key: "Director", value: "Siavash Akbari" }, { key: "Year", value: "2026" }],
+      pairedBoxes: [
+        { key: "Director", value: "Siavash Akbari" },
+        { key: "Year", value: "2026" },
+      ],
       order: 100,
     },
   ];
@@ -922,7 +967,12 @@ export function getInitialScannedMedia(): VaultMediaItem[] {
       field = "video";
       category = "";
       if (!project) project = "echo-prime";
-    } else if (discNorm.includes("graphic") || discNorm.includes("identity") || discNorm.includes("book") || discNorm.includes("poster")) {
+    } else if (
+      discNorm.includes("graphic") ||
+      discNorm.includes("identity") ||
+      discNorm.includes("book") ||
+      discNorm.includes("poster")
+    ) {
       field = "graphic-design";
       if (discNorm.includes("book")) {
         category = "book-covers";
@@ -993,8 +1043,11 @@ export function getInitialScannedMedia(): VaultMediaItem[] {
 export function getVaultPages(): VaultPageItem[] {
   if (isContentReady()) {
     const deleted = readDeletedKeySet(STORAGE_DELETED_VAULT_PAGES);
-    return getPublishedArray<VaultPageItem>(STORAGE_VAULT_PAGES).filter((page) =>
-      page?.route && !deleted.has(page.route.toLowerCase()) && !deleted.has(page.id?.toLowerCase()),
+    return getPublishedArray<VaultPageItem>(STORAGE_VAULT_PAGES).filter(
+      (page) =>
+        page?.route &&
+        !deleted.has(page.route.toLowerCase()) &&
+        !deleted.has(page.id?.toLowerCase()),
     );
   }
   const basePages = getInitialScannedPages();
@@ -1020,9 +1073,7 @@ export function getVaultPages(): VaultPageItem[] {
           customList.forEach((cp) => {
             if (!cp || !cp.id) return;
             const rawId = String(cp.id).toLowerCase().trim();
-            const cpRouteSegs = cp.route
-              ? String(cp.route).split("/").filter(Boolean)
-              : [];
+            const cpRouteSegs = cp.route ? String(cp.route).split("/").filter(Boolean) : [];
 
             // The record's own route is authoritative. Deriving a route from
             // discipline/category invents phantom pages at the wrong address
@@ -1058,9 +1109,7 @@ export function getVaultPages(): VaultPageItem[] {
             const route = isFlat
               ? `/${discNorm}/${projSlug}`
               : `/${discNorm}/${specNorm}/${projSlug}`;
-            const parentRoute = isFlat
-              ? `/${discNorm}`
-              : `/${discNorm}/${specNorm}`;
+            const parentRoute = isFlat ? `/${discNorm}` : `/${discNorm}/${specNorm}`;
 
             const key = route.toLowerCase();
             if (deletedKeys.has(key) || deletedKeys.has(rawId)) return;
@@ -1070,7 +1119,9 @@ export function getVaultPages(): VaultPageItem[] {
                   ? resolveInventoryImage(String(cp.coverImage))
                   : "";
               pagesMap.set(key, {
-                id: isFlat ? `page-${discNorm}-${projSlug}` : `page-${discNorm}-${specNorm}-${projSlug}`,
+                id: isFlat
+                  ? `page-${discNorm}-${projSlug}`
+                  : `page-${discNorm}-${specNorm}-${projSlug}`,
                 route,
                 name: cp.title || projSlug,
                 parentRoute,
@@ -1125,7 +1176,11 @@ export function getVaultPages(): VaultPageItem[] {
               route = "/photography/food-photography/signature-restaurant";
               parentRoute = "/photography/food-photography";
               id = "photography-food-signature-restaurant";
-              if (!name || name.toLowerCase().includes("cafe") || name.toLowerCase().includes("signature")) {
+              if (
+                !name ||
+                name.toLowerCase().includes("cafe") ||
+                name.toLowerCase().includes("signature")
+              ) {
                 name = "Signature Restaurant";
               }
               needsWriteBack = true;
@@ -1259,9 +1314,7 @@ export function getVaultPages(): VaultPageItem[] {
             } else {
               // Custom user-created page (drop stale expired blob: covers)
               const cleanCustomCover =
-                saved.coverPhoto && !saved.coverPhoto.startsWith("blob:")
-                  ? saved.coverPhoto
-                  : "";
+                saved.coverPhoto && !saved.coverPhoto.startsWith("blob:") ? saved.coverPhoto : "";
               pagesMap.set(key, {
                 ...saved,
                 id: id || `custom-page-${Date.now()}`,
@@ -1357,7 +1410,7 @@ export function saveVaultPage(page: VaultPageItem): void {
       : currentPages.findIndex((p) => p.route.toLowerCase() === normalizedPage.route.toLowerCase());
 
   const routeConflict = currentPages.find(
-    (p, i) => i !== byRouteIdx && p.route.toLowerCase() === normalizedPage.route.toLowerCase()
+    (p, i) => i !== byRouteIdx && p.route.toLowerCase() === normalizedPage.route.toLowerCase(),
   );
   if (routeConflict) {
     throw new Error(`Another page already uses route "${normalizedPage.route}".`);
@@ -1391,7 +1444,8 @@ export function saveVaultPage(page: VaultPageItem): void {
   // Collect every route that moved in this save (the page itself + every descendant
   // whose prefix was rewritten) so media can be rebound and old routes tombstoned.
   const routeRebinds: { oldRoute: string; newRoute: string }[] = [];
-  const renaming = Boolean(oldRoute) && oldRoute.toLowerCase() !== normalizedPage.route.toLowerCase();
+  const renaming =
+    Boolean(oldRoute) && oldRoute.toLowerCase() !== normalizedPage.route.toLowerCase();
   if (renaming) {
     const oldRouteLower = oldRoute.toLowerCase();
     const rebound = new Set<string>();
@@ -1421,7 +1475,10 @@ export function saveVaultPage(page: VaultPageItem): void {
   contentStorage.setItem(STORAGE_VAULT_PAGES, JSON.stringify(currentPages));
   // Active route & id are un-deleted if recreated/reused; every retired route
   // (including descendants) becomes tombstoned so the built-ins don't resurrect.
-  removeDeletedKeys(STORAGE_DELETED_VAULT_PAGES, [normRoute.toLowerCase(), normalizedPage.id.toLowerCase()]);
+  removeDeletedKeys(STORAGE_DELETED_VAULT_PAGES, [
+    normRoute.toLowerCase(),
+    normalizedPage.id.toLowerCase(),
+  ]);
   if (renaming) {
     addDeletedKeys(
       STORAGE_DELETED_VAULT_PAGES,
@@ -1484,7 +1541,11 @@ export function saveVaultPage(page: VaultPageItem): void {
   if (isProjectLevel) {
     try {
       const rawStudio = contentStorage.getItem("siavash_studio_custom_projects");
-      let studioList: any[] = rawStudio ? JSON.parse(rawStudio) : [];
+      let studioList: (Record<string, unknown> & {
+        route?: string;
+        id?: string;
+        coverImage?: string;
+      })[] = rawStudio ? JSON.parse(rawStudio) : [];
       if (!Array.isArray(studioList)) studioList = [];
 
       if (oldRoute && oldRoute.toLowerCase() !== normRoute.toLowerCase()) {
@@ -1504,7 +1565,7 @@ export function saveVaultPage(page: VaultPageItem): void {
           (p) =>
             (p.route || "").toLowerCase() === normRoute.toLowerCase() ||
             p.id === projSlug ||
-            (oldProjSlug && p.id === oldProjSlug)
+            (oldProjSlug && p.id === oldProjSlug),
         );
 
         if (sIdx >= 0) {
@@ -1581,7 +1642,7 @@ export function deleteVaultPage(id: string): void {
           toDelete.map((p) => normalizeProjectSlug(p.route.split("/").pop() || p.name)),
         );
         const filtered = studioList.filter(
-          (cp: any) =>
+          (cp: { route?: string; id?: string; title?: string }) =>
             cp &&
             !deletedRouteSet.has((cp.route || "").toLowerCase()) &&
             !deletedSlugSet.has(String(cp.id || "").toLowerCase()) &&
@@ -1635,7 +1696,9 @@ export function getPageByRoute(route: string): VaultPageItem | undefined {
   const segments = clean.split("/").filter(Boolean);
   if (segments.length === 1) {
     const d = normalizeDisciplineSlug(segments[0]);
-    const single = list.find((p) => normalizeRouteStr(p.route) === `/${d}` || p.id.toLowerCase() === segments[0]);
+    const single = list.find(
+      (p) => normalizeRouteStr(p.route) === `/${d}` || p.id.toLowerCase() === segments[0],
+    );
     if (single) return single;
   } else if (segments.length === 2) {
     const d = normalizeDisciplineSlug(segments[0]);
@@ -1664,7 +1727,12 @@ export function getVaultMedia(): VaultMediaItem[] {
   if (isContentReady()) {
     const deleted = readDeletedKeySet(STORAGE_DELETED_VAULT_MEDIA);
     return getPublishedArray<VaultMediaItem>(STORAGE_VAULT_MEDIA)
-      .filter((item) => item && !deleted.has(item.id?.toLowerCase()) && !deleted.has(item.uniqueCode?.toLowerCase()))
+      .filter(
+        (item) =>
+          item &&
+          !deleted.has(item.id?.toLowerCase()) &&
+          !deleted.has(item.uniqueCode?.toLowerCase()),
+      )
       .map(ensureMediaItemDynamicFields);
   }
   const baseList = getInitialScannedMedia();
@@ -1707,19 +1775,18 @@ export function getVaultMedia(): VaultMediaItem[] {
         customProjects.forEach((cp) => {
           if (!cp || !cp.id) return;
           const cpImages: string[] = Array.isArray(cp.images)
-            ? cp.images.map((im: any) => (typeof im === "string" ? im : im.url))
+            ? cp.images.map((im: string | { url: string }) =>
+                typeof im === "string" ? im : im.url,
+              )
             : cp.coverImage
-            ? [cp.coverImage]
-            : [];
+              ? [cp.coverImage]
+              : [];
           cpImages.forEach((src) => {
             if (!src || src.startsWith("blob:")) return;
             const key = src.toLowerCase();
             const fKey = filenameKeyFromSrc(src);
             const sKey = stemKeyFromSrc(src);
-            if (
-              (fKey && deletedFileKeys.has(fKey)) ||
-              (sKey && deletedStemKeys.has(sKey))
-            ) {
+            if ((fKey && deletedFileKeys.has(fKey)) || (sKey && deletedStemKeys.has(sKey))) {
               return;
             }
             if (
@@ -1810,7 +1877,10 @@ export function getVaultMedia(): VaultMediaItem[] {
             }
             const existingKey = (existing.imgSrc || existing.uniqueCode).toLowerCase();
             const preserveTaxonomy = Boolean(saved.taxonomyModifiedByUser);
-            const nextField = preserveTaxonomy && saved.field ? normalizeDisciplineSlug(saved.field) : existing.field;
+            const nextField =
+              preserveTaxonomy && saved.field
+                ? normalizeDisciplineSlug(saved.field)
+                : existing.field;
             const nextCat = preserveTaxonomy
               ? FLAT_FIELDS.has(nextField)
                 ? ""
@@ -1841,15 +1911,18 @@ export function getVaultMedia(): VaultMediaItem[] {
               project: nextProj,
               assignedRoute: nextAssigned,
               dynamicCode: nextDynamic,
-              taxonomyModifiedByUser: saved.taxonomyModifiedByUser ?? existing.taxonomyModifiedByUser,
-              title: saved.title && saved.title !== existing.dynamicCode ? saved.title : existing.title,
+              taxonomyModifiedByUser:
+                saved.taxonomyModifiedByUser ?? existing.taxonomyModifiedByUser,
+              title:
+                saved.title && saved.title !== existing.dynamicCode ? saved.title : existing.title,
               year: saved.year !== undefined ? saved.year : existing.year,
               isHidden: saved.isHidden !== undefined ? saved.isHidden : existing.isHidden,
               pairedBoxes: saved.pairedBoxes || existing.pairedBoxes,
               caption: saved.caption !== undefined ? saved.caption : existing.caption,
               client: saved.client !== undefined ? saved.client : existing.client,
               model: saved.model !== undefined ? saved.model : existing.model,
-              makeupArtist: saved.makeupArtist !== undefined ? saved.makeupArtist : existing.makeupArtist,
+              makeupArtist:
+                saved.makeupArtist !== undefined ? saved.makeupArtist : existing.makeupArtist,
               assistant: saved.assistant !== undefined ? saved.assistant : existing.assistant,
             });
           } else if (
@@ -1921,16 +1994,16 @@ export function getVaultMedia(): VaultMediaItem[] {
   });
 
   // 5. Write-back healed state to localStorage if corrections were made
-    if (mediaNeedsWriteBack && typeof window !== "undefined") {
-      try {
-        const next = JSON.stringify(Array.from(mediaMap.values()));
-        if (contentStorage.getItem(STORAGE_VAULT_MEDIA) !== next) {
-          contentStorage.setItem(STORAGE_VAULT_MEDIA, next);
-        }
-      } catch (e) {
-        /* ignore */
+  if (mediaNeedsWriteBack && typeof window !== "undefined") {
+    try {
+      const next = JSON.stringify(Array.from(mediaMap.values()));
+      if (contentStorage.getItem(STORAGE_VAULT_MEDIA) !== next) {
+        contentStorage.setItem(STORAGE_VAULT_MEDIA, next);
       }
+    } catch (e) {
+      /* ignore */
     }
+  }
 
   const processed = Array.from(mediaMap.values()).map(ensureMediaItemDynamicFields);
   const customUploads = processed
@@ -1947,10 +2020,10 @@ export function ensureMediaItemDynamicFields(item: VaultMediaItem): VaultMediaIt
   const category = isFlat
     ? ""
     : item.category
-    ? normalizeSpecialtySlug(item.category)
-    : field === "graphic-design"
-    ? "visual-identity"
-    : "fashion-photography";
+      ? normalizeSpecialtySlug(item.category)
+      : field === "graphic-design"
+        ? "visual-identity"
+        : "fashion-photography";
   const rawProj = (item.project || "").trim();
   const isBarePosters =
     field === "graphic-design" &&
@@ -1984,16 +2057,19 @@ export function saveVaultMedia(item: VaultMediaItem): void {
   if (typeof window === "undefined") return;
   const processed = ensureMediaItemDynamicFields(item);
   const list = getVaultMedia();
-  if (list.some((existing) =>
-    existing.id !== processed.id &&
-    existing.assignedRoute === processed.assignedRoute &&
-    existing.imgSrc === processed.imgSrc
-  )) {
-    throw new Error("This media file is already assigned to this project. Edit the existing card instead.");
+  if (
+    list.some(
+      (existing) =>
+        existing.id !== processed.id &&
+        existing.assignedRoute === processed.assignedRoute &&
+        existing.imgSrc === processed.imgSrc,
+    )
+  ) {
+    throw new Error(
+      "This media file is already assigned to this project. Edit the existing card instead.",
+    );
   }
-  const idx = list.findIndex(
-    (m) => m.id === processed.id || m.uniqueCode === processed.uniqueCode
-  );
+  const idx = list.findIndex((m) => m.id === processed.id || m.uniqueCode === processed.uniqueCode);
   if (idx >= 0) {
     list[idx] = { ...list[idx], ...processed };
   } else {
@@ -2024,9 +2100,7 @@ export function deleteVaultMedia(idOrCode: string): void {
         target.uniqueCode.toLowerCase(),
       ]);
     }
-    const filtered = list.filter(
-      (m) => m.id !== target.id && m.uniqueCode !== target.uniqueCode,
-    );
+    const filtered = list.filter((m) => m.id !== target.id && m.uniqueCode !== target.uniqueCode);
     contentStorage.setItem(STORAGE_VAULT_MEDIA, JSON.stringify(filtered));
     notifyVaultUpdated({ type: "media_deleted", id: idOrCode });
   }
@@ -2060,7 +2134,7 @@ export function getMediaByCode(code: string): VaultMediaItem | undefined {
  */
 export function getGalleryMediaForRoute(
   route: string,
-  options?: { includeDescendants?: boolean }
+  options?: { includeDescendants?: boolean },
 ): VaultMediaItem[] {
   const cleanRoute = normalizeRouteStr(route);
   const pages = getVaultPages();
@@ -2083,10 +2157,15 @@ export function getGalleryMediaForRoute(
   const routeSegs = cleanRoute.split("/").filter(Boolean);
   const lastSeg = routeSegs[routeSegs.length - 1] || "";
   const defProj = DEFAULT_PROJECTS.find(
-    (p) => normalizeProjectSlug(p.id) === lastSeg || p.id.toLowerCase() === lastSeg
+    (p) => normalizeProjectSlug(p.id) === lastSeg || p.id.toLowerCase() === lastSeg,
   );
 
-  if (defProj && Array.isArray(defProj.gallery) && defProj.gallery.length > 0 && !includeDescendants) {
+  if (
+    defProj &&
+    Array.isArray(defProj.gallery) &&
+    defProj.gallery.length > 0 &&
+    !includeDescendants
+  ) {
     const orderByStem = new Map<string, number>();
     defProj.gallery.forEach((src, i) => {
       const fKey = filenameKeyFromSrc(src);

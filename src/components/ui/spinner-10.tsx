@@ -20,11 +20,7 @@ export default function LiquidWaveSpinner({ size = "md", className }: LiquidWave
   const reduceMotion = useReducedMotion();
 
   return (
-    <svg
-      viewBox="140 140 220 220"
-      className={cn(sizeClasses[size], className)}
-      aria-hidden="true"
-    >
+    <svg viewBox="140 140 220 220" className={cn(sizeClasses[size], className)} aria-hidden="true">
       <defs>
         <clipPath id={clipId}>
           <circle cx="249.5" cy="249.5" r="107.5" />
@@ -32,14 +28,16 @@ export default function LiquidWaveSpinner({ size = "md", className }: LiquidWave
       </defs>
       <circle cx="249.5" cy="249.5" r="107.5" className="fill-muted" />
       <g clipPath={`url(#${clipId})`}>
-        <motion.g
-          initial={false}
-          animate={{ y: 170.1 }}
-        >
+        <motion.g initial={false} animate={{ y: 170.1 }}>
           <motion.g
             initial={false}
             animate={{ x: reduceMotion ? 0 : -600 }}
-            transition={{ duration: 3.5, repeat: reduceMotion ? 0 : Infinity, ease: "linear", repeatType: "reverse" }}
+            transition={{
+              duration: 3.5,
+              repeat: reduceMotion ? 0 : Infinity,
+              ease: "linear",
+              repeatType: "reverse",
+            }}
           >
             <path d={wavePath} className="fill-secondary opacity-40" />
           </motion.g>

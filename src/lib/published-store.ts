@@ -17,7 +17,6 @@ let loading: Promise<void> | null = null;
 let status = "Loading published content…";
 const publicKeys = new Set<string>(PUBLIC_CONTENT_KEYS);
 
-
 type PublishedSnapshot = { revision: number; content: ContentSnapshot };
 declare global {
   var __getRequestPublishedSnapshot: (() => PublishedSnapshot | undefined) | undefined;
@@ -66,7 +65,7 @@ export function hasPendingRecovery() {
 // Synchronous readers use the current published snapshot in memory.
 export const contentStorage = {
   getItem(key: string): string | null {
-    return publicKeys.has(key) ? (requestSnapshot()?.content ?? content)[key] ?? null : null;
+    return publicKeys.has(key) ? ((requestSnapshot()?.content ?? content)[key] ?? null) : null;
   },
   setItem(key: string, value: string) {
     if (typeof window === "undefined") return;
@@ -84,7 +83,8 @@ export function getPublishedArray<T>(key: string): T[] {
   const raw = contentStorage.getItem(key);
   if (!raw) throw new Error(`Published content is missing ${key}.`);
   const parsed = JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error(`Published content has an invalid ${key} collection.`);
+  if (!Array.isArray(parsed))
+    throw new Error(`Published content has an invalid ${key} collection.`);
   return parsed as T[];
 }
 
@@ -104,11 +104,15 @@ export async function refreshPublishedContent(fresh = false): Promise<void> {
       });
       if (dirty || generation !== started) return;
       if (response.status === 304) {
-        setStatus(hasPendingRecovery() ? "Unsaved changes are waiting to be sent. Retry saving." : "Published content loaded");
+        setStatus(
+          hasPendingRecovery()
+            ? "Unsaved changes are waiting to be sent. Retry saving."
+            : "Published content loaded",
+        );
         return;
       }
       if (!response.ok) throw new Error(`Published content request failed (${response.status}).`);
-      const data = await response.json() as PublishedSnapshot;
+      const data = (await response.json()) as PublishedSnapshot;
       validateSnapshot(data.content);
       if (dirty || generation !== started) return;
       if (data.revision > revision) {
@@ -178,7 +182,9 @@ export async function flushContentSave(): Promise<void> {
     window.removeEventListener("beforeunload", warnIfUnsaved);
     setStatus("Saved to server");
   } catch (error) {
-    setStatus(`Not saved: ${error instanceof Error ? error.message : String(error)} Keep this tab open to retry.`);
+    setStatus(
+      `Not saved: ${error instanceof Error ? error.message : String(error)} Keep this tab open to retry.`,
+    );
   } finally {
     saving = false;
   }

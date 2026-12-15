@@ -65,11 +65,15 @@ console.log(`Growing ${under.length} files into 2-3MB band...`);
 for (let i = 0; i < under.length; i++) {
   const f = under[i];
   const before = fs.statSync(f).size;
-  process.stdout.write(`[${i + 1}/${under.length}] ${f} ${(before / (1024 * 1024)).toFixed(2)}MB ... `);
+  process.stdout.write(
+    `[${i + 1}/${under.length}] ${f} ${(before / (1024 * 1024)).toFixed(2)}MB ... `,
+  );
   try {
     const r = await growToBand(f);
     const ok = r.size >= MIN && r.size <= MAX;
-    console.log(`-> ${(r.size / (1024 * 1024)).toFixed(2)}MB w=${r.width} q=${r.quality}${ok ? "" : " WARN"}`);
+    console.log(
+      `-> ${(r.size / (1024 * 1024)).toFixed(2)}MB w=${r.width} q=${r.quality}${ok ? "" : " WARN"}`,
+    );
   } catch (e) {
     console.log(`ERROR ${e.message}`);
   }

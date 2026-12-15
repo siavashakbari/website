@@ -52,7 +52,7 @@ const HoverFooter = lazy(() =>
   import("@/components/HoverFooter").then((m) => ({ default: m.HoverFooter })),
 );
 
-function ErrorComponent({ error, reset }: { error: any; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   const locale = useLocale();
@@ -170,7 +170,9 @@ function RootShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    const finePointer = window.matchMedia("(any-hover: hover) and (any-pointer: fine) and (forced-colors: none)");
+    const finePointer = window.matchMedia(
+      "(any-hover: hover) and (any-pointer: fine) and (forced-colors: none)",
+    );
     let frame = 0;
     let pointer: PointerEvent;
     let litPills = new Set<HTMLElement>();
@@ -196,7 +198,10 @@ function RootShell({ children }: { children: ReactNode }) {
         if (!rect.width || !rect.height) continue;
         const x = clientX - rect.left;
         const y = clientY - rect.top;
-        const distance = Math.hypot(Math.max(0, -x, x - rect.width), Math.max(0, -y, y - rect.height));
+        const distance = Math.hypot(
+          Math.max(0, -x, x - rect.width),
+          Math.max(0, -y, y - rect.height),
+        );
         if (distance < 70) glows.push({ pill, x, y, strength: 1 - distance / 70 });
       }
 
@@ -350,7 +355,7 @@ function WorksDropdown({ active }: { active: boolean }) {
             className="rounded-none p-0 focus:bg-foreground/5"
           >
             <Link
-              to={discipline.path as any}
+              to={discipline.path}
               className="menu-hover-glow block cursor-pointer px-3 py-2 text-xs font-normal uppercase tracking-widest text-foreground data-[status=active]:font-bold data-[status=active]:text-secondary"
             >
               {discipline.label}
@@ -382,7 +387,12 @@ function Header() {
               aria-label={locale === "fa" ? "سیاوش اکبری — خانه" : "Siavash Akbari — Home"}
             >
               <Logo className="site-header-wordmark block h-auto w-[clamp(88.4px,29.75vw,210.8px)] sm:h-[21.42px] sm:w-auto" />
-              <House className="site-header-home-icon" size={24} strokeWidth={1.8} aria-hidden="true" />
+              <House
+                className="site-header-home-icon"
+                size={24}
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
             </Link>
             <LanguageSwitch />
           </div>
@@ -539,7 +549,7 @@ function MobileNav() {
                     {navItems.map((discipline) => (
                       <Link
                         key={discipline.key}
-                        to={discipline.path as any}
+                        to={discipline.path}
                         onClick={() => setOpen(false)}
                         className="menu-hover-glow text-base font-normal uppercase tracking-widest text-foreground/80 data-[status=active]:font-bold data-[status=active]:text-secondary"
                       >
@@ -591,7 +601,9 @@ function MobileNav() {
 function RootComponent() {
   seedPublishedContent(Route.useLoaderData());
   useEffect(startPublishedContentSync, []);
-  const [publishedRevision, setPublishedRevision] = useState(() => getPublishedHydrationSnapshot().revision);
+  const [publishedRevision, setPublishedRevision] = useState(
+    () => getPublishedHydrationSnapshot().revision,
+  );
   useEffect(() => {
     const update = () => setPublishedRevision(getPublishedHydrationSnapshot().revision);
     window.addEventListener(CONTENT_STATUS_EVENT, update);
@@ -701,10 +713,13 @@ function RootComponent() {
   }, [pathname]);
 
   const appearance = isVaultPage ? undefined : readSiteContent()?.appearance;
-  const appearanceStyle = appearance && Object.fromEntries(
-    appearanceSettings.filter(setting => appearance[setting.id] !== undefined)
-      .map(setting => ["--vault-" + setting.id, appearance[setting.id]]),
-  );
+  const appearanceStyle =
+    appearance &&
+    Object.fromEntries(
+      appearanceSettings
+        .filter((setting) => appearance[setting.id] !== undefined)
+        .map((setting) => ["--vault-" + setting.id, appearance[setting.id]]),
+    );
   return (
     <QueryClientProvider client={queryClient}>
       <div

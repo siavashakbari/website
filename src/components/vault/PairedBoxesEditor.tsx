@@ -11,24 +11,33 @@ export interface KeyValuePair {
 }
 
 function serializedPairs(pairs: KeyValuePair[]): string {
-  return JSON.stringify(pairs.map((pair, index) => ({
-    id: pair.id || `legacy-${index}`,
-    key: pair.key,
-    value: pair.value,
-    keyFa: pair.keyFa || "",
-    valueFa: pair.valueFa || "",
-  })), null, 2);
+  return JSON.stringify(
+    pairs.map((pair, index) => ({
+      id: pair.id || `legacy-${index}`,
+      key: pair.key,
+      value: pair.value,
+      keyFa: pair.keyFa || "",
+      valueFa: pair.valueFa || "",
+    })),
+    null,
+    2,
+  );
 }
 
 function parsePairs(raw: string, previous: KeyValuePair[]): KeyValuePair[] {
   const parsed: unknown = JSON.parse(raw || "[]");
   if (Array.isArray(parsed)) {
     return parsed.map((entry, index) => {
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error(`Row ${index + 1} must be an object.`);
+      if (!entry || typeof entry !== "object" || Array.isArray(entry))
+        throw new Error(`Row ${index + 1} must be an object.`);
       const row = entry as Record<string, unknown>;
-      if (typeof row.key !== "string" || typeof row.value !== "string") throw new Error(`Row ${index + 1} needs string key and value fields.`);
+      if (typeof row.key !== "string" || typeof row.value !== "string")
+        throw new Error(`Row ${index + 1} needs string key and value fields.`);
       return {
-        id: typeof row.id === "string" && row.id ? row.id : previous[index]?.id || crypto.randomUUID(),
+        id:
+          typeof row.id === "string" && row.id
+            ? row.id
+            : previous[index]?.id || crypto.randomUUID(),
         key: row.key,
         value: row.value,
         keyFa: typeof row.keyFa === "string" ? row.keyFa : "",
@@ -87,8 +96,11 @@ export function PairedBoxesEditor({
         onChange(newPairs);
         setJsonError(null);
         setIsJsonMode(false);
-      } catch (err: any) {
-        setJsonError(err.message || "Invalid JSON syntax. Please correct before switching.");
+      } catch (err) {
+        setJsonError(
+          (err instanceof Error && err.message) ||
+            "Invalid JSON syntax. Please correct before switching.",
+        );
       }
     }
   };
@@ -97,7 +109,11 @@ export function PairedBoxesEditor({
     onChange([...pairs, { id: crypto.randomUUID(), key: "", value: "", keyFa: "", valueFa: "" }]);
   };
 
-  const handleUpdatePair = (index: number, field: "key" | "value" | "keyFa" | "valueFa", val: string) => {
+  const handleUpdatePair = (
+    index: number,
+    field: "key" | "value" | "keyFa" | "valueFa",
+    val: string,
+  ) => {
     const next = [...pairs];
     next[index] = { ...next[index], [field]: val };
     onChange(next);
@@ -200,7 +216,8 @@ export function PairedBoxesEditor({
             className="w-full bg-black/70 border border-white/15 rounded-lg p-3 font-mono text-xs text-[#2CE3C0] focus:outline-none focus:border-[#2CE3C0] transition-colors resize-y selection:bg-[#2CE3C0] selection:text-black"
           />
           <p className="text-[11px] text-neutral-500 font-mono">
-            JSON arrays preserve row order, duplicate labels, and both translations. Legacy objects can still be imported.
+            JSON arrays preserve row order, duplicate labels, and both translations. Legacy objects
+            can still be imported.
           </p>
         </div>
       ) : (
@@ -213,19 +230,52 @@ export function PairedBoxesEditor({
           ) : (
             <div className="space-y-2">
               {pairs.map((pair, idx) => (
-                <div key={pair.id || `legacy-${idx}`} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-white/10 p-3">
+                <div
+                  key={pair.id || `legacy-${idx}`}
+                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-white/10 p-3"
+                >
                   <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                    <label className="min-w-0 text-[11px] text-neutral-400">English label
-                      <input type="text" dir="ltr" value={pair.key} onChange={(e) => handleUpdatePair(idx, "key", e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-xs text-white" />
+                    <label className="min-w-0 text-[11px] text-neutral-400">
+                      English label
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={pair.key}
+                        onChange={(e) => handleUpdatePair(idx, "key", e.target.value)}
+                        className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-xs text-white"
+                      />
                     </label>
-                    <label className="min-w-0 text-[11px] text-neutral-400">English value
-                      <input type="text" dir="ltr" value={pair.value} onChange={(e) => handleUpdatePair(idx, "value", e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-xs text-white" />
+                    <label className="min-w-0 text-[11px] text-neutral-400">
+                      English value
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={pair.value}
+                        onChange={(e) => handleUpdatePair(idx, "value", e.target.value)}
+                        className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 text-xs text-white"
+                      />
                     </label>
-                    <label className="min-w-0 text-[11px] text-neutral-400">Persian label
-                      <input type="text" dir="rtl" lang="fa" value={pair.keyFa || ""} onChange={(e) => handleUpdatePair(idx, "keyFa", e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 font-farsi text-xs text-white" />
+                    <label className="min-w-0 text-[11px] text-neutral-400">
+                      Persian label
+                      <input
+                        type="text"
+                        dir="rtl"
+                        lang="fa"
+                        value={pair.keyFa || ""}
+                        onChange={(e) => handleUpdatePair(idx, "keyFa", e.target.value)}
+                        className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 font-farsi text-xs text-white"
+                      />
                     </label>
-                    <label className="min-w-0 text-[11px] text-neutral-400">Persian value
-                      <input type="text" dir="rtl" lang="fa" value={pair.valueFa || ""} onChange={(e) => handleUpdatePair(idx, "valueFa", e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 font-farsi text-xs text-white" />
+                    <label className="min-w-0 text-[11px] text-neutral-400">
+                      Persian value
+                      <input
+                        type="text"
+                        dir="rtl"
+                        lang="fa"
+                        value={pair.valueFa || ""}
+                        onChange={(e) => handleUpdatePair(idx, "valueFa", e.target.value)}
+                        className="mt-1 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 px-3 py-2 font-farsi text-xs text-white"
+                      />
                     </label>
                   </div>
                   <VaultDeleteButton

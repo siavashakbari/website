@@ -1718,8 +1718,7 @@ function SettingsView({ data, submit, busy, download }: ViewProps & { download: 
           ]}
         />
         <p className={muted}>
-          UTC schedule for the saved time{" "}
-          <code>{utcReminderSchedule(data.settings)}</code>.
+          UTC schedule for the saved time <code>{utcReminderSchedule(data.settings)}</code>.
         </p>
         <div className="flex flex-wrap gap-2">
           <button

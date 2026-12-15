@@ -20,7 +20,14 @@ import {
   Hash,
 } from "lucide-react";
 import { getBlogPostBySlug, getMergedBlogPosts } from "@/lib/studio-store";
-import { getSiteUrl, absoluteUrl, pageHead, jsonLdScript, publicAssetUrl, seoDate } from "@/lib/seo";
+import {
+  getSiteUrl,
+  absoluteUrl,
+  pageHead,
+  jsonLdScript,
+  publicAssetUrl,
+  seoDate,
+} from "@/lib/seo";
 import { BackToTop } from "@/components/BackToTop";
 
 export const Route = createFileRoute("/blog/$slug")({
@@ -66,7 +73,7 @@ export const Route = createFileRoute("/blog/$slug")({
         name: "Siavash Akbari",
         url: siteUrl,
       },
-      keywords: ((post as any).tags || []).join(", "),
+      keywords: (post.tags || []).join(", "),
     };
 
     const breadcrumbSchema = {
@@ -111,11 +118,15 @@ export const Route = createFileRoute("/blog/$slug")({
 
 function BlogPostDetailPage() {
   const { post: initialPost, slug } = Route.useLoaderData();
-  const [post, setPost] = useState<any>(initialPost || (() => getBlogPostBySlug(slug)));
+  const [post, setPost] = useState<ReturnType<typeof getBlogPostBySlug>>(
+    initialPost || (() => getBlogPostBySlug(slug)),
+  );
   const [allPosts, setAllPosts] = useState(() => getMergedBlogPosts());
   const [copied, setCopied] = useState(false);
   const lang = useLocale();
-  const shareUrl = absoluteUrl(withLocale(`/blog/${initialPost?.slug || slug}`, initialPost.titleFa?.trim() ? lang : "en"));
+  const shareUrl = absoluteUrl(
+    withLocale(`/blog/${initialPost?.slug || slug}`, initialPost.titleFa?.trim() ? lang : "en"),
+  );
 
   const isFa = lang === "fa";
 
@@ -403,7 +414,7 @@ function BlogPostDetailPage() {
               <span>{isFa ? "فهرست عناوین" : "Table of Contents"}</span>
             </div>
             <ol className="mt-4 space-y-2">
-              {post.sections.map((section: any, idx: number) => {
+              {post.sections.map((section, idx) => {
                 const headingText = isFa ? section.headingFa || section.heading : section.heading;
                 return (
                   <li key={idx}>
@@ -424,7 +435,7 @@ function BlogPostDetailPage() {
         {/* Body Content Sections */}
         {post.blocks === undefined && post.sections && post.sections.length > 0 ? (
           <article className="space-y-12">
-            {post.sections.map((section: any, idx: number) => {
+            {post.sections.map((section, idx) => {
               const headingText = isFa ? section.headingFa || section.heading : section.heading;
               const bodyParas =
                 isFa && section.bodyFa && section.bodyFa.length > 0 ? section.bodyFa : section.body;
@@ -506,70 +517,99 @@ function BlogPostDetailPage() {
           </article>
         ) : (
           <article className="space-y-6 text-base leading-relaxed text-foreground/85 md:text-lg">
-            {(post.blocks ?? [{
-              id: "legacy-body", kind: "text" as const,
-              en: post.contentMarkdown || post.excerpt,
-              fa: post.contentMarkdownFa || post.excerptFa || "",
-            }]).map((entry: BlogBlock) => {
+            {(
+              post.blocks ?? [
+                {
+                  id: "legacy-body",
+                  kind: "text" as const,
+                  en: post.contentMarkdown || post.excerpt,
+                  fa: post.contentMarkdownFa || post.excerptFa || "",
+                },
+              ]
+            ).map((entry: BlogBlock) => {
               const copy = localizedText(entry.en, entry.fa, lang);
               const attributes = { lang: copy.lang, dir: copy.lang === "fa" ? "rtl" : "ltr" };
-              if (entry.kind !== "text") return (
-                <figure key={entry.id} className="my-8">
-                  {entry.kind === "video"
-                    ? <video src={entry.url} controls playsInline preload="metadata" className="w-full rounded-xl" aria-label={copy.text || undefined} />
-                    : <img src={entry.url} alt={copy.text} loading="lazy" className="mx-auto max-w-full rounded-xl" />}
-                  {copy.text && <figcaption {...attributes} className="mt-3 text-center text-sm text-foreground/60">{copy.text}</figcaption>}
-                </figure>
+              if (entry.kind !== "text")
+                return (
+                  <figure key={entry.id} className="my-8">
+                    {entry.kind === "video" ? (
+                      <video
+                        src={entry.url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="w-full rounded-xl"
+                        aria-label={copy.text || undefined}
+                      />
+                    ) : (
+                      <img
+                        src={entry.url}
+                        alt={copy.text}
+                        loading="lazy"
+                        className="mx-auto max-w-full rounded-xl"
+                      />
+                    )}
+                    {copy.text && (
+                      <figcaption
+                        {...attributes}
+                        className="mt-3 text-center text-sm text-foreground/60"
+                      >
+                        {copy.text}
+                      </figcaption>
+                    )}
+                  </figure>
+                );
+              return (
+                <div key={entry.id} {...attributes} className="space-y-6">
+                  {copy.text.split(/\r?\n\s*\r?\n/).map((block, idx) => {
+                    const trimmed = block.trim();
+                    if (!trimmed) return null;
+                    if (trimmed.startsWith("### ")) {
+                      return (
+                        <h3
+                          key={idx}
+                          className="font-display text-xl font-normal tracking-tight text-foreground md:text-2xl pt-4"
+                        >
+                          {trimmed.replace(/^###\s+/, "")}
+                        </h3>
+                      );
+                    }
+                    if (trimmed.startsWith("## ")) {
+                      return (
+                        <h2
+                          key={idx}
+                          className="font-display text-2xl font-normal tracking-tight text-foreground md:text-3xl pt-6"
+                        >
+                          {trimmed.replace(/^##\s+/, "")}
+                        </h2>
+                      );
+                    }
+                    if (trimmed.startsWith("# ")) {
+                      return (
+                        <h1
+                          key={idx}
+                          className="font-display text-3xl font-normal tracking-tight text-foreground md:text-4xl pt-8"
+                        >
+                          {trimmed.replace(/^#\s+/, "")}
+                        </h1>
+                      );
+                    }
+                    if (trimmed.startsWith("> ")) {
+                      return (
+                        <figure
+                          key={idx}
+                          className={`my-6 ${isFa ? "border-r-2 pr-6 pl-4" : "border-l-2 pl-6 pr-4"} border-secondary bg-secondary/[0.03] py-4`}
+                        >
+                          <blockquote className="font-display text-lg italic text-foreground/90 md:text-xl">
+                            {trimmed.replace(/^>\s*/, "")}
+                          </blockquote>
+                        </figure>
+                      );
+                    }
+                    return <p key={idx}>{trimmed}</p>;
+                  })}
+                </div>
               );
-              return <div key={entry.id} {...attributes} className="space-y-6">
-                {copy.text.split(/\r?\n\s*\r?\n/).map((block, idx) => {
-                const trimmed = block.trim();
-                if (!trimmed) return null;
-                if (trimmed.startsWith("### ")) {
-                  return (
-                    <h3
-                      key={idx}
-                      className="font-display text-xl font-normal tracking-tight text-foreground md:text-2xl pt-4"
-                    >
-                      {trimmed.replace(/^###\s+/, "")}
-                    </h3>
-                  );
-                }
-                if (trimmed.startsWith("## ")) {
-                  return (
-                    <h2
-                      key={idx}
-                      className="font-display text-2xl font-normal tracking-tight text-foreground md:text-3xl pt-6"
-                    >
-                      {trimmed.replace(/^##\s+/, "")}
-                    </h2>
-                  );
-                }
-                if (trimmed.startsWith("# ")) {
-                  return (
-                    <h1
-                      key={idx}
-                      className="font-display text-3xl font-normal tracking-tight text-foreground md:text-4xl pt-8"
-                    >
-                      {trimmed.replace(/^#\s+/, "")}
-                    </h1>
-                  );
-                }
-                if (trimmed.startsWith("> ")) {
-                  return (
-                    <figure
-                      key={idx}
-                      className={`my-6 ${isFa ? "border-r-2 pr-6 pl-4" : "border-l-2 pl-6 pr-4"} border-secondary bg-secondary/[0.03] py-4`}
-                    >
-                      <blockquote className="font-display text-lg italic text-foreground/90 md:text-xl">
-                        {trimmed.replace(/^>\s*/, "")}
-                      </blockquote>
-                    </figure>
-                  );
-                }
-                return <p key={idx}>{trimmed}</p>;
-                })}
-              </div>;
             })}
           </article>
         )}
@@ -603,7 +643,7 @@ function BlogPostDetailPage() {
         <div className="mt-12 rounded-2xl border border-foreground/15 bg-foreground/[0.02] p-8 md:p-10">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
             <img
-              src={(post as any).author?.avatar || "/og.jpg"}
+              src={post.author?.avatar || "/og.jpg"}
               alt={authorName.text}
               className="h-20 w-20 rounded-full border-2 border-secondary/40 object-cover shadow-[0_0_16px_rgba(63,235,204,0.25)]"
             />

@@ -77,7 +77,9 @@ export const DISCIPLINES: DisciplineCard[] = [
     labelFa: "عکاسی محصول",
     image: productImg,
     disciplines: ["photography"],
-    match: (c) => c.toLowerCase().includes("product photo") || (c.toLowerCase().includes("product") && !c.toLowerCase().includes("design")),
+    match: (c) =>
+      c.toLowerCase().includes("product photo") ||
+      (c.toLowerCase().includes("product") && !c.toLowerCase().includes("design")),
     blurb: "Objects photographed with intent — light, form, material.",
     blurbFa: "عکاسی هدفمند از اشیا؛ نور، فرم و ماده.",
   },

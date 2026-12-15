@@ -115,7 +115,7 @@ function HorizontalMediaTile({
   if (item.href) {
     return (
       <Link
-        to={item.href as any}
+        to={item.href}
         className="w-full cursor-pointer overflow-hidden bg-card transition-opacity hover:opacity-95 group select-none lg:w-auto lg:shrink-0 lg:h-full lg:max-h-full lg:bg-transparent lg:py-2"
         title={item.alt || item.title || `${label} — item ${index + 1}`}
       >

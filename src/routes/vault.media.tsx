@@ -65,7 +65,9 @@ function VaultMediaView() {
 
   // New media modal state
   const [uploadingFile, setUploadingFile] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<{ percent: number; message: string } | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<{ percent: number; message: string } | null>(
+    null,
+  );
   const [savingMedia, setSavingMedia] = useState(false);
   const [deletingMediaId, setDeletingMediaId] = useState<string | null>(null);
   const [deletedCounts, setDeletedCounts] = useState({ pages: 0, media: 0 });
@@ -104,19 +106,28 @@ function VaultMediaView() {
   }, [pages]);
 
   const projectPageOptions = useMemo(() => {
-    const pageByRoute = new Map(pages.map((page) => [page.route.toLowerCase().replace(/\/+$/, ""), page]));
+    const pageByRoute = new Map(
+      pages.map((page) => [page.route.toLowerCase().replace(/\/+$/, ""), page]),
+    );
     const routes = new Set(
       mediaList
         .filter((media) => fieldFilter === "all" || media.field.toLowerCase() === fieldFilter)
         .map((media) => media.assignedRoute.toLowerCase().replace(/\/+$/, ""))
         .filter(Boolean),
     );
-    return [...routes].map((route) => {
-      const page = pageByRoute.get(route);
-      const parent = page?.parentRoute ? pageByRoute.get(page.parentRoute.toLowerCase().replace(/\/+$/, "")) : undefined;
-      const fallbackName = route.split("/").filter(Boolean).pop()?.replace(/-/g, " ") || route;
-      return { route, label: `${page?.name || fallbackName}${parent ? ` · ${parent.name}` : ""}` };
-    }).sort((a, b) => a.label.localeCompare(b.label));
+    return [...routes]
+      .map((route) => {
+        const page = pageByRoute.get(route);
+        const parent = page?.parentRoute
+          ? pageByRoute.get(page.parentRoute.toLowerCase().replace(/\/+$/, ""))
+          : undefined;
+        const fallbackName = route.split("/").filter(Boolean).pop()?.replace(/-/g, " ") || route;
+        return {
+          route,
+          label: `${page?.name || fallbackName}${parent ? ` · ${parent.name}` : ""}`,
+        };
+      })
+      .sort((a, b) => a.label.localeCompare(b.label));
   }, [mediaList, pages, fieldFilter]);
 
   // Copy code helper
@@ -148,7 +159,9 @@ function VaultMediaView() {
       await waitForPublishedContentSave();
       for (const source of queued) await runMediaCleanup([source]);
     } catch (error) {
-      alert(`Media removal is not fully finished: ${error instanceof Error ? error.message : String(error)}. The Vault will retry file cleanup on your next visit.`);
+      alert(
+        `Media removal is not fully finished: ${error instanceof Error ? error.message : String(error)}. The Vault will retry file cleanup on your next visit.`,
+      );
     } finally {
       setDeletingMediaId(null);
     }
@@ -166,8 +179,8 @@ function VaultMediaView() {
     const nextCategory = isFlat
       ? ""
       : updates.category !== undefined
-      ? updates.category
-      : item.category;
+        ? updates.category
+        : item.category;
     const nextProject = updates.project !== undefined ? updates.project : item.project;
 
     const assignedRoute = buildAssignedRoute(nextField, nextCategory, nextProject);
@@ -182,7 +195,9 @@ function VaultMediaView() {
 
     const pairValue = (keys: string[]) => {
       if (!updates.pairedBoxes) return undefined;
-      const hit = updates.pairedBoxes.find((p) => keys.includes((p.key || "").trim().toLowerCase()));
+      const hit = updates.pairedBoxes.find((p) =>
+        keys.includes((p.key || "").trim().toLowerCase()),
+      );
       return hit ? hit.value : "";
     };
 
@@ -207,7 +222,7 @@ function VaultMediaView() {
         : {}),
       taxonomyModifiedByUser: taxonomyChanged
         ? true
-        : updates.taxonomyModifiedByUser ?? item.taxonomyModifiedByUser,
+        : (updates.taxonomyModifiedByUser ?? item.taxonomyModifiedByUser),
     };
 
     saveVaultMedia(updated);
@@ -230,31 +245,25 @@ function VaultMediaView() {
       // when configured, so the Vault entry works on every device. The local
       // blob is discarded after a successful upload.
       if (sized.blob) {
-        const cloudName = sized.rawExt
-          ? `media${sized.rawExt.toLowerCase()}`
-          : "media.mp4";
+        const cloudName = sized.rawExt ? `media${sized.rawExt.toLowerCase()}` : "media.mp4";
         setUploadProgress({ percent: 90, message: "Uploading video to cloud storage..." });
-        try {
-          const uploaded = await uploadToCloudStorage(sized.blob, cloudName, {
-            contentType: sized.blob.type,
-            onProgress: (pct: number) =>
-              setUploadProgress({
-                percent: Math.min(99, 90 + Math.round(pct * 0.09)),
-                message: `Uploading to cloud storage... ${pct}%`,
-              }),
-          });
-          if (sized.fullUrl.startsWith("blob:")) {
-            try {
-              URL.revokeObjectURL(sized.fullUrl);
-            } catch {
-              /* ignore */
-            }
+        const uploaded = await uploadToCloudStorage(sized.blob, cloudName, {
+          contentType: sized.blob.type,
+          onProgress: (pct: number) =>
+            setUploadProgress({
+              percent: Math.min(99, 90 + Math.round(pct * 0.09)),
+              message: `Uploading to cloud storage... ${pct}%`,
+            }),
+        });
+        if (sized.fullUrl.startsWith("blob:")) {
+          try {
+            URL.revokeObjectURL(sized.fullUrl);
+          } catch {
+            /* ignore */
           }
-          sized.fullUrl = uploaded.url;
-          sized.blob = undefined;
-        } catch (err: any) {
-          throw err;
         }
+        sized.fullUrl = uploaded.url;
+        sized.blob = undefined;
       }
 
       if (newSizedMedia?.fullUrl?.startsWith("blob:")) {
@@ -266,8 +275,10 @@ function VaultMediaView() {
       }
       setNewSizedMedia(sized);
       setNewExternalUrl("");
-    } catch (err: any) {
-      alert(`Error processing media upload: ${err?.message || "Unsupported file"}`);
+    } catch (err) {
+      alert(
+        `Error processing media upload: ${(err instanceof Error && err.message) || "Unsupported file"}`,
+      );
     } finally {
       setUploadingFile(false);
       setUploadProgress(null);
@@ -307,13 +318,24 @@ function VaultMediaView() {
       const dynamicCode = buildDynamicMediaCode(uniqueCode, field, category, project);
 
       if (newSizedMedia?.blob && !newSizedMedia.isVideo) {
-        const duplicate = await findDuplicateImageInProject(newSizedMedia.blob, assignedRoute, getVaultMedia());
+        const duplicate = await findDuplicateImageInProject(
+          newSizedMedia.blob,
+          assignedRoute,
+          getVaultMedia(),
+        );
         if (duplicate) {
-          alert(`This image is already in this project as ${duplicate.title || duplicate.dynamicCode}. Edit that card instead of uploading it again.`);
+          alert(
+            `This image is already in this project as ${duplicate.title || duplicate.dynamicCode}. Edit that card instead of uploading it again.`,
+          );
           return;
         }
       }
-      if (externalUrl && getVaultMedia().some((item) => item.assignedRoute === assignedRoute && item.imgSrc === externalUrl)) {
+      if (
+        externalUrl &&
+        getVaultMedia().some(
+          (item) => item.assignedRoute === assignedRoute && item.imgSrc === externalUrl,
+        )
+      ) {
         alert("This media URL is already in this project. Edit the existing card instead.");
         return;
       }
@@ -330,7 +352,10 @@ function VaultMediaView() {
         const rawExt = newSizedMedia.rawExt || (isVideo ? ".mp4" : ".jpg");
         ext = rawExt.toUpperCase();
         if (newSizedMedia.blob) {
-          const uploaded = await uploadToCloudStorage(newSizedMedia.blob, `media${rawExt.toLowerCase()}`);
+          const uploaded = await uploadToCloudStorage(
+            newSizedMedia.blob,
+            `media${rawExt.toLowerCase()}`,
+          );
           if (newSizedMedia.fullUrl.startsWith("blob:")) {
             try {
               URL.revokeObjectURL(newSizedMedia.fullUrl);
@@ -345,16 +370,25 @@ function VaultMediaView() {
           thumbSrc = newSizedMedia.thumbUrl;
         }
       } else {
-        const response = await fetch(externalUrl, { credentials: "omit", referrerPolicy: "no-referrer" }).catch(() => null);
+        const response = await fetch(externalUrl, {
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+        }).catch(() => null);
         if (!response?.ok) {
-          throw new Error("The original host did not allow importing this file. Upload the file directly to Vault.");
+          throw new Error(
+            "The original host did not allow importing this file. Upload the file directly to Vault.",
+          );
         }
         const blob = await response.blob();
-        if (!/^(image|video)\//.test(blob.type)) throw new Error("The URL must point directly to an image or video.");
+        if (!/^(image|video)\//.test(blob.type))
+          throw new Error("The URL must point directly to an image or video.");
         const originalName = new URL(externalUrl).pathname.split("/").pop() || "upload";
-        const sized = await processMediaUpload(new File([blob], originalName, { type: blob.type }), {
-          compressOversizedVideo: true,
-        });
+        const sized = await processMediaUpload(
+          new File([blob], originalName, { type: blob.type }),
+          {
+            compressOversizedVideo: true,
+          },
+        );
         try {
           isVideo = sized.isVideo;
           videoDurationSeconds = sized.durationSec;
@@ -412,8 +446,8 @@ function VaultMediaView() {
       setNewCategory("");
       setNewProject("");
       setNewPairs([]);
-    } catch (err: any) {
-      alert(`Error saving media: ${err?.message || "Unexpected error"}`);
+    } catch (err) {
+      alert(`Error saving media: ${(err instanceof Error && err.message) || "Unexpected error"}`);
     } finally {
       setSavingMedia(false);
     }
@@ -432,7 +466,10 @@ function VaultMediaView() {
         if (normField !== fieldFilter.toLowerCase()) return false;
       }
 
-      if (projectFilter !== "all" && m.assignedRoute.toLowerCase().replace(/\/+$/, "") !== projectFilter) {
+      if (
+        projectFilter !== "all" &&
+        m.assignedRoute.toLowerCase().replace(/\/+$/, "") !== projectFilter
+      ) {
         return false;
       }
 
@@ -492,14 +529,14 @@ function VaultMediaView() {
             <ImageIcon className="w-3.5 h-3.5" />
             <span>MEDIA ASSETS VAULT</span>
           </div>
-          <h1 className="vault-page-title">
-            Media Library ({mediaList.length})
-          </h1>
+          <h1 className="vault-page-title">Media Library ({mediaList.length})</h1>
           <p className="vault-page-description">
-            All scanned website photos and videos. Each media card carries a static 4-digit unique code
-            and a dynamic route-bound code (e.g.{" "}
-            <span className="font-mono text-[#2CE3C0]">1221-GRAPHIC-DESIGN-VISUAL-IDENTITY-AHURA-CCTV</span>). Sizing
-            is automatically optimized upon upload.
+            All scanned website photos and videos. Each media card carries a static 4-digit unique
+            code and a dynamic route-bound code (e.g.{" "}
+            <span className="font-mono text-[#2CE3C0]">
+              1221-GRAPHIC-DESIGN-VISUAL-IDENTITY-AHURA-CCTV
+            </span>
+            ). Sizing is automatically optimized upon upload.
           </p>
         </div>
 
@@ -608,7 +645,9 @@ function VaultMediaView() {
           >
             <option value="all">All Project Pages</option>
             {projectPageOptions.map((page) => (
-              <option key={page.route} value={page.route}>{page.label}</option>
+              <option key={page.route} value={page.route}>
+                {page.label}
+              </option>
             ))}
           </select>
         </div>
@@ -618,7 +657,7 @@ function VaultMediaView() {
           <select
             value={visibilityFilter}
             onChange={(e) => {
-              setVisibilityFilter(e.target.value as any);
+              setVisibilityFilter(e.target.value as typeof visibilityFilter);
               setCurrentPage(1);
             }}
             className="w-full bg-[#121212] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0] font-mono"
@@ -662,8 +701,8 @@ function VaultMediaView() {
         <div className="flex items-center justify-between border-t border-white/10 pt-6">
           <span className="text-xs font-mono text-neutral-400">
             Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
-            {Math.min(currentPage * ITEMS_PER_PAGE, filteredMedia.length)} of{" "}
-            {filteredMedia.length} items
+            {Math.min(currentPage * ITEMS_PER_PAGE, filteredMedia.length)} of {filteredMedia.length}{" "}
+            items
           </span>
 
           <div className="flex items-center gap-2">
@@ -686,7 +725,11 @@ function VaultMediaView() {
                 onChange={(e) => setPageInput(e.target.value.replace(/\D/g, ""))}
                 onBlur={submitPageInput}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
+                  if (
+                    e.key === "Enter" &&
+                    !e.nativeEvent.isComposing &&
+                    e.nativeEvent.keyCode !== 229
+                  ) {
                     e.preventDefault();
                     e.currentTarget.blur();
                   }
@@ -746,7 +789,9 @@ function VaultMediaView() {
                         <div className="w-full max-w-xs bg-white/10 rounded-full h-1.5 overflow-hidden">
                           <div
                             className="bg-[#2CE3C0] h-full transition-all duration-200"
-                            style={{ width: `${Math.min(100, Math.max(4, uploadProgress.percent))}%` }}
+                            style={{
+                              width: `${Math.min(100, Math.max(4, uploadProgress.percent))}%`,
+                            }}
                           />
                         </div>
                       )}
@@ -776,7 +821,8 @@ function VaultMediaView() {
                           Dimensions: {newSizedMedia.width}x{newSizedMedia.height}px
                         </span>
                         <span className="text-neutral-400 block">
-                          Full: {(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB ({newSizedMedia.fullSizeKb} KB) | Thumb: {newSizedMedia.thumbSizeKb} KB
+                          Full: {(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB (
+                          {newSizedMedia.fullSizeKb} KB) | Thumb: {newSizedMedia.thumbSizeKb} KB
                         </span>
 
                         <label className="text-xs text-[#2CE3C0] underline cursor-pointer inline-block pt-1">
@@ -842,7 +888,10 @@ function VaultMediaView() {
               </div>
 
               <div>
-                <label htmlFor="new-media-description" className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                <label
+                  htmlFor="new-media-description"
+                  className="block text-xs font-mono uppercase text-neutral-400 mb-1"
+                >
                   Description (Optional)
                 </label>
                 <textarea
@@ -869,11 +918,27 @@ function VaultMediaView() {
 
               {/* Cascading Dropdowns: Field -> Category -> Project */}
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-xs text-neutral-400">Persian title (RTL)
-                  <input type="text" dir="rtl" lang="fa" value={newTitleFa} onChange={(e) => setNewTitleFa(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white" />
+                <label className="text-xs text-neutral-400">
+                  Persian title (RTL)
+                  <input
+                    type="text"
+                    dir="rtl"
+                    lang="fa"
+                    value={newTitleFa}
+                    onChange={(e) => setNewTitleFa(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white"
+                  />
                 </label>
-                <label className="text-xs text-neutral-400">Persian description (RTL)
-                  <textarea dir="rtl" lang="fa" rows={3} value={newCaptionFa} onChange={(e) => setNewCaptionFa(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white" />
+                <label className="text-xs text-neutral-400">
+                  Persian description (RTL)
+                  <textarea
+                    dir="rtl"
+                    lang="fa"
+                    rows={3}
+                    value={newCaptionFa}
+                    onChange={(e) => setNewCaptionFa(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white"
+                  />
                 </label>
               </div>
               {(() => {
@@ -892,12 +957,12 @@ function VaultMediaView() {
                         `/${newField}`.toLowerCase().replace(/\/+$/, ""),
                     )
                   : newCategory
-                  ? pages.filter(
-                      (p) =>
-                        (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") ===
-                        `/${newField}/${newCategory}`.toLowerCase().replace(/\/+$/, ""),
-                    )
-                  : [];
+                    ? pages.filter(
+                        (p) =>
+                          (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") ===
+                          `/${newField}/${newCategory}`.toLowerCase().replace(/\/+$/, ""),
+                      )
+                    : [];
 
                 return (
                   <div className="space-y-3 p-3.5 rounded-xl bg-black/40 border border-white/10">
@@ -966,7 +1031,9 @@ function VaultMediaView() {
                           className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[#2CE3C0] disabled:opacity-30"
                         >
                           <option value="">
-                            {newCategory === "posters" ? "Posters Gallery (Top)" : "Select Project..."}
+                            {newCategory === "posters"
+                              ? "Posters Gallery (Top)"
+                              : "Select Project..."}
                           </option>
                           {newProjectOptions.map((proj) => (
                             <option key={proj.id} value={proj.route.split("/").pop()}>
@@ -998,7 +1065,9 @@ function VaultMediaView() {
                 </button>
                 <button
                   type="submit"
-                  disabled={uploadingFile || savingMedia || (!newSizedMedia && !newExternalUrl.trim())}
+                  disabled={
+                    uploadingFile || savingMedia || (!newSizedMedia && !newExternalUrl.trim())
+                  }
                   className="px-5 py-2.5 rounded-xl bg-[#2CE3C0] text-black font-semibold text-xs hover:bg-[#2CE3C0]/90 disabled:opacity-40 shadow-[0_0_15px_rgba(44,227,192,0.3)] cursor-pointer"
                 >
                   {uploadingFile ? "Processing..." : savingMedia ? "Saving..." : "Save Media"}
@@ -1042,7 +1111,7 @@ function MediaCard({
   const [titleState, setTitleState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const lastTitle = useRef(item.title);
   useEffect(() => {
-    setTitleDraft((current) => current === lastTitle.current ? item.title : current);
+    setTitleDraft((current) => (current === lastTitle.current ? item.title : current));
     lastTitle.current = item.title;
   }, [item.title]);
   useEffect(() => setTitleFaDraft(item.titleFa || ""), [item.titleFa]);
@@ -1063,34 +1132,47 @@ function MediaCard({
   const [descriptionFaDraft, setDescriptionFaDraft] = useState(item.captionFa || "");
   const [videoDateDraft, setVideoDateDraft] = useState(item.videoUploadDate?.slice(0, 10) || "");
   const [usageUrlDraft, setUsageUrlDraft] = useState(item.usageUrl || "");
-  const [descriptionState, setDescriptionState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [descriptionState, setDescriptionState] = useState<"idle" | "saving" | "saved" | "error">(
+    "idle",
+  );
   const lastCaption = useRef(item.caption || "");
   useEffect(() => {
     const next = item.caption || "";
-    setDescriptionDraft((current) => current === lastCaption.current ? next : current);
+    setDescriptionDraft((current) => (current === lastCaption.current ? next : current));
     lastCaption.current = next;
   }, [item.caption]);
   useEffect(() => setDescriptionFaDraft(item.captionFa || ""), [item.captionFa]);
-  useEffect(() => setVideoDateDraft(item.videoUploadDate?.slice(0, 10) || ""), [item.videoUploadDate]);
+  useEffect(
+    () => setVideoDateDraft(item.videoUploadDate?.slice(0, 10) || ""),
+    [item.videoUploadDate],
+  );
   useEffect(() => setUsageUrlDraft(item.usageUrl || ""), [item.usageUrl]);
   const usageUrl = mediaUsageUrl(usageUrlDraft);
   const invalidUsageUrl = Boolean(usageUrlDraft.trim() && !usageUrl);
   const usageUrlChanged = usageUrlDraft.trim() !== (item.usageUrl || "");
-  const descriptionChanged = descriptionDraft !== (item.caption || "") || descriptionFaDraft !== (item.captionFa || "") ||
+  const descriptionChanged =
+    descriptionDraft !== (item.caption || "") ||
+    descriptionFaDraft !== (item.captionFa || "") ||
     usageUrlChanged ||
     (item.isVideo && videoDateDraft !== (item.videoUploadDate?.slice(0, 10) || ""));
   const saveDescription = async () => {
-    if (invalidUsageUrl || (!descriptionChanged && descriptionState !== "error") || descriptionState === "saving") return;
+    if (
+      invalidUsageUrl ||
+      (!descriptionChanged && descriptionState !== "error") ||
+      descriptionState === "saving"
+    )
+      return;
     setDescriptionState("saving");
     try {
-      if (descriptionChanged) onUpdateMedia(item, {
-        caption: descriptionDraft,
-        captionFa: descriptionFaDraft,
-        ...(usageUrlChanged ? { usageUrl } : {}),
-        ...(item.isVideo && videoDateDraft !== (item.videoUploadDate?.slice(0, 10) || "")
-          ? { videoUploadDate: videoDateDraft || undefined }
-          : {}),
-      });
+      if (descriptionChanged)
+        onUpdateMedia(item, {
+          caption: descriptionDraft,
+          captionFa: descriptionFaDraft,
+          ...(usageUrlChanged ? { usageUrl } : {}),
+          ...(item.isVideo && videoDateDraft !== (item.videoUploadDate?.slice(0, 10) || "")
+            ? { videoUploadDate: videoDateDraft || undefined }
+            : {}),
+        });
       else await retryContentSave();
       await waitForPublishedContentSave();
       setDescriptionState("saved");
@@ -1101,7 +1183,10 @@ function MediaCard({
   const [altDraft, setAltDraft] = useState(item.altEn || "");
   const [altFaDraft, setAltFaDraft] = useState(item.altFa || "");
   const [altState, setAltState] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  useEffect(() => { setAltDraft(item.altEn || ""); setAltFaDraft(item.altFa || ""); }, [item.altEn, item.altFa]);
+  useEffect(() => {
+    setAltDraft(item.altEn || "");
+    setAltFaDraft(item.altFa || "");
+  }, [item.altEn, item.altFa]);
   const altChanged = altDraft !== (item.altEn || "") || altFaDraft !== (item.altFa || "");
   const saveAlt = async () => {
     if ((!altChanged && altState !== "error") || altState === "saving") return;
@@ -1111,7 +1196,9 @@ function MediaCard({
       else await retryContentSave();
       await waitForPublishedContentSave();
       setAltState("saved");
-    } catch { setAltState("error"); }
+    } catch {
+      setAltState("error");
+    }
   };
   const isFlatField = FLAT_FIELDS.has((item.field || "").toLowerCase());
 
@@ -1149,9 +1236,7 @@ function MediaCard({
   return (
     <div
       className={`rounded-xl border transition-colors bg-[#121212] overflow-hidden flex flex-col justify-between ${
-        item.isHidden
-          ? "border-amber-500/30 opacity-80"
-          : "border-white/10 hover:border-white/20"
+        item.isHidden ? "border-amber-500/30 opacity-80" : "border-white/10 hover:border-white/20"
       }`}
     >
       <div>
@@ -1251,17 +1336,19 @@ function MediaCard({
           )}
 
           {/* Dedicated Media Route View link */}
-          {liveDetailHref && <a
-            href={liveDetailHref}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={isVideoMedia ? "Open dedicated video page" : "Open dedicated image page"}
-            title={isVideoMedia ? "Open dedicated video page" : "Open dedicated image page"}
-            className={`absolute bottom-2 right-2 border border-white/10 bg-black/70 text-neutral-300 backdrop-blur-sm transition-colors hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:outline-secondary ${isVideoMedia ? "grid size-10 place-items-center rounded-full" : "flex items-center gap-1 rounded px-2 py-1 text-[10px] font-mono"}`}
-          >
-            {!isVideoMedia && <span>Live Detail</span>}
-            <ExternalLink className={isVideoMedia ? "size-4" : "size-2.5"} aria-hidden />
-          </a>}
+          {liveDetailHref && (
+            <a
+              href={liveDetailHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={isVideoMedia ? "Open dedicated video page" : "Open dedicated image page"}
+              title={isVideoMedia ? "Open dedicated video page" : "Open dedicated image page"}
+              className={`absolute bottom-2 right-2 border border-white/10 bg-black/70 text-neutral-300 backdrop-blur-sm transition-colors hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:outline-secondary ${isVideoMedia ? "grid size-10 place-items-center rounded-full" : "flex items-center gap-1 rounded px-2 py-1 text-[10px] font-mono"}`}
+            >
+              {!isVideoMedia && <span>Live Detail</span>}
+              <ExternalLink className={isVideoMedia ? "size-4" : "size-2.5"} aria-hidden />
+            </a>
+          )}
         </div>
 
         {/* Card Body: 3 Cascading Dropdown Boxes */}
@@ -1280,18 +1367,36 @@ function MediaCard({
               }}
               className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
             />
-            <label className="block text-[10px] text-neutral-500">Persian title / name
-              <input type="text" dir="rtl" lang="fa" value={titleFaDraft}
-                onChange={(e) => { setTitleFaDraft(e.target.value); setTitleState("idle"); }}
-                className="mt-1 w-full rounded-lg border border-white/10 bg-black/60 px-2.5 py-1.5 font-farsi text-xs text-white" />
+            <label className="block text-[10px] text-neutral-500">
+              Persian title / name
+              <input
+                type="text"
+                dir="rtl"
+                lang="fa"
+                value={titleFaDraft}
+                onChange={(e) => {
+                  setTitleFaDraft(e.target.value);
+                  setTitleState("idle");
+                }}
+                className="mt-1 w-full rounded-lg border border-white/10 bg-black/60 px-2.5 py-1.5 font-farsi text-xs text-white"
+              />
             </label>
-            {!titleFaDraft.trim() && <p className="text-[10px] text-amber-300">Persian title missing; English will be shown.</p>}
+            {!titleFaDraft.trim() && (
+              <p className="text-[10px] text-amber-300">
+                Persian title missing; English will be shown.
+              </p>
+            )}
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="text-[10px] text-neutral-500" role="status">
-                {titleState === "saving" ? "Saving to server..." :
-                 titleState === "error" ? "Not saved. Retry below." :
-                 titleChanged ? "Unsaved title" :
-                 titleState === "saved" ? "Saved to server" : ""}
+                {titleState === "saving"
+                  ? "Saving to server..."
+                  : titleState === "error"
+                    ? "Not saved. Retry below."
+                    : titleChanged
+                      ? "Unsaved title"
+                      : titleState === "saved"
+                        ? "Saved to server"
+                        : ""}
               </span>
               <button
                 type="button"
@@ -1305,7 +1410,10 @@ function MediaCard({
           </div>
 
           <div className="space-y-1">
-            <label htmlFor={`media-description-${item.id}`} className="block text-[10px] font-mono uppercase tracking-wider text-neutral-500">
+            <label
+              htmlFor={`media-description-${item.id}`}
+              className="block text-[10px] font-mono uppercase tracking-wider text-neutral-500"
+            >
               English description
             </label>
             <textarea
@@ -1320,48 +1428,80 @@ function MediaCard({
               placeholder="Description for this photo, graphic, or video"
               className="w-full resize-y bg-black/60 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
             />
-            <label className="block text-[10px] text-neutral-500">Persian description
-              <textarea dir="rtl" lang="fa" rows={3} value={descriptionFaDraft}
-                onChange={(e) => { setDescriptionFaDraft(e.target.value); setDescriptionState("idle"); }}
-                className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-black/60 px-2.5 py-2 font-farsi text-xs text-white" />
+            <label className="block text-[10px] text-neutral-500">
+              Persian description
+              <textarea
+                dir="rtl"
+                lang="fa"
+                rows={3}
+                value={descriptionFaDraft}
+                onChange={(e) => {
+                  setDescriptionFaDraft(e.target.value);
+                  setDescriptionState("idle");
+                }}
+                className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-black/60 px-2.5 py-2 font-farsi text-xs text-white"
+              />
             </label>
-            {!descriptionFaDraft.trim() && <p className="text-[10px] text-amber-300">Persian description missing; English will be shown.</p>}
+            {!descriptionFaDraft.trim() && (
+              <p className="text-[10px] text-amber-300">
+                Persian description missing; English will be shown.
+              </p>
+            )}
             <label className="block text-[10px] text-neutral-500">
               Brand usage link (optional)
               <input
                 type="url"
                 dir="ltr"
                 value={usageUrlDraft}
-                onChange={(e) => { setUsageUrlDraft(e.target.value); setDescriptionState("idle"); }}
+                onChange={(e) => {
+                  setUsageUrlDraft(e.target.value);
+                  setDescriptionState("idle");
+                }}
                 placeholder="https://…"
                 aria-invalid={invalidUsageUrl || undefined}
                 aria-describedby={invalidUsageUrl ? `media-usage-error-${item.id}` : undefined}
                 className="mt-1 w-full rounded-lg border border-white/10 bg-black/60 px-2.5 py-2 text-xs text-white"
               />
             </label>
-            {invalidUsageUrl && <p id={`media-usage-error-${item.id}`} className="text-[10px] text-amber-300">Enter a valid link starting with https:// or http://.</p>}
+            {invalidUsageUrl && (
+              <p id={`media-usage-error-${item.id}`} className="text-[10px] text-amber-300">
+                Enter a valid link starting with https:// or http://.
+              </p>
+            )}
             {item.isVideo && (
               <label className="block text-[10px] text-neutral-500">
                 Video first published
                 <input
                   type="date"
                   value={videoDateDraft}
-                  onChange={(e) => { setVideoDateDraft(e.target.value); setDescriptionState("idle"); }}
+                  onChange={(e) => {
+                    setVideoDateDraft(e.target.value);
+                    setDescriptionState("idle");
+                  }}
                   className="mt-1 block rounded-lg border border-white/10 bg-black/60 px-2.5 py-2 text-xs text-white"
                 />
               </label>
             )}
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="text-[10px] text-neutral-500" role="status">
-                {descriptionState === "saving" ? "Saving to server..." :
-                 descriptionState === "error" ? "Not saved. Retry below." :
-                 descriptionChanged ? "Unsaved details" :
-                 descriptionState === "saved" ? "Saved to server" : ""}
+                {descriptionState === "saving"
+                  ? "Saving to server..."
+                  : descriptionState === "error"
+                    ? "Not saved. Retry below."
+                    : descriptionChanged
+                      ? "Unsaved details"
+                      : descriptionState === "saved"
+                        ? "Saved to server"
+                        : ""}
               </span>
               <button
                 type="button"
                 onClick={() => void saveDescription()}
-                disabled={invalidUsageUrl || (!descriptionChanged && descriptionState !== "error") || descriptionState === "saving"}
+                disabled={
+                  invalidUsageUrl ||
+                  (!descriptionChanged && descriptionState !== "error") ||
+                  descriptionState === "saving"
+                }
                 className="rounded-lg border border-[#2CE3C0]/40 px-2.5 py-1.5 text-[10px] font-mono text-[#2CE3C0] hover:bg-[#2CE3C0]/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Save details
@@ -1371,12 +1511,57 @@ function MediaCard({
 
           {/* 3 Cascading Project Assigning Dropdowns */}
           <div className="space-y-2 rounded-lg border border-white/10 p-3">
-            <span className="text-[10px] font-mono uppercase text-neutral-400">Image alternative text</span>
+            <span className="text-[10px] font-mono uppercase text-neutral-400">
+              Image alternative text
+            </span>
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className="text-[10px] text-neutral-400">English<input dir="ltr" value={altDraft} onChange={(e) => { setAltDraft(e.target.value); setAltState("idle"); }} className="mt-1 w-full rounded-lg border border-white/10 bg-black/60 p-2 text-xs text-white" /></label>
-              <label className="text-[10px] text-neutral-400">Persian<input dir="rtl" lang="fa" value={altFaDraft} onChange={(e) => { setAltFaDraft(e.target.value); setAltState("idle"); }} className="mt-1 w-full rounded-lg border border-white/10 bg-black/60 p-2 font-farsi text-xs text-white" /></label>
+              <label className="text-[10px] text-neutral-400">
+                English
+                <input
+                  dir="ltr"
+                  value={altDraft}
+                  onChange={(e) => {
+                    setAltDraft(e.target.value);
+                    setAltState("idle");
+                  }}
+                  className="mt-1 w-full rounded-lg border border-white/10 bg-black/60 p-2 text-xs text-white"
+                />
+              </label>
+              <label className="text-[10px] text-neutral-400">
+                Persian
+                <input
+                  dir="rtl"
+                  lang="fa"
+                  value={altFaDraft}
+                  onChange={(e) => {
+                    setAltFaDraft(e.target.value);
+                    setAltState("idle");
+                  }}
+                  className="mt-1 w-full rounded-lg border border-white/10 bg-black/60 p-2 font-farsi text-xs text-white"
+                />
+              </label>
             </div>
-            <div className="flex items-center justify-between gap-2"><span role="status" className="text-[10px] text-neutral-500">{altState === "saving" ? "Saving…" : altState === "error" ? "Not saved. Retry." : altChanged ? "Unsaved alternative text" : altState === "saved" ? "Saved to server" : ""}</span><button type="button" onClick={() => void saveAlt()} disabled={(!altChanged && altState !== "error") || altState === "saving"} className="rounded-lg border border-[#2CE3C0]/40 px-2.5 py-1 text-[10px] text-[#2CE3C0] disabled:opacity-40">Save alt text</button></div>
+            <div className="flex items-center justify-between gap-2">
+              <span role="status" className="text-[10px] text-neutral-500">
+                {altState === "saving"
+                  ? "Saving…"
+                  : altState === "error"
+                    ? "Not saved. Retry."
+                    : altChanged
+                      ? "Unsaved alternative text"
+                      : altState === "saved"
+                        ? "Saved to server"
+                        : ""}
+              </span>
+              <button
+                type="button"
+                onClick={() => void saveAlt()}
+                disabled={(!altChanged && altState !== "error") || altState === "saving"}
+                className="rounded-lg border border-[#2CE3C0]/40 px-2.5 py-1 text-[10px] text-[#2CE3C0] disabled:opacity-40"
+              >
+                Save alt text
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2 p-3 rounded-xl bg-black/50 border border-white/10">

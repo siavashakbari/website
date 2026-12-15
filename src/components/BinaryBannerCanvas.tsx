@@ -181,7 +181,8 @@ export function BinaryBannerCanvas() {
       const edgeX = Math.max(0, Math.min(width, x));
       const strength = 1 - smooth(0, 250, Math.hypot(x - edgeX, edgePointer.clientY - bottom));
       if (strength) frameElement.style.setProperty("--edge-x", `${edgeX}px`);
-      if (strength !== edgeStrength) frameElement.style.setProperty("--edge-strength", String(strength));
+      if (strength !== edgeStrength)
+        frameElement.style.setProperty("--edge-strength", String(strength));
       edgeStrength = strength;
     };
     const moveEdge = (event: PointerEvent) => {

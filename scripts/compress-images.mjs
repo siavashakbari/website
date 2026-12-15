@@ -48,8 +48,7 @@ async function compressFile(file) {
 
     if (!best || buffer.length < best.length) best = buffer;
     if (buffer.length <= MAX_BYTES) {
-      const outPath =
-        isPng && attempt >= 8 ? file.replace(/\.png$/i, ".jpg") : file;
+      const outPath = isPng && attempt >= 8 ? file.replace(/\.png$/i, ".jpg") : file;
       if (outPath !== file) fs.unlinkSync(file);
       fs.writeFileSync(outPath, buffer);
       return { file: outPath, before, after: buffer.length, skipped: false };

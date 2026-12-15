@@ -29,18 +29,30 @@ function normalizePairs(pairs) {
 }
 
 export function migrateBilingualSnapshot(snapshot) {
-  if (!snapshot || typeof snapshot !== "object" || !Number.isInteger(snapshot.revision) || !snapshot.content || typeof snapshot.content !== "object" || Array.isArray(snapshot.content)) {
+  if (
+    !snapshot ||
+    typeof snapshot !== "object" ||
+    !Number.isInteger(snapshot.revision) ||
+    !snapshot.content ||
+    typeof snapshot.content !== "object" ||
+    Array.isArray(snapshot.content)
+  ) {
     throw new Error("Expected a { revision, content } published snapshot.");
   }
   const content = { ...snapshot.content };
   const counts = { pages: 0, media: 0, blogs: 0, metadataRows: 0, existingPersianValues: 0 };
-  for (const [key, kind] of [[PAGE_KEY, "pages"], [MEDIA_KEY, "media"], [BLOG_KEY, "blogs"]]) {
+  for (const [key, kind] of [
+    [PAGE_KEY, "pages"],
+    [MEDIA_KEY, "media"],
+    [BLOG_KEY, "blogs"],
+  ]) {
     if (!(key in content)) continue;
     if (typeof content[key] !== "string") throw new Error(`Invalid ${key} value.`);
     const records = JSON.parse(content[key]);
     if (!Array.isArray(records)) throw new Error(`Expected ${key} to contain an array.`);
     const migrated = records.map((record) => {
-      if (!record || typeof record !== "object" || Array.isArray(record)) throw new Error(`Invalid record in ${key}.`);
+      if (!record || typeof record !== "object" || Array.isArray(record))
+        throw new Error(`Invalid record in ${key}.`);
       const next = { ...record };
       counts[kind]++;
       if (kind === "pages") {
@@ -52,7 +64,14 @@ export function migrateBilingualSnapshot(snapshot) {
         ifMissing(next, "altEn", "");
         ifMissing(next, "altFa", "");
       } else {
-        for (const [base, translated] of [["title", "titleFa"], ["excerpt", "excerptFa"], ["contentMarkdown", "contentMarkdownFa"], ["seoDescription", "seoDescriptionFa"], ["categoryLabel", "categoryLabelFa"], ["coverAltEn", "coverAltFa"]]) {
+        for (const [base, translated] of [
+          ["title", "titleFa"],
+          ["excerpt", "excerptFa"],
+          ["contentMarkdown", "contentMarkdownFa"],
+          ["seoDescription", "seoDescriptionFa"],
+          ["categoryLabel", "categoryLabelFa"],
+          ["coverAltEn", "coverAltFa"],
+        ]) {
           ifMissing(next, translated, isPersian(next[base]) ? next[base] : "");
         }
         if (next.author && typeof next.author === "object" && !Array.isArray(next.author)) {
@@ -66,7 +85,8 @@ export function migrateBilingualSnapshot(snapshot) {
         next.pairedBoxes = normalizePairs(next.pairedBoxes);
       }
       for (const [field, value] of Object.entries(next)) {
-        if (field.endsWith("Fa") && typeof value === "string" && value.trim()) counts.existingPersianValues++;
+        if (field.endsWith("Fa") && typeof value === "string" && value.trim())
+          counts.existingPersianValues++;
       }
       return next;
     });
@@ -79,16 +99,36 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const input = process.argv[2];
   const output = process.argv[3];
   if (!input) {
-    console.error("Usage: node scripts/migrate-bilingual-content.mjs <exported-snapshot.json> [output.local]");
+    console.error(
+      "Usage: node scripts/migrate-bilingual-content.mjs <exported-snapshot.json> [output.local]",
+    );
     process.exitCode = 2;
   } else {
     const source = JSON.parse(fs.readFileSync(input, "utf8"));
     const result = migrateBilingualSnapshot(source);
-    const changed = Object.keys(result.snapshot.content).filter((key) => result.snapshot.content[key] !== source.content[key]);
-    console.log(JSON.stringify({ dryRun: !output, revision: source.revision, changedCollections: changed, counts: result.counts }, null, 2));
+    const changed = Object.keys(result.snapshot.content).filter(
+      (key) => result.snapshot.content[key] !== source.content[key],
+    );
+    console.log(
+      JSON.stringify(
+        {
+          dryRun: !output,
+          revision: source.revision,
+          changedCollections: changed,
+          counts: result.counts,
+        },
+        null,
+        2,
+      ),
+    );
     if (output) {
-      if (fs.existsSync(output)) throw new Error("Output already exists; choose a new path to preserve the backup.");
-      fs.writeFileSync(output, JSON.stringify(result.snapshot, null, 2), { encoding: "utf8", flag: "wx", mode: 0o600 });
+      if (fs.existsSync(output))
+        throw new Error("Output already exists; choose a new path to preserve the backup.");
+      fs.writeFileSync(output, JSON.stringify(result.snapshot, null, 2), {
+        encoding: "utf8",
+        flag: "wx",
+        mode: 0o600,
+      });
     }
   }
 }

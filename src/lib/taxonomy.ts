@@ -8,11 +8,11 @@ export function slugify(text: string): string {
     .toString()
     .toLowerCase()
     .trim()
-    .replace(/\s+/g, "-")           // Replace spaces with -
-    .replace(/[^\w\-]+/g, "")       // Remove all non-word chars
-    .replace(/\-\-+/g, "-")         // Replace multiple - with single -
-    .replace(/^-+/, "")             // Trim - from start of text
-    .replace(/-+$/, "");            // Trim - from end of text
+    .replace(/\s+/g, "-") // Replace spaces with -
+    .replace(/[^\w-]+/g, "") // Remove all non-word chars
+    .replace(/--+/g, "-") // Replace multiple - with single -
+    .replace(/^-+/, "") // Trim - from start of text
+    .replace(/-+$/, ""); // Trim - from end of text
 }
 
 // -------------------------------------------------------------
@@ -124,12 +124,7 @@ export function to4LetterCode(text: string, fallback = "GENR"): string {
 // Exact-match canonical tables. Custom/user-created slugs are PRESERVED as-is
 // (slugify only) so a page a user renames to e.g. "/graphic-design/posters-2"
 // no longer snaps back to a built-in route via substring matching.
-const KNOWN_DISCIPLINES = new Set([
-  "photography",
-  "graphic-design",
-  "video",
-  "product-design",
-]);
+const KNOWN_DISCIPLINES = new Set(["photography", "graphic-design", "video", "product-design"]);
 
 const DISCIPLINE_ALIASES: Record<string, string> = {
   photo: "photography",

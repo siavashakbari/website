@@ -50,10 +50,14 @@ function VaultPagesView() {
   >({});
 
   // Top-to-bottom hierarchical creation form state
-  const [createTarget, setCreateTarget] = useState<"project" | "category" | "discipline">("project");
+  const [createTarget, setCreateTarget] = useState<"project" | "category" | "discipline">(
+    "project",
+  );
   const [selectedDiscipline, setSelectedDiscipline] = useState<string>("/photography");
   const [customDisciplineName, setCustomDisciplineName] = useState<string>("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("/photography/fashion-photography");
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    "/photography/fashion-photography",
+  );
   const [customCategoryName, setCustomCategoryName] = useState<string>("");
   const [pageTitle, setPageTitle] = useState("");
   const [pageTitleFa, setPageTitleFa] = useState("");
@@ -114,14 +118,14 @@ function VaultPagesView() {
 
   const isFlatDiscipline = useMemo(
     () => FLAT_FIELDS.has(selectedDiscipline.replace(/^\//, "").toLowerCase()),
-    [selectedDiscipline]
+    [selectedDiscipline],
   );
 
   // Available categories under selected discipline (none for flat disciplines)
   const availableCategories = useMemo(() => {
     if (isFlatDiscipline) return [];
     return pages.filter(
-      (p) => (p.parentRoute || "").toLowerCase() === selectedDiscipline.toLowerCase()
+      (p) => (p.parentRoute || "").toLowerCase() === selectedDiscipline.toLowerCase(),
     );
   }, [pages, selectedDiscipline, isFlatDiscipline]);
 
@@ -132,7 +136,7 @@ function VaultPagesView() {
       return;
     }
     const cats = pages.filter(
-      (p) => (p.parentRoute || "").toLowerCase() === selectedDiscipline.toLowerCase()
+      (p) => (p.parentRoute || "").toLowerCase() === selectedDiscipline.toLowerCase(),
     );
     if (cats.length > 0) {
       setSelectedCategory(cats[0].route);
@@ -208,8 +212,8 @@ function VaultPagesView() {
     const updated: VaultPageItem = { ...target, ...updates };
     try {
       saveVaultPage(updated);
-    } catch (err: any) {
-      alert(err?.message || "Failed to update page.");
+    } catch (err) {
+      alert((err instanceof Error && err.message) || "Failed to update page.");
       throw err;
     }
   };
@@ -227,8 +231,8 @@ function VaultPagesView() {
       (createTarget === "discipline"
         ? customDisciplineName
         : createTarget === "category"
-        ? customCategoryName
-        : pageTitle
+          ? customCategoryName
+          : pageTitle
       ).trim() || computedSlug;
 
     const newPage: VaultPageItem = {
@@ -244,7 +248,9 @@ function VaultPagesView() {
       uiType: newUiType,
       uiTypeModifiedByUser: true,
       isHidden: false,
-      pairedBoxes: newPairs.filter((p) => p.key.trim() || p.value.trim() || p.keyFa?.trim() || p.valueFa?.trim()),
+      pairedBoxes: newPairs.filter(
+        (p) => p.key.trim() || p.value.trim() || p.keyFa?.trim() || p.valueFa?.trim(),
+      ),
       order: pages.length + 1,
     };
 
@@ -286,7 +292,11 @@ function VaultPagesView() {
     return pages.filter((p) => (p.parentRoute || "").toLowerCase() === prLower);
   };
 
-  const subtreeMatchesQuery = (page: VaultPageItem, qLower: string, visited = new Set<string>()): boolean => {
+  const subtreeMatchesQuery = (
+    page: VaultPageItem,
+    qLower: string,
+    visited = new Set<string>(),
+  ): boolean => {
     if (!qLower) return true;
     if (pageMatchesQuery(page, qLower)) return true;
     const key = page.route.toLowerCase();
@@ -299,16 +309,14 @@ function VaultPagesView() {
   // Level 0: pages with parentRoute === "" or not matching any existing route
   const allRoutesLowerSet = useMemo(
     () => new Set(pages.map((p) => (p.route || "").toLowerCase())),
-    [pages]
+    [pages],
   );
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
 
-  const rootPages = useMemo(() => {
-    return pages
-      .filter((p) => !p.parentRoute || !allRoutesLowerSet.has(p.parentRoute.toLowerCase()))
-      .filter((p) => subtreeMatchesQuery(p, normalizedSearch));
-  }, [pages, allRoutesLowerSet, normalizedSearch]);
+  const rootPages = pages
+    .filter((p) => !p.parentRoute || !allRoutesLowerSet.has(p.parentRoute.toLowerCase()))
+    .filter((p) => subtreeMatchesQuery(p, normalizedSearch));
 
   return (
     <div className="space-y-6">
@@ -319,28 +327,19 @@ function VaultPagesView() {
             <FolderTree className="w-3.5 h-3.5" />
             <span>PAGES & ROUTES ARCHITECTURE</span>
           </div>
-          <h1 className="vault-page-title">
-            Site Pages ({pages.length})
-          </h1>
+          <h1 className="vault-page-title">Site Pages ({pages.length})</h1>
           <p className="vault-page-description">
             Manage all scanned showcase routes. Configure addresses, browser tab titles, English and
-            Farsi descriptions, hierarchical parent collapse, show/hide switches, and UI layout styles.
+            Farsi descriptions, hierarchical parent collapse, show/hide switches, and UI layout
+            styles.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={expandAll}
-            className="vault-secondary-button"
-          >
+          <button type="button" onClick={expandAll} className="vault-secondary-button">
             Expand All
           </button>
-          <button
-            type="button"
-            onClick={collapseAll}
-            className="vault-secondary-button"
-          >
+          <button type="button" onClick={collapseAll} className="vault-secondary-button">
             Collapse All
           </button>
           <button
@@ -495,7 +494,9 @@ function VaultPagesView() {
                 <div>
                   <label className="block text-xs font-mono uppercase text-neutral-400 mb-1 flex items-center justify-between">
                     <span>1. Discipline (Locks Route Prefix)</span>
-                    <span className="text-[10px] text-[#2CE3C0] font-mono">{selectedDiscipline}</span>
+                    <span className="text-[10px] text-[#2CE3C0] font-mono">
+                      {selectedDiscipline}
+                    </span>
                   </label>
                   <select
                     value={selectedDiscipline}
@@ -543,7 +544,8 @@ function VaultPagesView() {
                     </select>
                   ) : (
                     <div className="text-xs text-neutral-500 font-mono italic p-2.5 bg-black/40 border border-white/5 rounded-xl">
-                      No sub-categories under {selectedDiscipline}. The project will attach directly to this discipline.
+                      No sub-categories under {selectedDiscipline}. The project will attach directly
+                      to this discipline.
                     </div>
                   )}
                 </div>
@@ -555,8 +557,8 @@ function VaultPagesView() {
                   {createTarget === "discipline"
                     ? "Discipline Name *"
                     : createTarget === "category"
-                    ? "Category Name *"
-                    : "Project Name *"}
+                      ? "Category Name *"
+                      : "Project Name *"}
                 </label>
                 <input
                   type="text"
@@ -564,8 +566,8 @@ function VaultPagesView() {
                     createTarget === "discipline"
                       ? customDisciplineName
                       : createTarget === "category"
-                      ? customCategoryName
-                      : pageTitle
+                        ? customCategoryName
+                        : pageTitle
                   }
                   onChange={(e) => {
                     const val = e.target.value;
@@ -577,8 +579,8 @@ function VaultPagesView() {
                     createTarget === "discipline"
                       ? "e.g. Architecture"
                       : createTarget === "category"
-                      ? "e.g. Street Photography"
-                      : "e.g. Meatlab, Sepidar, Samanwood"
+                        ? "e.g. Street Photography"
+                        : "e.g. Meatlab, Sepidar, Samanwood"
                   }
                   required
                   className="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-neutral-600 focus:outline-none focus:border-[#2CE3C0]"
@@ -586,8 +588,16 @@ function VaultPagesView() {
               </div>
 
               {/* Live Locked Route Banner */}
-              <label className="block text-xs text-neutral-400">Persian display name (RTL)
-                <input type="text" dir="rtl" lang="fa" value={pageTitleFa} onChange={(e) => setPageTitleFa(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white" />
+              <label className="block text-xs text-neutral-400">
+                Persian display name (RTL)
+                <input
+                  type="text"
+                  dir="rtl"
+                  lang="fa"
+                  value={pageTitleFa}
+                  onChange={(e) => setPageTitleFa(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white"
+                />
               </label>
               <div className="p-3 rounded-xl bg-black/80 border border-[#2CE3C0]/40 font-mono text-xs flex items-center gap-3 shadow-inner">
                 <div className="p-1.5 rounded-lg bg-[#2CE3C0]/10 border border-[#2CE3C0]/20 text-[#2CE3C0]">
@@ -748,9 +758,12 @@ function PageNodeCard({
     JSON.stringify(page.pairedBoxes || []),
   ].join("|");
 
+  const lastContent = React.useRef(pageContentSig);
   useEffect(() => {
+    if (lastContent.current === pageContentSig) return;
+    lastContent.current = pageContentSig;
     setDraft(page);
-  }, [pageContentSig]);
+  }, [page, pageContentSig]);
 
   const coverPatch = pendingCoverPatches?.[page.id];
   useEffect(() => {
@@ -761,7 +774,7 @@ function PageNodeCard({
       coverModifiedByUser: true,
     }));
     setJustSaved(false);
-  }, [coverPatch?.nonce]);
+  }, [coverPatch]);
 
   const isDirty = useMemo(() => {
     return (
@@ -795,8 +808,7 @@ function PageNodeCard({
         nameFa: draft.nameFa?.trim() || "",
         parentRoute: draft.parentRoute,
         uiType: draft.uiType,
-        uiTypeModifiedByUser:
-          draft.uiType !== page.uiType ? true : draft.uiTypeModifiedByUser,
+        uiTypeModifiedByUser: draft.uiType !== page.uiType ? true : draft.uiTypeModifiedByUser,
         coverPhoto: draft.coverPhoto,
         coverModifiedByUser:
           draft.coverPhoto !== page.coverPhoto ? true : draft.coverModifiedByUser,
@@ -842,8 +854,8 @@ function PageNodeCard({
         coverModifiedByUser: true,
       }));
       setJustSaved(false);
-    } catch (err: any) {
-      alert(`Error uploading cover: ${err.message}`);
+    } catch (err) {
+      alert(`Error uploading cover: ${err instanceof Error ? err.message : "Upload failed"}`);
     } finally {
       e.target.value = "";
     }
@@ -857,9 +869,7 @@ function PageNodeCard({
       {/* Long Vertical Card */}
       <div
         className={`rounded-xl border transition-colors bg-[#121212] overflow-hidden ${
-          page.isHidden
-            ? "border-amber-500/30 opacity-75"
-            : "border-white/10 hover:border-white/20"
+          page.isHidden ? "border-amber-500/30 opacity-75" : "border-white/10 hover:border-white/20"
         }`}
       >
         {/* Card Header Strip */}
@@ -891,7 +901,9 @@ function PageNodeCard({
             </span>
 
             {/* Name */}
-            <span className="text-sm font-medium text-white [overflow-wrap:anywhere]">{page.name}</span>
+            <span className="text-sm font-medium text-white [overflow-wrap:anywhere]">
+              {page.name}
+            </span>
 
             {/* Sub-routes count badge */}
             {hasChildren && (
@@ -912,7 +924,9 @@ function PageNodeCard({
                   ? "bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25"
                   : "bg-[#2CE3C0]/15 border-[#2CE3C0]/40 text-[#2CE3C0] hover:bg-[#2CE3C0]/25"
               }`}
-              title={page.isHidden ? "Page is hidden (shows 'Nothing here to see')" : "Page is visible"}
+              title={
+                page.isHidden ? "Page is hidden (shows 'Nothing here to see')" : "Page is visible"
+              }
             >
               {page.isHidden ? (
                 <>
@@ -983,12 +997,25 @@ function PageNodeCard({
                 }}
                 className="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
               />
-              <label className="mt-2 block text-[11px] font-mono text-neutral-400">Persian name (RTL)
-                <input type="text" dir="rtl" lang="fa" value={draft.nameFa || ""}
-                  onChange={(e) => { setDraft((prev) => ({ ...prev, nameFa: e.target.value })); setJustSaved(false); }}
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white focus:outline-none focus:border-[#2CE3C0]" />
+              <label className="mt-2 block text-[11px] font-mono text-neutral-400">
+                Persian name (RTL)
+                <input
+                  type="text"
+                  dir="rtl"
+                  lang="fa"
+                  value={draft.nameFa || ""}
+                  onChange={(e) => {
+                    setDraft((prev) => ({ ...prev, nameFa: e.target.value }));
+                    setJustSaved(false);
+                  }}
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
+                />
               </label>
-              {!draft.nameFa?.trim() && <p className="mt-1 text-[10px] text-amber-300">Persian name missing; visitors will see the English name.</p>}
+              {!draft.nameFa?.trim() && (
+                <p className="mt-1 text-[10px] text-amber-300">
+                  Persian name missing; visitors will see the English name.
+                </p>
+              )}
             </div>
           </div>
 
@@ -1295,9 +1322,7 @@ function MediaCoverPickerModal({
               type="button"
               onClick={() => setScope("route")}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition-colors ${
-                scope === "route"
-                  ? "bg-[#2CE3C0] text-black"
-                  : "text-neutral-400 hover:text-white"
+                scope === "route" ? "bg-[#2CE3C0] text-black" : "text-neutral-400 hover:text-white"
               }`}
             >
               This page ({routeMedia.length})
@@ -1352,7 +1377,13 @@ function VaultCoverPreview({ src, alt }: { src: string; alt: string }) {
   );
 }
 
-function PickerMediaCell({ item, onSelect }: { item: any; onSelect: () => void }) {
+function PickerMediaCell({
+  item,
+  onSelect,
+}: {
+  item: import("@/lib/vault-store").VaultMediaItem;
+  onSelect: () => void;
+}) {
   const resolvedThumb = useResolvedMediaSrc(item.thumbSrc || item.imgSrc);
   const resolvedVideo = useResolvedMediaSrc(item.imgSrc);
   const itemIsVideo = item.isVideo || isVideoAssetUrl(item.imgSrc);

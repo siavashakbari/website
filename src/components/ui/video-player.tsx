@@ -38,17 +38,20 @@ export const VideoPlayer = ({
   const scrubbing = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
-  const mountVideo = useCallback((video: HTMLVideoElement | null) => {
-    videoRef.current = video;
-    if (!video || !autoPlay) return;
-    void video.play().catch((error: DOMException) => {
-      if (videoRef.current !== video || error.name !== "NotAllowedError") return;
-      video.muted = true;
-      void video.play().catch(() => {
-        // The play control stays available if the browser also blocks muted playback.
+  const mountVideo = useCallback(
+    (video: HTMLVideoElement | null) => {
+      videoRef.current = video;
+      if (!video || !autoPlay) return;
+      void video.play().catch((error: DOMException) => {
+        if (videoRef.current !== video || error.name !== "NotAllowedError") return;
+        video.muted = true;
+        void video.play().catch(() => {
+          // The play control stays available if the browser also blocks muted playback.
+        });
       });
-    });
-  }, [autoPlay]);
+    },
+    [autoPlay],
+  );
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [showControls, setShowControls] = useState(true);

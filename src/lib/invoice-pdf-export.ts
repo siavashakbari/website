@@ -4,7 +4,7 @@ import type { InvoiceData } from "@/types/invoice";
 
 export async function exportInvoiceToPDF(
   data: InvoiceData,
-  element: HTMLElement | null
+  element: HTMLElement | null,
 ): Promise<void> {
   if (!element) {
     throw new Error("Invoice canvas element not found for rendering.");

@@ -1,7 +1,7 @@
 // Pre-mapped asset URLs for all inventory items
 const assetModules: Record<string, string> = import.meta.glob(
   "../assets/**/*.{jpg,jpeg,png,webp,gif}",
-  { eager: true, import: "default" }
+  { eager: true, import: "default" },
 );
 
 type AssetEntry = {
@@ -87,10 +87,7 @@ function matchAssetEntry(relPath: string): AssetEntry | null {
     for (const entry of assetEntries) {
       if (requireSameExt && entry.ext !== rawExt) continue;
       if (rawStem.length <= entry.stem.length + 1) continue;
-      if (
-        rawStem.startsWith(`${entry.stem}-`) ||
-        rawStem.startsWith(`${entry.stem}_`)
-      ) {
+      if (rawStem.startsWith(`${entry.stem}-`) || rawStem.startsWith(`${entry.stem}_`)) {
         const suffix = rawStem.slice(entry.stem.length);
         if (/^[-_][a-z0-9_-]{6,12}$/i.test(suffix) && !/^[-_]\d+$/.test(suffix)) {
           return entry;

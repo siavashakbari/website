@@ -13,7 +13,14 @@ import {
   type ProjectManagementData,
   type ProjectFlowItem,
 } from "@/lib/project-management-model";
-import { Editor, Field, RemoveRecord, button, control, type Submit } from "./ProjectManagementFields";
+import {
+  Editor,
+  Field,
+  RemoveRecord,
+  button,
+  control,
+  type Submit,
+} from "./ProjectManagementFields";
 import { FlowViewport } from "./FlowViewport";
 import { FlowRecordInspector } from "./FlowRecord";
 
@@ -440,7 +447,9 @@ export function ProjectFlow({
                   projectId={project.id}
                   name={selected.label}
                   consequence={
-                    selected.task && !selected.task.parent_id ? "Its steps will also be deleted." : ""
+                    selected.task && !selected.task.parent_id
+                      ? "Its steps will also be deleted."
+                      : ""
                   }
                 />
                 {selected.task && (

@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useEffect, useLayoutEffect, useState } from "react";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -33,7 +34,7 @@ import {
   looksLikeMediaCode,
   redirectToCanonicalPath,
   resolveDedicatedPhotoLoader,
-} from "@/components/DedicatedPhotoView";
+} from "@/lib/dedicated-photo";
 import { NotFoundPage } from "@/components/NotFoundPage";
 import { pageHead } from "@/lib/seo";
 import { currentLocale, localizedText, withLocale } from "@/lib/locale";
@@ -131,10 +132,10 @@ function computeDisciplineChildCards(slug: string): ProjectCardItem[] {
   const cardMap = new Map<string, ProjectCardItem>();
   const allVault = getVaultPages();
   const deletedSet = getDeletedProjectIds();
-  const studioByRouteOrSlug = new Map<string, any>();
+  const studioByRouteOrSlug = new Map<string, ReturnType<typeof getStudioProjects>[number]>();
   getStudioProjects().forEach((p) => {
     const pSlug = normalizeProjectSlug(p.title || p.id);
-    if ((p as any).route) studioByRouteOrSlug.set(String((p as any).route).toLowerCase(), p);
+    if (p.route) studioByRouteOrSlug.set(String(p.route).toLowerCase(), p);
     if (pSlug) studioByRouteOrSlug.set(pSlug, p);
     if (p.id) studioByRouteOrSlug.set(String(p.id).toLowerCase(), p);
   });
@@ -291,14 +292,18 @@ export const Route = createFileRoute("/$discipline/")({
       description: blurb,
       path: routePath,
       noIndex: loaderData?.initialIsHidden,
-      hasPersian: vaultPage ? Boolean(vaultPage.nameFa?.trim() || vaultPage.descriptionFa?.trim()) : true,
+      hasPersian: vaultPage
+        ? Boolean(vaultPage.nameFa?.trim() || vaultPage.descriptionFa?.trim())
+        : true,
     });
   },
   component: DisciplinePage,
-  errorComponent: ({ error }: { error: any }) => (
+  errorComponent: ({ error }) => (
     <div className="mx-auto max-w-3xl px-6 py-32 text-center">
       <h1 className="font-display text-4xl">Something went wrong</h1>
-      <p className="mt-4 text-muted-foreground">{error?.message || String(error)}</p>
+      <p className="mt-4 text-muted-foreground">
+        {error instanceof Error ? error.message : String(error)}
+      </p>
     </div>
   ),
 });
@@ -356,13 +361,13 @@ function DisciplinePage() {
     }
   }, [loaderData.pendingMediaLookup, locale]);
 
-  const refreshData = () => {
+  const refreshData = useCallback(() => {
     setState(computeClientDisciplineState(loaderData));
-  };
+  }, [loaderData]);
 
   useIsomorphicLayoutEffect(() => {
     refreshData();
-  }, [loaderData.canonicalRoute]);
+  }, [refreshData]);
 
   useEffect(() => {
     const unsubStudio = subscribeToStudioStore(() => refreshData());
@@ -371,7 +376,7 @@ function DisciplinePage() {
       unsubStudio();
       unsubVault();
     };
-  }, [loaderData.canonicalRoute]);
+  }, [refreshData]);
 
   const { data, vaultPage, isHidden, notFound: notFoundOnClient } = state;
 
