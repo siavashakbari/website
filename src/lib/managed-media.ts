@@ -9,6 +9,12 @@ export function managedMediaPath(source?: string): string | undefined {
   return query ? new URLSearchParams(query).get("pathname") || undefined : undefined;
 }
 
+export function echoPrimePoster(source: string): string | undefined {
+  const path = managedMediaPath(source) ?? source;
+  const clip = /(?:^|[/-])video-echo-prime-(0[123])\.mp4(?:[?#]|$)/i.exec(path)?.[1];
+  if (clip) return `/video-echo-prime${clip === "01" ? "" : "-" + clip}-poster.webp`;
+}
+
 export function extFromMediaSrc(source?: string): string {
   const clean = (managedMediaPath(source) || source || "").split(/[?#]/)[0].toLowerCase();
   if (clean.endsWith(".png") || clean.startsWith("data:image/png")) return ".PNG";

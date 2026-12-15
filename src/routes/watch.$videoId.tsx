@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { MediaUsageLink } from "@/components/MediaUsageLink";
 import {
   dedicatedMediaPageClass,
   dedicatedMediaSidebarClass,
@@ -12,7 +13,7 @@ import { currentLocale, localizedText } from "@/lib/locale";
 import { jsonLdScript, pageHead, SITE_NAME } from "@/lib/seo";
 import { useLocale } from "@/lib/use-locale";
 import { getMediaByCode, getPageByRoute, isRouteOrAncestorHidden } from "@/lib/vault-store";
-import { videoDetails, videoWatchMedia, videoWatchMetadata } from "@/lib/video-seo";
+import { videoWatchMedia, videoWatchMetadata } from "@/lib/video-seo";
 
 export const Route = createFileRoute("/watch/$videoId")({
   loader: ({ params }) => {
@@ -35,6 +36,8 @@ export const Route = createFileRoute("/watch/$videoId")({
         title: `${name} | ${locale === "fa" ? "سیاوش اکبری" : SITE_NAME}`,
         description,
         path: media.path,
+        type: "video.other",
+        videoUrl: media.contentUrl,
         image: thumbnailUrl,
         locale,
         hasPersian,
@@ -48,8 +51,7 @@ export const Route = createFileRoute("/watch/$videoId")({
 function WatchVideoPage() {
   const { item, media, galleryPath, galleryName, galleryNameFa } = Route.useLoaderData();
   const locale = useLocale();
-  const { title, name, caption, description } = videoWatchMetadata(item, media, locale);
-  const details = videoDetails(item, locale);
+  const { title, name, caption, details } = videoWatchMetadata(item, media, locale);
   const gallery = localizedText(
     galleryName || "Video & Motion",
     galleryNameFa || "ویدیو و موشن",
@@ -60,6 +62,7 @@ function WatchVideoPage() {
       <div className={dedicatedMediaSplitClass}>
         <div className={dedicatedMediaStageClass}>
           <video
+            dir="ltr"
             src={media.source}
             poster={media.poster}
             controls
@@ -87,13 +90,15 @@ function WatchVideoPage() {
             >
               {name}
             </h1>
-            <p
-              lang={caption.text.trim() ? caption.lang : locale}
-              dir="auto"
-              className="whitespace-pre-line break-words text-sm leading-relaxed text-neutral-300"
-            >
-              {description}
-            </p>
+            {caption.text.trim() && (
+              <p
+                lang={caption.lang}
+                dir="auto"
+                className="whitespace-pre-line break-words text-sm leading-relaxed text-neutral-300"
+              >
+                {caption.text}
+              </p>
+            )}
             {details.length > 0 && (
               <dl className="divide-y divide-white/10 border-t border-white/10">
                 {details.map(({ key, value, id }, index) => (
@@ -119,6 +124,7 @@ function WatchVideoPage() {
                 ))}
               </dl>
             )}
+            <MediaUsageLink url={item.usageUrl} className="mx-auto" />
           </div>
         </div>
       </div>

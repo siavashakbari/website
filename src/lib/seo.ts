@@ -57,7 +57,8 @@ export type PageSeoInput = {
   description: string;
   path: string;
   image?: string;
-  type?: "website" | "article" | "profile";
+  type?: "website" | "article" | "profile" | "video.other";
+  videoUrl?: string;
   noIndex?: boolean;
   locale?: Locale;
   hasPersian?: boolean;
@@ -88,6 +89,7 @@ export function pageHead(input: PageSeoInput) {
       { property: "og:title", content: title },
       { property: "og:description", content: description },
       { property: "og:type", content: type },
+      ...(input.videoUrl ? [{ property: "og:video", content: input.videoUrl }] : []),
       { property: "og:url", content: url },
       { property: "og:site_name", content: SITE_NAME },
       { property: "og:locale", content: locale === "fa" ? "fa_IR" : "en_US" },

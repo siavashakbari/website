@@ -75,8 +75,11 @@ export function videoWatchMetadata(
   const name =
     title.text || (locale === "fa" ? `ویدیو ${item.uniqueCode}` : `Video ${item.uniqueCode}`);
   const caption = localizedText(item.caption, item.captionFa, locale);
+  const details = videoDetails(item, locale);
+  const summary = details.map(({ key, value }) => key.text + ": " + value.text).join(" · ");
   const description =
     caption.text.trim() ||
+    (summary && name + " — " + summary) ||
     (locale === "fa"
       ? `تماشای «${name}» در مجموعه آثار سیاوش اکبری.`
       : `Watch “${name}” in Siavash Akbari’s portfolio.`);
@@ -92,6 +95,7 @@ export function videoWatchMetadata(
     title,
     name,
     caption,
+    details,
     description,
     hasPersian,
     thumbnailUrl,

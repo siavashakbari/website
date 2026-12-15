@@ -24,6 +24,39 @@ interface UI04_VideoShowcaseProps {
   emptyMessage?: string;
 }
 
+// Keep the server-rendered watch URL functional without JS. During hydration,
+// replay an early card selection once the popup handler is ready.
+const earlySelection = `(() => {
+  const gallery = document.currentScript.parentElement;
+  function select(event) {
+    const card = event.target.closest("a[data-watch-card]");
+    if (!card || event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    gallery.cancelSelection?.();
+    const timer = setTimeout(() => {
+      gallery.cancelSelection?.();
+      if (card.isConnected) location.assign(card.href);
+    }, 15000);
+    gallery.pendingCard = card;
+    card.style.cursor = "progress";
+    gallery.cancelSelection = () => {
+      clearTimeout(timer);
+      card.style.cursor = "";
+      delete gallery.pendingCard;
+      delete gallery.cancelSelection;
+    };
+  }
+  gallery.addEventListener("click", select);
+  gallery.finishLoading = () => {
+    gallery.removeEventListener("click", select);
+    const card = gallery.pendingCard;
+    gallery.cancelSelection?.();
+    delete gallery.finishLoading;
+    return card;
+  };
+})();`;
+
 /**
  * UI04: Video Showcase
  * Video cards that play on hover with a high-definition theater modal on click.
@@ -37,6 +70,9 @@ export function UI04_VideoShowcase({
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
   const [videoRatio, setVideoRatio] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
+  const galleryRef = useRef<
+    (HTMLDivElement & { finishLoading?: () => HTMLAnchorElement | undefined }) | null
+  >(null);
   const mediaById = new Map(getVaultMedia().map((media) => [media.id, media]));
   const activeVideo = items.find((item) => item.id === activeVideoId) || null;
   const vaultMedia = activeVideo ? mediaById.get(activeVideo.id) : undefined;
@@ -49,7 +85,11 @@ export function UI04_VideoShowcase({
   const resolvedActiveSrc = useResolvedMediaSrc(activeVideo?.src);
 
   useEffect(() => {
+    const pending = galleryRef.current?.finishLoading?.();
     setMounted(true);
+    if (pending?.isConnected) {
+      setActiveVideoId(pending.dataset.watchCard ?? null);
+    }
   }, []);
 
   const handleSelectVideo = (item: VideoShowcaseItem) => {
@@ -88,7 +128,8 @@ export function UI04_VideoShowcase({
   const detailPairs = videoDetails(vaultMedia, locale, activeVideo?.year);
 
   return (
-    <div className="w-full px-[13px] sm:px-[20px]">
+    <div ref={galleryRef} className="w-full px-[13px] sm:px-[20px]">
+      <script dangerouslySetInnerHTML={{ __html: earlySelection }} />
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item, index) => (
           <VideoShowcaseCard
@@ -141,7 +182,10 @@ export function UI04_VideoShowcase({
                       <VideoPlayer
                         key={resolvedActiveSrc}
                         src={resolvedActiveSrc}
-                        poster={resolveVideoPoster(vaultMedia?.thumbSrc, vaultMedia?.imgSrc || activeVideo.src)}
+                        poster={resolveVideoPoster(
+                          vaultMedia?.thumbSrc,
+                          vaultMedia?.imgSrc || activeVideo.src,
+                        )}
                         title={activeTitle.text}
                         autoPlay
                         loop
@@ -269,6 +313,8 @@ function VideoShowcaseCard({
           cardRef.current = element;
         }}
         href={watchPath ? withLocale(watchPath, locale) : undefined}
+        data-watch-card={item.id}
+        aria-haspopup="dialog"
         type={watchPath ? undefined : "button"}
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

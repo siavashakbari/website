@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { resolveInventoryImage, resolveKnownAssetStem } from "@/lib/inventory-assets";
+import { echoPrimePoster } from "./managed-media";
 
 const DB_NAME = "siavash_vault_media_blobs";
 const DB_VERSION = 1;
@@ -103,12 +104,7 @@ export function resolveVideoPoster(thumbSrc?: string, videoSrc?: string): string
   }
 
   if (!videoSrc) return undefined;
-  const echoClip = /(?:^|[/-])video-echo-prime-(0[123])\.mp4(?:[?#]|$)/i.exec(videoSrc)?.[1];
-  const stem =
-    (echoClip ? `video-echo-prime-${echoClip}` : resolveKnownAssetStem(videoSrc));
-  if (stem === "video-echo-prime-01") return "/video-echo-prime-poster.webp";
-  if (stem === "video-echo-prime-02" || stem === "video-echo-prime-03") return `/${stem}-poster.webp`;
-  return undefined;
+  return echoPrimePoster(videoSrc) ?? echoPrimePoster(resolveKnownAssetStem(videoSrc) + ".mp4");
 }
 
 export function resolveImmediateMediaSrc(src?: string): string {

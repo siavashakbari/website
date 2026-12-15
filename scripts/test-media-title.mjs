@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveMediaTitle } from "../src/lib/media-title.ts";
-import { extFromMediaSrc, managedMediaFromUrl } from "../src/lib/managed-media.ts";
+import { echoPrimePoster, extFromMediaSrc, managedMediaFromUrl } from "../src/lib/managed-media.ts";
+
+test("Echo Prime posters resolve from encoded Arvan paths and legacy video paths", () => {
+  for (const clip of ["01", "02", "03"]) {
+    const file = "video-echo-prime-" + clip + ".mp4";
+    const poster = "/video-echo-prime" + (clip === "01" ? "" : "-" + clip) + "-poster.webp";
+    assert.equal(echoPrimePoster("/api/blob-media?pathname=videos%2F" + file), poster);
+    assert.equal(echoPrimePoster("/videos/" + file + "#t=2"), poster);
+  }
+  assert.equal(echoPrimePoster("/api/blob-media?pathname=videos%2Funrelated.mp4"), undefined);
+});
 
 const code = "1272-GRAPHIC-DESIGN-VISUAL-IDENTITY-MAANAAR";
 
@@ -41,5 +51,11 @@ test("Managed video URLs retain the real extension and identify the stored objec
   const url = `/api/blob-media?pathname=${encodeURIComponent(path)}`;
   assert.equal(extFromMediaSrc(url), ".MP4");
   assert.deepEqual(managedMediaFromUrl(url, "https://test.invalid"), { storage: "blob", path });
-  assert.equal(managedMediaFromUrl("/api/blob-media?pathname=vault%2Fprivate-content.json", "https://test.invalid"), null);
+  assert.equal(
+    managedMediaFromUrl(
+      "/api/blob-media?pathname=vault%2Fprivate-content.json",
+      "https://test.invalid",
+    ),
+    null,
+  );
 });
