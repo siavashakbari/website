@@ -319,6 +319,8 @@ function VideoShowcaseCard({
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           if (watchPath) event.preventDefault();
+          setHovered(false);
+          setPlaying(false);
           onSelect(item);
         }}
         onPointerEnter={(event) => {

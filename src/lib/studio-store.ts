@@ -353,7 +353,17 @@ export function getStudioProjects(): StudioProjectItem[] {
 export function getStudioBlogPosts(): StudioBlogItem[] {
   try {
     const raw = contentStorage.getItem(STORAGE_BLOG_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const posts: StudioBlogItem[] = JSON.parse(raw);
+      // The original imported Meta CDN link was signed and has expired.
+      return posts.map((post) =>
+        post.coverImage
+          ?.split("?")[0]
+          .endsWith("/769317982_2134717540725170_2135226665187125416_n.webp")
+          ? { ...post, coverImage: "/instagram-identity.jpg" }
+          : post,
+      );
+    }
   } catch (e) {
     console.error("Error reading blog posts:", e);
   }

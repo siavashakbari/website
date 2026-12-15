@@ -15,7 +15,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, House } from "lucide-react";
 import { appearanceSettings, readSiteContent, siteField } from "@/lib/site-content";
 import type { CSSProperties } from "react";
@@ -440,6 +440,20 @@ function CloseIcon({ className }: { className?: string }) {
 function MobileNav() {
   const locale = useLocale();
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    closeButton.current?.focus({ preventScroll: true });
+    function dismiss(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      setOpen(false);
+      trigger.current?.focus({ preventScroll: true });
+    }
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [open]);
   const [worksOpen, setWorksOpen] = useState(false);
   const navItems = useVisibleNavDisciplines();
   const router = useRouter();
@@ -448,6 +462,8 @@ function MobileNav() {
   return (
     <div className="lg:hidden">
       <button
+        ref={trigger}
+        aria-controls="mobile-navigation"
         aria-expanded={open}
         onClick={() => setOpen(true)}
         className="mobile-menu-trigger menu-hover-glow inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md text-sm font-medium tracking-widest text-foreground"
@@ -457,6 +473,8 @@ function MobileNav() {
       </button>
 
       <div
+        id="mobile-navigation"
+        inert={!open}
         className={`fixed inset-0 z-50 bg-foreground/20 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
@@ -473,6 +491,7 @@ function MobileNav() {
               <Logo className="h-auto w-[clamp(104px,35vw,248px)] sm:h-[25.2px] sm:w-auto" />
             </span>
             <button
+              ref={closeButton}
               aria-label={locale === "fa" ? "بستن فهرست" : "Close menu"}
               onClick={() => setOpen(false)}
               className="menu-hover-glow inline-flex items-center justify-center rounded-md p-2 text-foreground"

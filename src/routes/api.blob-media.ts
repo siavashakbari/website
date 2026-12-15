@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { videoReadRange } from "@/lib/video-range";
 import { readObject } from "@/lib/storage.server";
 
 export const Route = createFileRoute("/api/blob-media")({
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/api/blob-media")({
           return new Response(null, { status: 416 });
         }
         try {
-          const result = await readObject(pathname, range || undefined, request.signal);
+          const result = await readObject(pathname, videoReadRange(range), request.signal);
           if (!result || !result.type.startsWith(video ? "video/" : "image/")) {
             await result?.body.cancel();
             return new Response("Not found", { status: 404 });

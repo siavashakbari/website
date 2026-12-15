@@ -1,3 +1,4 @@
+import { BlogCover } from "@/components/BlogCover";
 import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
@@ -368,7 +369,7 @@ function AdminBlogView() {
                 <tr key={post.slug} className="hover:bg-white/[0.02] transition-colors">
                   <td className="py-4 px-4">
                     <div className="flex items-center gap-3">
-                      <img
+                      <BlogCover
                         src={post.coverImage || "/og.jpg"}
                         alt=""
                         className="w-12 h-12 rounded-lg object-cover bg-black shrink-0 border border-white/10"

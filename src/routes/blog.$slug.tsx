@@ -1,3 +1,4 @@
+import { BlogCover } from "@/components/BlogCover";
 import { subscribeToStudioStore } from "@/lib/studio-store";
 import { useLocale } from "@/lib/use-locale";
 import type { BlogBlock } from "@/types/admin";
@@ -331,7 +332,7 @@ function BlogPostDetailPage() {
       <div className="px-6 md:px-12 lg:px-20">
         <div className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-foreground/15 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
           <div className="relative aspect-[16/9] w-full bg-foreground/5 sm:aspect-[21/9]">
-            <img
+            <BlogCover
               src={post.coverImage || "/og.jpg"}
               alt={
                 localizedText(post.coverAltEn || post.title, post.coverAltFa || post.titleFa, lang)
@@ -672,7 +673,7 @@ function BlogPostDetailPage() {
                   className="group flex flex-col overflow-hidden rounded-xl border border-foreground/15 bg-background transition-all duration-300 hover:-translate-y-1 hover:border-secondary/40 hover:shadow-[0_10px_25px_rgba(0,0,0,0.5),0_0_15px_rgba(63,235,204,0.06)]"
                 >
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-foreground/5">
-                    <img
+                    <BlogCover
                       src={related.coverImage || "/og.jpg"}
                       alt={relTitle}
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"

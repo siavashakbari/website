@@ -1,3 +1,4 @@
+import { videoReadRange } from "../src/lib/video-range.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveMediaTitle } from "../src/lib/media-title.ts";
@@ -58,4 +59,12 @@ test("Managed video URLs retain the real extension and identify the stored objec
     ),
     null,
   );
+});
+
+test("open video requests are bounded without shifting seek positions", () => {
+  assert.equal(videoReadRange("bytes=0-"), "bytes=0-262143");
+  assert.equal(videoReadRange("bytes=1409024-"), "bytes=1409024-1671167");
+  for (const r of ["bytes=-128", "bytes=0-1", "bytes=123-999999"])
+    assert.equal(videoReadRange(r), r);
+  assert.equal(videoReadRange(null), undefined);
 });

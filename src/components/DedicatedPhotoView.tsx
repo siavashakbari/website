@@ -335,9 +335,9 @@ export function resolveDedicatedPhotoLoader(opts: {
     redirectToCanonicalPath(targetVideoUrl, true);
   }
 
-  const effectiveField = vaultMedia?.field || disciplineSlug;
-  const effectiveCategory = vaultMedia ? vaultMedia.category : specialtySlug;
-  const effectiveProjectSlug = vaultMedia ? vaultMedia.project : projectSlug;
+  const effectiveField = vaultMedia?.field || photo?.disciplineSlug || disciplineSlug;
+  const effectiveCategory = vaultMedia ? vaultMedia.category : photo?.specialtySlug ?? specialtySlug;
+  const effectiveProjectSlug = vaultMedia ? vaultMedia.project : photo?.projectSlug ?? projectSlug;
   const galleryRoute =
     vaultMedia?.assignedRoute ||
     (effectiveProjectSlug
@@ -347,7 +347,7 @@ export function resolveDedicatedPhotoLoader(opts: {
 
   const expectedCanonicalUrl = vaultMedia
     ? buildMediaLiveDetailUrl(vaultMedia)
-    : buildPhotoUrl(effectiveField, effectiveCategory, effectiveProjectSlug, canonicalPhotoCode);
+    : photo?.canonicalPath || buildPhotoUrl(effectiveField, effectiveCategory, effectiveProjectSlug, canonicalPhotoCode);
 
   const normalizedCurrent = opts.currentRawPath.replace(/\/+$/, "");
   if (normalizedCurrent !== expectedCanonicalUrl) {
@@ -797,13 +797,15 @@ export function DedicatedPhotoView({ loaderData }: { loaderData: DedicatedPhotoL
     const assetMeta: any = {
       assetCode: photo.code,
       title: photo.title || photo.code,
-      projectTitle: photo.project,
-      disciplineLabel: photo.discipline,
+      projectCode: photo.project,
+      discipline: photo.discipline,
       disciplineSlug: photo.disciplineSlug,
-      subDiscipline: photo.subdiscipline,
+      subDisciplines: [photo.subdiscipline],
+      mediaType: "image",
       year: photo.date,
       client: photo.client,
       credits: [
+        photo.client && { role: "Client", name: photo.client },
         photo.model && { role: "Model", name: photo.model },
         photo.makeupArtist && { role: "Makeup Artist", name: photo.makeupArtist },
         photo.assistant && { role: "Assistant", name: photo.assistant },
