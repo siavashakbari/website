@@ -263,6 +263,26 @@ export function resolveDedicatedPhotoLoader(opts: {
       (photo.standardCode ? getMediaByCode(photo.standardCode) : undefined);
   }
 
+  // Re-imported photos have new Vault identities. Resolve verified replacements
+  // before emitting any legacy photo HTML, keeping unpublished originals retired.
+  if (!vaultMedia && photo?.uniqueCode && isContentReady()) {
+    const deleted = getDeletedVaultMediaKeys();
+    const code = photo.uniqueCode;
+    if (deleted.has(code) || deleted.has("media-" + code)) {
+      const replacements: Record<string, string> = {
+        "1317": "custom-media-8320",
+        "1318": "custom-media-8321",
+        "1319": "custom-media-8322",
+      };
+      const id = replacements[code];
+      const target = id ? getMediaByCode(id) : undefined;
+      if (!target || target.isHidden || isRouteOrAncestorHidden(target.assignedRoute)) {
+        throw notFound({ routeId: rootRouteId });
+      }
+      redirectToCanonicalPath(buildMediaLiveDetailUrl(target), true);
+    }
+  }
+
   // On SSR only: if requested with a valid full dynamic code (e.g. from a renamed/moved Vault route
   // stored in browser localStorage), defer to client lookup instead of redirecting back to old static path.
   const isFullDynamicUrlCode = /^\d{4}-[A-Z0-9-]+$/i.test(rawPhotoId);
