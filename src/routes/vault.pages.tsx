@@ -1,9 +1,11 @@
+import { VaultVideoPreview } from "@/components/vault/VaultVideoPreview";
 import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { publishInlineMedia, uploadToCloudStorage } from "@/lib/cloud-storage";
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   FolderTree,
+  ArrowUpDown,
   Plus,
   Eye,
   EyeOff,
@@ -18,10 +20,10 @@ import {
 } from "lucide-react";
 import {
   FLAT_FIELDS,
-  getVaultPages,
+  vaultPagesSnapshot,
   saveVaultPage,
   deleteVaultPage,
-  getVaultMedia,
+  vaultMediaSnapshot,
   subscribeToVaultStore,
   type VaultPageItem,
 } from "@/lib/vault-store";
@@ -30,6 +32,8 @@ import { PairedBoxesEditor, type KeyValuePair } from "@/components/vault/PairedB
 import { processMediaUpload } from "@/lib/media-sizing";
 import { resolveVideoPoster, useResolvedMediaSrc } from "@/lib/local-media-db";
 import { normalizeProjectSlug } from "@/lib/taxonomy";
+
+const ArrangeMedia = React.lazy(() => import("@/components/vault/ArrangeMedia"));
 
 function isVideoAssetUrl(url?: string): boolean {
   return Boolean(url && /\.(mp4|webm|mov)(\?|#|$)|^data:video\//i.test(url));
@@ -40,10 +44,12 @@ export const Route = createFileRoute("/vault/pages")({
 });
 
 function VaultPagesView() {
-  const [pages, setPages] = useState<VaultPageItem[]>([]);
+  const pages = useSyncExternalStore(subscribeToVaultStore, vaultPagesSnapshot);
   const [searchQuery, setSearchQuery] = useState("");
   const [collapsedSet, setCollapsedSet] = useState<Set<string>>(new Set());
   const [showAddModal, setShowAddModal] = useState(false);
+  const [arrangingId, setArrangingId] = useState<string | null>(null);
+  const arranging = arrangingId && pages.find((page) => page.id === arrangingId);
   const [mediaPickerPageId, setMediaPickerPageId] = useState<string | null>(null);
   const [pendingCoverPatches, setPendingCoverPatches] = useState<
     Record<string, { url: string; nonce: number }>
@@ -70,17 +76,6 @@ function VaultPagesView() {
     { key: "Client", value: "" },
     { key: "Year", value: "2026" },
   ]);
-
-  const refreshPages = () => {
-    setPages(getVaultPages());
-  };
-
-  useEffect(() => {
-    refreshPages();
-    return subscribeToVaultStore(() => {
-      refreshPages();
-    });
-  }, []);
 
   // Lock the background page from scrolling while the cover picker is open.
   useEffect(() => {
@@ -196,7 +191,7 @@ function VaultPagesView() {
   const expandAll = () => setCollapsedSet(new Set());
   const collapseAll = () => {
     const allParents = pages
-      .filter((p) => pages.some((child) => child.parentRoute === p.route))
+      .filter((p) => childrenByRoute.has(p.route.toLowerCase()))
       .map((p) => p.route);
     setCollapsedSet(new Set(allParents));
   };
@@ -287,10 +282,17 @@ function VaultPagesView() {
     );
   };
 
-  const getChildrenOf = (parentRoute: string) => {
-    const prLower = (parentRoute || "").toLowerCase();
-    return pages.filter((p) => (p.parentRoute || "").toLowerCase() === prLower);
-  };
+  const childrenByRoute = useMemo(() => {
+    const index = new Map<string, VaultPageItem[]>();
+    for (const page of pages) {
+      const key = (page.parentRoute || "").toLowerCase();
+      const children = index.get(key);
+      if (children) children.push(page);
+      else index.set(key, [page]);
+    }
+    return index;
+  }, [pages]);
+  const getChildrenOf = (route: string) => childrenByRoute.get(route.toLowerCase()) ?? [];
 
   const subtreeMatchesQuery = (
     page: VaultPageItem,
@@ -307,15 +309,15 @@ function VaultPagesView() {
 
   // Build hierarchical tree
   // Level 0: pages with parentRoute === "" or not matching any existing route
-  const allRoutesLowerSet = useMemo(
-    () => new Set(pages.map((p) => (p.route || "").toLowerCase())),
+  const pagesByRoute = useMemo(
+    () => new Map(pages.map((p) => [p.route.toLowerCase(), p])),
     [pages],
   );
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
 
   const rootPages = pages
-    .filter((p) => !p.parentRoute || !allRoutesLowerSet.has(p.parentRoute.toLowerCase()))
+    .filter((p) => !p.parentRoute || !pagesByRoute.has(p.parentRoute.toLowerCase()))
     .filter((p) => subtreeMatchesQuery(p, normalizedSearch));
 
   return (
@@ -390,12 +392,13 @@ function VaultPagesView() {
             <PageNodeCard
               key={rootPage.id}
               page={rootPage}
-              allPages={pages}
+              pagesByRoute={pagesByRoute}
               collapsedSet={collapsedSet}
               onToggleCollapse={toggleCollapse}
               onToggleHide={handleToggleHide}
               onUpdatePage={handleUpdatePage}
               onDeletePage={handleDeletePage}
+              onArrange={setArrangingId}
               onOpenMediaPicker={(id) => setMediaPickerPageId(id)}
               pendingCoverPatches={pendingCoverPatches}
               getChildrenOf={getChildrenOf}
@@ -407,6 +410,18 @@ function VaultPagesView() {
           ))
         )}
       </div>
+
+      {arranging && (
+        <React.Suspense
+          fallback={
+            <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/70">
+              Loading gallery...
+            </div>
+          }
+        >
+          <ArrangeMedia key={arranging.id} page={arranging} onClose={() => setArrangingId(null)} />
+        </React.Suspense>
+      )}
 
       {/* Media Picker Modal */}
       {mediaPickerPageId && (
@@ -702,12 +717,13 @@ function VaultPagesView() {
 
 interface PageNodeCardProps {
   page: VaultPageItem;
-  allPages: VaultPageItem[];
+  pagesByRoute: Map<string, VaultPageItem>;
   collapsedSet: Set<string>;
   onToggleCollapse: (route: string) => void;
   onToggleHide: (page: VaultPageItem) => void;
   onUpdatePage: (pageId: string, updates: Partial<VaultPageItem>) => void;
   onDeletePage: (pageId: string, pageName: string) => void;
+  onArrange: (pageId: string) => void;
   onOpenMediaPicker: (pageId: string) => void;
   pendingCoverPatches?: Record<string, { url: string; nonce: number }>;
   getChildrenOf: (route: string) => VaultPageItem[];
@@ -719,12 +735,13 @@ interface PageNodeCardProps {
 
 function PageNodeCard({
   page,
-  allPages,
+  pagesByRoute,
   collapsedSet,
   onToggleCollapse,
   onToggleHide,
   onUpdatePage,
   onDeletePage,
+  onArrange,
   onOpenMediaPicker,
   pendingCoverPatches,
   getChildrenOf,
@@ -743,6 +760,8 @@ function PageNodeCard({
   const isCollapsed = searchQuery ? false : collapsedSet.has(page.route);
 
   const [draft, setDraft] = useState<VaultPageItem>(page);
+  const [showParents, setShowParents] = useState(false);
+  const parent = pagesByRoute.get(draft.parentRoute?.toLowerCase());
   const [justSaved, setJustSaved] = useState(false);
 
   const pageContentSig = [
@@ -868,7 +887,7 @@ function PageNodeCard({
     <div style={indentStyle} className="space-y-3 transition-all duration-200">
       {/* Long Vertical Card */}
       <div
-        className={`rounded-xl border transition-colors bg-[#121212] overflow-hidden ${
+        className={`vault-page-editor rounded-xl border transition-colors bg-[#121212] overflow-hidden ${
           page.isHidden ? "border-amber-500/30 opacity-75" : "border-white/10 hover:border-white/20"
         }`}
       >
@@ -914,7 +933,17 @@ function PageNodeCard({
           </div>
 
           {/* Quick Header Actions: Show/Hide Toggle & Live View */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {page.route !== "/" && (
+              <button
+                type="button"
+                className="vault-secondary-button"
+                onClick={() => onArrange(page.id)}
+                aria-haspopup="dialog"
+              >
+                <ArrowUpDown size={16} /> Arrange Media
+              </button>
+            )}
             {/* Show / Hide Toggle Button */}
             <button
               type="button"
@@ -1027,6 +1056,9 @@ function PageNodeCard({
               </label>
               <select
                 value={draft.parentRoute}
+                onPointerDown={() => setShowParents(true)}
+                onFocus={() => setShowParents(true)}
+                onBlur={() => setShowParents(false)}
                 onChange={(e) => {
                   setDraft((prev) => ({ ...prev, parentRoute: e.target.value }));
                   setJustSaved(false);
@@ -1034,7 +1066,7 @@ function PageNodeCard({
                 className="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0] font-mono"
               >
                 <option value="">None (Top-Level Root Field)</option>
-                {allPages
+                {(showParents ? Array.from(pagesByRoute.values()) : parent ? [parent] : [])
                   .filter((p) => p.route !== page.route)
                   .map((p) => (
                     <option key={p.id} value={p.route}>
@@ -1217,12 +1249,13 @@ function PageNodeCard({
             <PageNodeCard
               key={child.id}
               page={child}
-              allPages={allPages}
+              pagesByRoute={pagesByRoute}
               collapsedSet={collapsedSet}
               onToggleCollapse={onToggleCollapse}
               onToggleHide={onToggleHide}
               onUpdatePage={onUpdatePage}
               onDeletePage={onDeletePage}
+              onArrange={onArrange}
               onOpenMediaPicker={onOpenMediaPicker}
               pendingCoverPatches={pendingCoverPatches}
               getChildrenOf={getChildrenOf}
@@ -1255,8 +1288,7 @@ function MediaCoverPickerModal({
   const [scope, setScope] = useState<"route" | "all">("route");
 
   // All media, keyed to the page this cover belongs to.
-  const [mediaList, setMediaList] = useState(getVaultMedia);
-  useEffect(() => subscribeToVaultStore(() => setMediaList(getVaultMedia())), []);
+  const mediaList = useSyncExternalStore(subscribeToVaultStore, vaultMediaSnapshot);
   const pageRoute = (page?.route || "").toLowerCase().replace(/\/+$/, "");
 
   // Media living under this page's own route (e.g. every item inside
@@ -1339,7 +1371,7 @@ function MediaCoverPickerModal({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 p-1">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain grid auto-rows-max content-start grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 p-1">
           {filtered.length === 0 ? (
             <p className="col-span-full py-12 text-center text-xs text-neutral-500 font-mono">
               {scope === "route"
@@ -1364,16 +1396,15 @@ function MediaCoverPickerModal({
 function VaultCoverPreview({ src, alt }: { src: string; alt: string }) {
   const resolved = useResolvedMediaSrc(src);
   return isVideoAssetUrl(src) || isVideoAssetUrl(resolved) ? (
-    <video
+    <VaultVideoPreview src={resolved} />
+  ) : (
+    <img
+      loading="lazy"
+      decoding="async"
       src={resolved || undefined}
-      muted
-      loop
-      playsInline
-      preload="metadata"
+      alt={alt}
       className="w-full h-full object-cover"
     />
-  ) : (
-    <img src={resolved || undefined} alt={alt} className="w-full h-full object-cover" />
   );
 }
 
@@ -1387,23 +1418,19 @@ function PickerMediaCell({
   const resolvedThumb = useResolvedMediaSrc(item.thumbSrc || item.imgSrc);
   const resolvedVideo = useResolvedMediaSrc(item.imgSrc);
   const itemIsVideo = item.isVideo || isVideoAssetUrl(item.imgSrc);
+  const poster = itemIsVideo ? resolveVideoPoster(item.thumbSrc, item.imgSrc) : undefined;
   return (
     <div
       onClick={onSelect}
-      className="vault-media-tile group aspect-square rounded-lg overflow-hidden bg-black border border-white/10 hover:border-[#2CE3C0] cursor-pointer transition-all relative"
+      className="vault-media-tile group w-full aspect-square rounded-lg overflow-hidden bg-black border border-white/10 hover:border-[#2CE3C0] cursor-pointer transition-all relative"
     >
-      {itemIsVideo ? (
-        <video
-          src={resolvedVideo || undefined}
-          poster={resolveVideoPoster(item.thumbSrc)}
-          muted
-          playsInline
-          preload="metadata"
-          className="w-full h-full object-cover"
-        />
+      {itemIsVideo && !poster ? (
+        <VaultVideoPreview src={resolvedVideo} />
       ) : (
         <img
-          src={resolvedThumb || undefined}
+          loading="lazy"
+          decoding="async"
+          src={poster || resolvedThumb || undefined}
           alt={item.title}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform"
         />

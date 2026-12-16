@@ -12,7 +12,7 @@ import { echoPrimeVideos } from "@/data/video-assets";
  */
 
 import { PHOTO_INVENTORY } from "@/data/photo-inventory";
-import { projects as DEFAULT_PROJECTS } from "@/data/projects";
+import { applyGalleryOrder, galleryKey } from "./gallery-order";
 import { resolveInventoryImage, resolveKnownAssetFile } from "@/lib/inventory-assets";
 import { deleteMediaBlob, isIndexedDbMediaUrl } from "@/lib/local-media-db";
 import { extFromMediaSrc, managedMediaPath } from "@/lib/managed-media";
@@ -23,7 +23,8 @@ import {
   normalizeSpecialtySlug,
   normalizeProjectSlug,
 } from "@/lib/taxonomy";
-import { notifyStudioStoreUpdated } from "@/lib/studio-store";
+import { projects as DEFAULT_PROJECTS } from "@/data/projects";
+import { getDeletedProjectIds, notifyStudioStoreUpdated } from "@/lib/studio-store";
 import { resolveMediaTitle } from "@/lib/media-title";
 
 export interface VaultPageItem {
@@ -42,6 +43,8 @@ export interface VaultPageItem {
   isHidden: boolean;
   pairedBoxes: KeyValuePair[];
   order: number;
+  mediaOrder?: string[];
+  childOrder?: string[];
 }
 
 export interface VaultMediaItem {
@@ -166,6 +169,35 @@ const STORAGE_VAULT_MEDIA = "siavash_vault_media_v2";
 const STORAGE_DELETED_VAULT_PAGES = "siavash_vault_deleted_pages_v1";
 const STORAGE_DELETED_VAULT_MEDIA = "siavash_vault_deleted_media_v1";
 export const VAULT_STORE_CHANGED_EVENT = "siavash_vault_store_changed";
+
+// Only editor views share these snapshots. Mutation helpers still get private
+// arrays, and a change to either the records or deletion list invalidates the view.
+function editorSnapshot<T>(key: string, deletedKey: string, read: () => T[]) {
+  let records: string | null;
+  let deleted: string | null;
+  let snapshot: T[] | undefined;
+  return () => {
+    const next = contentStorage.getItem(key);
+    const nextDeleted = contentStorage.getItem(deletedKey);
+    if (!snapshot || records !== next || deleted !== nextDeleted) {
+      snapshot = read();
+      records = next;
+      deleted = nextDeleted;
+    }
+    return snapshot;
+  };
+}
+
+export const vaultPagesSnapshot = editorSnapshot(
+  STORAGE_VAULT_PAGES,
+  STORAGE_DELETED_VAULT_PAGES,
+  getVaultPages,
+);
+export const vaultMediaSnapshot = editorSnapshot(
+  STORAGE_VAULT_MEDIA,
+  STORAGE_DELETED_VAULT_MEDIA,
+  getVaultMedia,
+);
 
 function readDeletedKeySet(storageKey: string): Set<string> {
   if (!isContentReady()) return new Set();
@@ -2108,64 +2140,116 @@ export function getMediaByCode(code: string): VaultMediaItem | undefined {
   });
 }
 
-/**
- * Returns visible Vault media items for a public gallery route (project, specialty, or discipline).
- * Enforces both item.isHidden and ancestor page isHidden flags, and preserves curated DEFAULT_PROJECTS
- * frame ordering while seamlessly including custom/moved items.
- */
+/** Match gallery membership once for the public view and the Vault arranger. */
+function galleryMedia(
+  route: string,
+  pages: VaultPageItem[],
+  media: VaultMediaItem[],
+  descendants: boolean,
+) {
+  const clean = normalizeRouteStr(route);
+  const hidden = new Set(pages.filter((p) => p.isHidden).map((p) => normalizeRouteStr(p.route)));
+  const visible = (path: string) => {
+    while (path) {
+      if (hidden.has(path)) return false;
+      path = path.slice(0, path.lastIndexOf("/"));
+    }
+    return true;
+  };
+  if (!visible(clean)) return [];
+  const matches = media.filter((item) => {
+    if (item.isHidden) return false;
+    const path = normalizeRouteStr(item.assignedRoute);
+    return (path === clean || (descendants && path.startsWith(clean + "/"))) && visible(path);
+  });
+  const page = pages.find((p) => normalizeRouteStr(p.route) === clean);
+  // Built-in project frames have an editorial sequence and no real upload time.
+  if (!descendants) {
+    const slug = clean.split("/").pop();
+    const project = DEFAULT_PROJECTS.find(
+      (p) => normalizeProjectSlug(p.id) === slug || p.id.toLowerCase() === slug,
+    );
+    if (project?.gallery?.length) {
+      const ranks = new Map(project.gallery.map((src, i) => [filenameKeyFromSrc(src), i]));
+      const rank = (item: VaultMediaItem) =>
+        ranks.get(filenameKeyFromSrc(item.imgSrc)) ?? ranks.size;
+      matches.sort((a, b) => rank(a) - rank(b));
+    }
+  }
+  return applyGalleryOrder(matches, page?.mediaOrder);
+}
+
 export function getGalleryMediaForRoute(
   route: string,
   options?: { includeDescendants?: boolean },
 ): VaultMediaItem[] {
-  const cleanRoute = normalizeRouteStr(route);
-  const pages = getVaultPages();
-  if (isRouteOrAncestorHidden(cleanRoute, pages)) return [];
+  return galleryMedia(route, getVaultPages(), getVaultMedia(), !!options?.includeDescendants);
+}
 
-  const includeDescendants = Boolean(options?.includeDescendants);
-  const allMedia = getVaultMedia();
-
-  const matching = allMedia.filter((m) => {
-    if (m.isHidden) return false;
-    const aRoute = normalizeRouteStr(m.assignedRoute);
-    if (isRouteOrAncestorHidden(aRoute, pages)) return false;
-    if (includeDescendants) {
-      return aRoute === cleanRoute || aRoute.startsWith(`${cleanRoute}/`);
+export function galleryForEditor(pageId: string) {
+  const pages = vaultPagesSnapshot();
+  const page = pages.find((p) => p.id === pageId);
+  if (!page) throw new Error("This page is no longer available.");
+  const route = normalizeRouteStr(page.route);
+  const depth = route.split("/").filter(Boolean).length;
+  if (page.uiType === "UI03" && depth < 3) {
+    const deleted =
+      depth === 2 && FLAT_FIELDS.has(route.split("/")[1]) ? null : getDeletedProjectIds();
+    const children = pages.filter(
+      (p) =>
+        p.parentRoute &&
+        normalizeRouteStr(p.parentRoute) === route &&
+        !isRouteOrAncestorHidden(p.route, pages) &&
+        !deleted?.has(normalizeProjectSlug(p.route.split("/").pop() || p.name)),
+    );
+    if (children.length) {
+      return {
+        field: "childOrder" as const,
+        items: applyGalleryOrder(children, page.childOrder).map((child) => ({
+          key: child.id,
+          title: child.name,
+          src: child.coverPhoto,
+          video: isVideoMediaSrc(child.coverPhoto),
+        })),
+      };
     }
-    return aRoute === cleanRoute;
-  });
-
-  // Preserve curated editorial order from DEFAULT_PROJECTS when matching default project slug
-  const routeSegs = cleanRoute.split("/").filter(Boolean);
-  const lastSeg = routeSegs[routeSegs.length - 1] || "";
-  const defProj = DEFAULT_PROJECTS.find(
-    (p) => normalizeProjectSlug(p.id) === lastSeg || p.id.toLowerCase() === lastSeg,
-  );
-
-  if (
-    defProj &&
-    Array.isArray(defProj.gallery) &&
-    defProj.gallery.length > 0 &&
-    !includeDescendants
-  ) {
-    const orderByStem = new Map<string, number>();
-    defProj.gallery.forEach((src, i) => {
-      const fKey = filenameKeyFromSrc(src);
-      if (fKey && !orderByStem.has(fKey)) {
-        orderByStem.set(fKey, i);
-      }
-    });
-
-    matching.sort((a, b) => {
-      const aIdx = orderByStem.get(filenameKeyFromSrc(a.imgSrc));
-      const bIdx = orderByStem.get(filenameKeyFromSrc(b.imgSrc));
-      if (aIdx !== undefined && bIdx !== undefined) return aIdx - bIdx;
-      if (aIdx !== undefined) return -1;
-      if (bIdx !== undefined) return 1;
-      return a.uniqueCode.localeCompare(b.uniqueCode);
-    });
   }
+  const media = galleryMedia(route, pages, vaultMediaSnapshot(), depth < 3);
+  return {
+    field: "mediaOrder" as const,
+    items: media.map((item) => ({
+      key: galleryKey(item),
+      title: item.title || item.dynamicCode,
+      src: item.thumbSrc || item.imgSrc,
+      video: isVideoMediaSrc(item.thumbSrc || item.imgSrc),
+    })),
+  };
+}
 
-  return matching;
+export function saveGalleryOrder(
+  pageId: string,
+  initial: ReturnType<typeof galleryForEditor>,
+  keys: string[],
+) {
+  const latest = galleryForEditor(pageId);
+  const current = latest.items.map((item) => item.key);
+  const requested = new Set(keys);
+  if (
+    initial.field !== latest.field ||
+    initial.items.length !== current.length ||
+    keys.length !== current.length ||
+    requested.size !== current.length ||
+    current.some((key, index) => key !== initial.items[index].key || !requested.has(key))
+  ) {
+    throw new Error("This gallery changed. Reopen Arrange Media to review its latest order.");
+  }
+  // Patch only the order. The page editor may contain unrelated unsaved fields.
+  const pages = getPublishedArray<VaultPageItem>(STORAGE_VAULT_PAGES);
+  const page = pages.find((p) => p.id === pageId);
+  if (!page) throw new Error("This page is no longer available.");
+  page[latest.field] = keys;
+  contentStorage.setItem(STORAGE_VAULT_PAGES, JSON.stringify(pages));
+  notifyVaultUpdated({ type: "page_saved", id: pageId });
 }
 
 /**

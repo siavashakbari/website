@@ -10,26 +10,15 @@ import {
   projectManagementLink,
 } from "@/components/vault/ProjectManagementFields";
 import { resourceLimits, type Resource } from "@/lib/resources";
-import { requireVaultToken } from "@/lib/supabase-client";
+import { requestResource, resourcesQuery } from "@/lib/resources-client";
 
 export const Route = createFileRoute("/vault/resources")({
   component: Resources,
   head: () => ({ meta: [{ title: "Resources | Vault" }] }),
 });
 
-const pageSize = 24;
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "Asia/Tehran" });
-type SearchResults = { items: Resource[]; more: boolean };
 type Change = { id?: string; data?: Record<string, FormDataEntryValue> };
-
-async function request<T>(query: URLSearchParams, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set("authorization", "Bearer " + (await requireVaultToken()));
-  const response = await fetch("/api/resources?" + query, { ...init, headers });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Resources are unavailable.");
-  return data;
-}
 
 function Resources() {
   const cache = useQueryClient();
@@ -50,17 +39,12 @@ function Resources() {
   }, [search]);
 
   const { data, isPending, error } = useQuery({
-    queryKey: ["vault-resources", filter.query, filter.page],
-    queryFn: ({ signal }) =>
-      request<SearchResults>(
-        new URLSearchParams({ q: filter.query, offset: String(filter.page * pageSize) }),
-        { signal },
-      ),
+    ...resourcesQuery(filter.query, filter.page),
     refetchInterval: 15000,
   });
   const change = useMutation({
     mutationFn: ({ id, data }: Change) =>
-      request<Resource | { deleted: boolean }>(new URLSearchParams(id ? { id } : {}), {
+      requestResource<Resource | { deleted: boolean }>(new URLSearchParams(id ? { id } : {}), {
         method: !data ? "DELETE" : id ? "PATCH" : "POST",
         headers: data ? { "content-type": "application/json" } : undefined,
         body: data ? JSON.stringify(data) : undefined,

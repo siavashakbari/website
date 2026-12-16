@@ -1,6 +1,14 @@
+import { VaultVideoPreview } from "@/components/vault/VaultVideoPreview";
 import { VaultDeleteButton } from "@/components/vault/VaultDeleteButton";
 import { createFileRoute } from "@tanstack/react-router";
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, {
+  useCallback,
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import {
   Image as ImageIcon,
   Plus,
@@ -23,7 +31,8 @@ import {
   getVaultMedia,
   saveVaultMedia,
   deleteVaultMedia,
-  getVaultPages,
+  vaultPagesSnapshot,
+  vaultMediaSnapshot,
   getUsedMediaCodes,
   getAvailable4DigitCode,
   buildDynamicMediaCode,
@@ -49,8 +58,8 @@ export const Route = createFileRoute("/vault/media")({
 const ITEMS_PER_PAGE = 24;
 
 function VaultMediaView() {
-  const [mediaList, setMediaList] = useState<VaultMediaItem[]>([]);
-  const [pages, setPages] = useState<VaultPageItem[]>([]);
+  const mediaList = useSyncExternalStore(subscribeToVaultStore, vaultMediaSnapshot);
+  const pages = useSyncExternalStore(subscribeToVaultStore, vaultPagesSnapshot);
   const [searchQuery, setSearchQuery] = useState("");
   const [fieldFilter, setFieldFilter] = useState("all");
   const [visibilityFilter, setVisibilityFilter] = useState<"all" | "visible" | "hidden">("all");
@@ -79,18 +88,9 @@ function VaultMediaView() {
   const [newProject, setNewProject] = useState("");
   const [newPairs, setNewPairs] = useState<KeyValuePair[]>([]);
 
-  const refreshData = () => {
-    setMediaList(getVaultMedia());
-    setPages(getVaultPages());
-  };
-
   useEffect(() => {
-    refreshData();
     void retryPendingMediaCleanup().catch((error) => {
       console.warn("Pending media cleanup will retry on the next Vault visit:", error);
-    });
-    return subscribeToVaultStore(() => {
-      refreshData();
     });
   }, []);
 
@@ -98,6 +98,17 @@ function VaultMediaView() {
   // 1. Fields: pages with no parentRoute
   const fieldPages = useMemo(() => {
     return pages.filter((p) => !p.parentRoute);
+  }, [pages]);
+
+  const childrenByRoute = useMemo(() => {
+    const index = new Map<string, VaultPageItem[]>();
+    for (const page of pages) {
+      const key = (page.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "");
+      const children = index.get(key);
+      if (children) children.push(page);
+      else index.set(key, [page]);
+    }
+    return index;
   }, [pages]);
 
   const projectPageOptions = useMemo(() => {
@@ -126,102 +137,108 @@ function VaultMediaView() {
   }, [mediaList, pages, fieldFilter]);
 
   // Copy code helper
-  const handleCopyCode = (code: string) => {
+  const handleCopyCode = useCallback((code: string) => {
     navigator.clipboard.writeText(code);
     setCopiedCode(code);
     setTimeout(() => setCopiedCode(null), 2000);
-  };
+  }, []);
 
   // Toggle Show / Hide
-  const handleToggleHide = (item: VaultMediaItem) => {
+  const handleToggleHide = useCallback((item: VaultMediaItem) => {
     const updated: VaultMediaItem = { ...item, isHidden: !item.isHidden };
     saveVaultMedia(updated);
-  };
+  }, []);
 
   // Publish the removal before freeing the underlying upload.
-  const handleDeleteMedia = async (item: VaultMediaItem) => {
-    if (deletingMediaId) return;
-    const sources = [item.imgSrc, item.thumbSrc, item.hqVideoSrc ?? ""];
-    const managed = sources.filter((source) => source && managedMediaFromUrl(source));
-    const note = managed.length
-      ? "Its uploaded file will also be permanently deleted from storage if nothing else uses it."
-      : "This file is built into a deployment or hosted elsewhere, so Vault cannot erase the original file.";
-    if (!window.confirm(`Delete media ${item.dynamicCode} from the website? ${note}`)) return;
-    setDeletingMediaId(item.id);
-    try {
-      const queued = queueMediaCleanup(sources);
-      deleteVaultMedia(item.id);
-      await waitForPublishedContentSave();
-      for (const source of queued) await runMediaCleanup([source]);
-    } catch (error) {
-      alert(
-        `Media removal is not fully finished: ${error instanceof Error ? error.message : String(error)}. The Vault will retry file cleanup on your next visit.`,
-      );
-    } finally {
-      setDeletingMediaId(null);
-    }
-  };
+  const handleDeleteMedia = useCallback(
+    async (item: VaultMediaItem) => {
+      if (deletingMediaId) return;
+      const sources = [item.imgSrc, item.thumbSrc, item.hqVideoSrc ?? ""];
+      const managed = sources.filter((source) => source && managedMediaFromUrl(source));
+      const note = managed.length
+        ? "Its uploaded file will also be permanently deleted from storage if nothing else uses it."
+        : "This file is built into a deployment or hosted elsewhere, so Vault cannot erase the original file.";
+      if (!window.confirm(`Delete media ${item.dynamicCode} from the website? ${note}`)) return;
+      setDeletingMediaId(item.id);
+      try {
+        const queued = queueMediaCleanup(sources);
+        deleteVaultMedia(item.id);
+        await waitForPublishedContentSave();
+        for (const source of queued) await runMediaCleanup([source]);
+      } catch (error) {
+        alert(
+          `Media removal is not fully finished: ${error instanceof Error ? error.message : String(error)}. The Vault will retry file cleanup on your next visit.`,
+        );
+      } finally {
+        setDeletingMediaId(null);
+      }
+    },
+    [deletingMediaId],
+  );
 
   // Update media item with auto dynamic code recalculation & live sync flag
-  const handleUpdateMedia = (item: VaultMediaItem, updates: Partial<VaultMediaItem>) => {
-    const taxonomyChanged =
-      updates.field !== undefined ||
-      updates.category !== undefined ||
-      updates.project !== undefined;
+  const handleUpdateMedia = useCallback(
+    (item: VaultMediaItem, updates: Partial<VaultMediaItem>) => {
+      const taxonomyChanged =
+        updates.field !== undefined ||
+        updates.category !== undefined ||
+        updates.project !== undefined;
 
-    const nextField = updates.field !== undefined ? updates.field : item.field;
-    const isFlat = FLAT_FIELDS.has(nextField);
-    const nextCategory = isFlat
-      ? ""
-      : updates.category !== undefined
-        ? updates.category
-        : item.category;
-    const nextProject = updates.project !== undefined ? updates.project : item.project;
+      const nextField = updates.field !== undefined ? updates.field : item.field;
+      const isFlat = FLAT_FIELDS.has(nextField);
+      const nextCategory = isFlat
+        ? ""
+        : updates.category !== undefined
+          ? updates.category
+          : item.category;
+      const nextProject = updates.project !== undefined ? updates.project : item.project;
 
-    const assignedRoute = buildAssignedRoute(nextField, nextCategory, nextProject);
-    const dynamicCode = buildDynamicMediaCode(
-      item.uniqueCode,
-      nextField,
-      nextCategory,
-      nextProject,
-    );
-
-    const nextTitle = updates.title !== undefined ? updates.title : item.title;
-
-    const pairValue = (keys: string[]) => {
-      if (!updates.pairedBoxes) return undefined;
-      const hit = updates.pairedBoxes.find((p) =>
-        keys.includes((p.key || "").trim().toLowerCase()),
+      const assignedRoute = buildAssignedRoute(nextField, nextCategory, nextProject);
+      const dynamicCode = buildDynamicMediaCode(
+        item.uniqueCode,
+        nextField,
+        nextCategory,
+        nextProject,
       );
-      return hit ? hit.value : "";
-    };
 
-    const updated: VaultMediaItem = {
-      ...item,
-      ...updates,
-      field: nextField,
-      category: nextCategory,
-      project: nextProject,
-      assignedRoute,
-      dynamicCode,
-      title: nextTitle,
-      titleModifiedByUser: updates.title !== undefined ? true : item.titleModifiedByUser,
-      ...(updates.pairedBoxes
-        ? {
-            client: pairValue(["client"]),
-            model: pairValue(["model", "models"]),
-            makeupArtist: pairValue(["makeup artist", "mua"]),
-            assistant: pairValue(["assistant"]),
-            year: pairValue(["year", "date"]) || item.year,
-          }
-        : {}),
-      taxonomyModifiedByUser: taxonomyChanged
-        ? true
-        : (updates.taxonomyModifiedByUser ?? item.taxonomyModifiedByUser),
-    };
+      const nextTitle = updates.title !== undefined ? updates.title : item.title;
 
-    saveVaultMedia(updated);
-  };
+      const pairValue = (keys: string[]) => {
+        if (!updates.pairedBoxes) return undefined;
+        const hit = updates.pairedBoxes.find((p) =>
+          keys.includes((p.key || "").trim().toLowerCase()),
+        );
+        return hit ? hit.value : "";
+      };
+
+      const updated: VaultMediaItem = {
+        ...item,
+        ...updates,
+        field: nextField,
+        category: nextCategory,
+        project: nextProject,
+        assignedRoute,
+        dynamicCode,
+        title: nextTitle,
+        titleModifiedByUser: updates.title !== undefined ? true : item.titleModifiedByUser,
+        ...(updates.pairedBoxes
+          ? {
+              client: pairValue(["client"]),
+              model: pairValue(["model", "models"]),
+              makeupArtist: pairValue(["makeup artist", "mua"]),
+              assistant: pairValue(["assistant"]),
+              year: pairValue(["year", "date"]) || item.year,
+            }
+          : {}),
+        taxonomyModifiedByUser: taxonomyChanged
+          ? true
+          : (updates.taxonomyModifiedByUser ?? item.taxonomyModifiedByUser),
+      };
+
+      saveVaultMedia(updated);
+    },
+    [],
+  );
 
   // Preparation never publishes media. Only Save Media can start an upload.
   const prepareMedia = async (file?: File) => {
@@ -631,7 +648,7 @@ function VaultMediaView() {
             <MediaCard
               key={item.id}
               item={item}
-              pages={pages}
+              childrenByRoute={childrenByRoute}
               fieldPages={fieldPages}
               onToggleHide={handleToggleHide}
               onUpdateMedia={handleUpdateMedia}
@@ -1068,7 +1085,7 @@ function VaultMediaView() {
 
 interface MediaCardProps {
   item: VaultMediaItem;
-  pages: VaultPageItem[];
+  childrenByRoute: Map<string, VaultPageItem[]>;
   fieldPages: VaultPageItem[];
   onToggleHide: (item: VaultMediaItem) => void;
   onUpdateMedia: (item: VaultMediaItem, updates: Partial<VaultMediaItem>) => void;
@@ -1077,9 +1094,9 @@ interface MediaCardProps {
   isCopied: boolean;
 }
 
-function MediaCard({
+const MediaCard = React.memo(function MediaCard({
   item,
-  pages,
+  childrenByRoute,
   fieldPages,
   onToggleHide,
   onUpdateMedia,
@@ -1087,6 +1104,7 @@ function MediaCard({
   onCopyCode,
   isCopied,
 }: MediaCardProps) {
+  const [showProjects, setShowProjects] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
   const [titleFaDraft, setTitleFaDraft] = useState(item.titleFa || "");
   const [titleState, setTitleState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -1183,31 +1201,10 @@ function MediaCard({
   };
   const isFlatField = FLAT_FIELDS.has((item.field || "").toLowerCase());
 
-  // Cascading options derived from Pages:
-  // Categories under selected field (empty for flat fields like video/product-design)
-  const categoryOptions = useMemo(() => {
-    if (!item.field || isFlatField) return [];
-    const targetParent = `/${item.field}`.toLowerCase().replace(/\/+$/, "");
-    return pages.filter(
-      (p) => (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") === targetParent,
-    );
-  }, [pages, item.field, isFlatField]);
-
-  // Projects under selected category (or directly under flat field)
-  const projectOptions = useMemo(() => {
-    if (!item.field) return [];
-    if (isFlatField) {
-      const targetParent = `/${item.field}`.toLowerCase().replace(/\/+$/, "");
-      return pages.filter(
-        (p) => (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") === targetParent,
-      );
-    }
-    if (!item.category) return [];
-    const targetParent = `/${item.field}/${item.category}`.toLowerCase().replace(/\/+$/, "");
-    return pages.filter(
-      (p) => (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") === targetParent,
-    );
-  }, [pages, item.field, item.category, isFlatField]);
+  const fieldPath = "/" + item.field.toLowerCase().replace(/\/+$/, "");
+  const categoryOptions = isFlatField ? [] : (childrenByRoute.get(fieldPath) ?? []);
+  const projectPath = isFlatField ? fieldPath : fieldPath + "/" + item.category.toLowerCase();
+  const projectOptions = childrenByRoute.get(projectPath) ?? [];
 
   const resolvedFullVideoSrc = useResolvedMediaSrc(item.imgSrc);
   const resolvedSrc = useResolvedMediaSrc(item.thumbSrc || item.imgSrc);
@@ -1216,7 +1213,7 @@ function MediaCard({
 
   return (
     <div
-      className={`rounded-xl border transition-colors bg-[#121212] overflow-hidden flex flex-col justify-between ${
+      className={`vault-media-editor rounded-xl border transition-colors bg-[#121212] overflow-hidden flex flex-col justify-between ${
         item.isHidden ? "border-amber-500/30 opacity-80" : "border-white/10 hover:border-white/20"
       }`}
     >
@@ -1287,19 +1284,10 @@ function MediaCard({
         {/* Media Preview Box */}
         <div className="relative aspect-[16/10] bg-black overflow-hidden flex items-center justify-center">
           {item.isVideo ? (
-            <video
-              src={resolvedFullVideoSrc || undefined}
-              poster={resolveVideoPoster(item.thumbSrc)}
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              className="w-full h-full object-cover"
-              onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
-              onMouseLeave={(e) => {
-                e.currentTarget.pause();
-                e.currentTarget.currentTime = 0;
-              }}
+            <VaultVideoPreview
+              src={resolvedFullVideoSrc}
+              poster={resolveVideoPoster(item.thumbSrc, item.imgSrc)}
+              playOnHover
             />
           ) : (
             <img
@@ -1603,6 +1591,9 @@ function MediaCard({
                 <label className="block text-xs font-mono text-neutral-400 mb-1">Project</label>
                 <select
                   value={item.project}
+                  onPointerDown={() => setShowProjects(true)}
+                  onFocus={() => setShowProjects(true)}
+                  onBlur={() => setShowProjects(false)}
                   onChange={(e) => {
                     onUpdateMedia(item, { project: e.target.value });
                   }}
@@ -1611,11 +1602,13 @@ function MediaCard({
                   <option value="">
                     {item.category === "posters" ? "Posters Gallery (Top)" : "None / General"}
                   </option>
-                  {projectOptions.map((proj) => (
-                    <option key={proj.id} value={proj.route.split("/").pop()}>
-                      {proj.name}
-                    </option>
-                  ))}
+                  {projectOptions
+                    .filter((proj) => showProjects || proj.route.split("/").pop() === item.project)
+                    .map((proj) => (
+                      <option key={proj.id} value={proj.route.split("/").pop()}>
+                        {proj.name}
+                      </option>
+                    ))}
                 </select>
               </div>
             </div>
@@ -1636,4 +1629,4 @@ function MediaCard({
       </div>
     </div>
   );
-}
+});

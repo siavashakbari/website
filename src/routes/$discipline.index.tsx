@@ -1,3 +1,4 @@
+import { applyGalleryOrder } from "@/lib/gallery-order";
 import { useCallback } from "react";
 import { useEffect, useLayoutEffect, useState } from "react";
 
@@ -398,7 +399,7 @@ function DisciplinePage() {
   }
 
   const visibleItems = data.items;
-  const visibleProjectCards = data.projectCards;
+  const visibleProjectCards = applyGalleryOrder(data.projectCards, vaultPage?.childOrder);
 
   const activeUiType: UITypeCode =
     vaultPage?.uiType ||

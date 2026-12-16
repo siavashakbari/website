@@ -234,3 +234,11 @@
   color: var(--color-neutral-400);
   overflow-wrap: anywhere;
 }
+
+/* Keep offscreen form state, selection and find-in-page without laying out
+   every control during navigation. Remember measured heights after scrolling. */
+.vault-page-editor,
+.vault-media-editor {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 1050px;
+}

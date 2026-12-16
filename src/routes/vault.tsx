@@ -1,7 +1,9 @@
 import "@/styles/vault-workspace.css";
+import { useQueryClient } from "@tanstack/react-query";
+import { resourcesQuery } from "@/lib/resources-client";
 import { supabase } from "@/lib/supabase-client";
 import { PublishStatus } from "@/components/vault/PublishStatus";
-import { createFileRoute, Outlet, Link, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Outlet, Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import {
   ShieldCheck,
@@ -28,8 +30,13 @@ interface VaultSession {
 }
 
 function VaultLayout() {
-  const location = useLocation();
-  const pathname = location.pathname;
+  const router = useRouter();
+  const cache = useQueryClient();
+  // The URL changes before the outlet. Switching its PublishStatus wrapper early
+  // remounts the outgoing editor and restarts its effects and network requests.
+  const pathname = useRouterState({
+    select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
+  });
   const [session, setSession] = useState<VaultSession | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
@@ -60,6 +67,44 @@ function VaultLayout() {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => apply(session?.user));
     return () => data.subscription.unsubscribe();
   }, []);
+
+  const authenticated = !!session;
+  useEffect(() => {
+    if (!authenticated) return;
+    // Warm UI modules only. Data and permission checks still run on the destination.
+    const routes = [
+      "/vault/resources",
+      "/vault/pages",
+      "/vault/media",
+      "/vault/project-management",
+      "/vault/project-management/$section",
+      "/vault/blog",
+      "/vault/site-content",
+    ] as const;
+    const timer = window.setTimeout(() => {
+      for (const id of routes) {
+        void router.loadRouteChunk(router.routesById[id])?.catch(() => {
+          // A normal navigation can retry a failed speculative import.
+        });
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [authenticated, router]);
+
+  const isProjectManagement = pathname.startsWith("/vault/project-management");
+  useEffect(() => {
+    if (!authenticated || !isProjectManagement) return;
+    for (const id of [
+      "/vault/project-management/finance/invoices",
+      "/vault/project-management/projects/$projectId",
+    ] as const) {
+      void router.loadRouteChunk(router.routesById[id])?.catch(() => {});
+    }
+  }, [authenticated, isProjectManagement, router]);
+
+  useEffect(() => {
+    if (!authenticated) cache.removeQueries({ queryKey: ["vault-resources"] });
+  }, [authenticated, cache]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,8 +249,10 @@ function VaultLayout() {
     );
   }
 
-  const isProjectManagement = pathname.startsWith("/vault/project-management");
   const isResources = pathname === "/vault/resources" || pathname === "/vault/resources/";
+  const prepareResources = () => {
+    if (!isResources) void cache.prefetchQuery(resourcesQuery());
+  };
   const isWebsite = !isProjectManagement && !isResources;
   const websiteTabs = [
     { label: "Blog", path: "/vault/blog", icon: FileText },
@@ -245,6 +292,9 @@ function VaultLayout() {
               </Link>
               <Link
                 to="/vault/resources"
+                onMouseEnter={prepareResources}
+                onFocus={prepareResources}
+                onTouchStart={prepareResources}
                 aria-current={isResources ? "page" : undefined}
                 className={navLink}
               >
