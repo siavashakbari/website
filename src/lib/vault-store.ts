@@ -13,7 +13,7 @@ import { echoPrimeVideos } from "@/data/video-assets";
 
 import { PHOTO_INVENTORY } from "@/data/photo-inventory";
 import { applyGalleryOrder, galleryKey } from "./gallery-order";
-import { resolveInventoryImage, resolveKnownAssetFile } from "@/lib/inventory-assets";
+import { resolveKnownAssetFile } from "@/lib/inventory-assets";
 import { deleteMediaBlob, isIndexedDbMediaUrl } from "@/lib/local-media-db";
 import { extFromMediaSrc, managedMediaPath } from "@/lib/managed-media";
 import type { UITypeCode } from "@/components/ui-types";
@@ -132,12 +132,6 @@ export function filenameKeyFromSrc(src?: string): string {
   });
 }
 
-function stemKeyFromSrc(src?: string): string {
-  const fKey = filenameKeyFromSrc(src);
-  if (!fKey || fKey.startsWith("data:") || fKey.startsWith("blob:")) return fKey;
-  return fKey.replace(/\.[^.]+$/, "").replace(/-thumb$/, "");
-}
-
 export function buildAssignedRoute(field?: string, category?: string, project?: string): string {
   const f = normalizeDisciplineSlug(field || "photography");
   if (FLAT_FIELDS.has(f)) {
@@ -170,13 +164,14 @@ const STORAGE_DELETED_VAULT_PAGES = "siavash_vault_deleted_pages_v1";
 const STORAGE_DELETED_VAULT_MEDIA = "siavash_vault_deleted_media_v1";
 export const VAULT_STORE_CHANGED_EVENT = "siavash_vault_store_changed";
 
-// Only editor views share these snapshots. Mutation helpers still get private
+// Read-only browser views share these snapshots. Mutation helpers still get private
 // arrays, and a change to either the records or deletion list invalidates the view.
-function editorSnapshot<T>(key: string, deletedKey: string, read: () => T[]) {
+function browserSnapshot<T>(key: string, deletedKey: string, read: () => T[]) {
   let records: string | null;
   let deleted: string | null;
   let snapshot: T[] | undefined;
   return () => {
+    if (typeof window === "undefined" || !isContentReady()) return read();
     const next = contentStorage.getItem(key);
     const nextDeleted = contentStorage.getItem(deletedKey);
     if (!snapshot || records !== next || deleted !== nextDeleted) {
@@ -188,12 +183,12 @@ function editorSnapshot<T>(key: string, deletedKey: string, read: () => T[]) {
   };
 }
 
-export const vaultPagesSnapshot = editorSnapshot(
+export const vaultPagesSnapshot = browserSnapshot(
   STORAGE_VAULT_PAGES,
   STORAGE_DELETED_VAULT_PAGES,
   getVaultPages,
 );
-export const vaultMediaSnapshot = editorSnapshot(
+export const vaultMediaSnapshot = browserSnapshot(
   STORAGE_VAULT_MEDIA,
   STORAGE_DELETED_VAULT_MEDIA,
   getVaultMedia,
@@ -1063,324 +1058,8 @@ export function getVaultPages(): VaultPageItem[] {
         !deleted.has(page.id?.toLowerCase()),
     );
   }
-  const basePages = getInitialScannedPages();
-  const pagesMap = new Map<string, VaultPageItem>();
-  const allBaseById = new Map<string, VaultPageItem>(basePages.map((p) => [p.id, p]));
-  const deletedKeys = readDeletedKeySet(STORAGE_DELETED_VAULT_PAGES);
-  const movedFromRoutes = new Set<string>();
-
-  // 1. Populate all active (non-deleted/non-retired) static base pages
-  basePages.forEach((p) => {
-    const rKey = p.route.toLowerCase();
-    if (deletedKeys.has(rKey) || deletedKeys.has(p.id.toLowerCase())) return;
-    pagesMap.set(rKey, p);
-  });
-
-  // 2. Discover published custom projects on both server and browser.
-  if (isContentReady()) {
-    try {
-      const customRaw = contentStorage.getItem("siavash_studio_custom_projects");
-      if (customRaw) {
-        const customList = JSON.parse(customRaw);
-        if (Array.isArray(customList)) {
-          customList.forEach((cp) => {
-            if (!cp || !cp.id) return;
-            const rawId = String(cp.id).toLowerCase().trim();
-            const cpRouteSegs = cp.route ? String(cp.route).split("/").filter(Boolean) : [];
-
-            // The record's own route is authoritative. Deriving a route from
-            // discipline/category invents phantom pages at the wrong address
-            // (e.g. an empty category defaulting to food-photography) whenever the
-            // studio record is stale or only partially filled in.
-            let discNorm = "";
-            let specNorm = "";
-            let projSlug = "";
-
-            if (cpRouteSegs.length >= 2) {
-              discNorm = normalizeDisciplineSlug(cpRouteSegs[0]);
-              projSlug = normalizeProjectSlug(cpRouteSegs[cpRouteSegs.length - 1]);
-              if (!FLAT_FIELDS.has(discNorm)) {
-                // A 2-segment non-flat route is a category, not a project page.
-                if (cpRouteSegs.length < 3) return;
-                specNorm = normalizeSpecialtySlug(cpRouteSegs[1]);
-              }
-            } else {
-              // Legacy records without a route: require explicit taxonomy, never guess.
-              discNorm = normalizeDisciplineSlug(cp.discipline || "photography");
-              const isFlatDisc = FLAT_FIELDS.has(discNorm);
-              if (!isFlatDisc) {
-                specNorm = normalizeSpecialtySlug(cp.subDiscipline || cp.category || "");
-                if (!specNorm || specNorm === "general") return;
-              }
-              projSlug = normalizeProjectSlug(cp.id || cp.title);
-            }
-
-            const isFlat = FLAT_FIELDS.has(discNorm);
-            if (!projSlug || NON_PROJECT_SLUGS.has(projSlug) || NON_PROJECT_SLUGS.has(rawId)) {
-              return;
-            }
-            const route = isFlat
-              ? `/${discNorm}/${projSlug}`
-              : `/${discNorm}/${specNorm}/${projSlug}`;
-            const parentRoute = isFlat ? `/${discNorm}` : `/${discNorm}/${specNorm}`;
-
-            const key = route.toLowerCase();
-            if (deletedKeys.has(key) || deletedKeys.has(rawId)) return;
-            if (!pagesMap.has(key)) {
-              const safeCover =
-                cp.coverImage && !String(cp.coverImage).startsWith("blob:")
-                  ? resolveInventoryImage(String(cp.coverImage))
-                  : "";
-              pagesMap.set(key, {
-                id: isFlat
-                  ? `page-${discNorm}-${projSlug}`
-                  : `page-${discNorm}-${specNorm}-${projSlug}`,
-                route,
-                name: cp.title || projSlug,
-                parentRoute,
-                coverPhoto: safeCover,
-                descriptionEn: cp.description || "",
-                descriptionFa: cp.descriptionFa || "",
-                uiType: discNorm === "video" ? "UI04" : "UI01",
-                isHidden: false,
-                pairedBoxes: cp.year ? [{ key: "Year", value: String(cp.year) }] : [],
-                order: 40,
-              });
-            }
-          });
-        }
-      }
-    } catch (e) {
-      /* ignore */
-    }
-
-    // 3. Merge user customizations saved in STORAGE_VAULT_PAGES (supporting renames, moves, and deletions)
-    let needsWriteBack = false;
-    try {
-      const savedRaw = contentStorage.getItem(STORAGE_VAULT_PAGES);
-      if (savedRaw) {
-        const savedList: VaultPageItem[] = JSON.parse(savedRaw);
-        if (Array.isArray(savedList)) {
-          savedList.forEach((saved) => {
-            if (!saved || !saved.route) return;
-
-            let route = (saved.route || "").trim().toLowerCase();
-            let parentRoute = (saved.parentRoute || "").trim().toLowerCase();
-            let name = saved.name || "";
-            let id = saved.id || "";
-
-            // Heal case 1: Gastronomie page hijacked or misnamed in past browser session
-            if (id === "photography-food-gastronomie") {
-              route = "/photography/food-photography/gastronomie";
-              parentRoute = "/photography/food-photography";
-              if (name.toLowerCase().includes("signature") || name.toLowerCase().includes("cafe")) {
-                name = "Gastronomie";
-                needsWriteBack = true;
-              }
-            }
-
-            // Heal case 2: Signature Restaurant variants and ghost slugs (Signature-Cafe-Restaurant)
-            if (
-              route.includes("signature-cafe-restaurant") ||
-              route.includes("signature-cafe") ||
-              route === "/photography/food-photography/signature" ||
-              id === "photography-food-signature-cafe-restaurant"
-            ) {
-              route = "/photography/food-photography/signature-restaurant";
-              parentRoute = "/photography/food-photography";
-              id = "photography-food-signature-restaurant";
-              if (
-                !name ||
-                name.toLowerCase().includes("cafe") ||
-                name.toLowerCase().includes("signature")
-              ) {
-                name = "Signature Restaurant";
-              }
-              needsWriteBack = true;
-            }
-
-            // Heal case 3: Zen Studio variants
-            if (route.includes("zen-studio-products")) {
-              route = "/graphic-design/visual-identity/zen-studio";
-              parentRoute = "/graphic-design/visual-identity";
-              needsWriteBack = true;
-            }
-
-            // Route segment normalization across all disciplines and projects
-            const segs = route.split("/").filter(Boolean);
-            if (segs.length === 3) {
-              const d = normalizeDisciplineSlug(segs[0]);
-              const s = normalizeSpecialtySlug(segs[1]);
-              const p = normalizeProjectSlug(segs[2]);
-              const normRoute = `/${d}/${s}/${p}`;
-              if (normRoute !== route) {
-                route = normRoute;
-                needsWriteBack = true;
-              }
-              parentRoute = `/${d}/${s}`;
-            } else if (segs.length === 2) {
-              const d = normalizeDisciplineSlug(segs[0]);
-              const second = FLAT_FIELDS.has(d)
-                ? normalizeProjectSlug(segs[1])
-                : normalizeSpecialtySlug(segs[1]);
-              const normRoute = `/${d}/${second}`;
-              if (normRoute !== route) {
-                route = normRoute;
-                needsWriteBack = true;
-              }
-              parentRoute = `/${d}`;
-            } else if (segs.length === 1) {
-              const d = normalizeDisciplineSlug(segs[0]);
-              const normRoute = `/${d}`;
-              if (normRoute !== route) {
-                route = normRoute;
-                needsWriteBack = true;
-              }
-              parentRoute = "";
-            }
-
-            const key = route.toLowerCase();
-            if (deletedKeys.has(key) || (id && deletedKeys.has(id.toLowerCase()))) {
-              return;
-            }
-
-            const baseMatch = id ? allBaseById.get(id) : undefined;
-            const existingAtKey = pagesMap.get(key);
-            const existingById = id
-              ? Array.from(pagesMap.values()).find((p) => p.id === id)
-              : undefined;
-
-            // If this built-in or existing page was moved/renamed to a NEW route key,
-            // remove the old route slot and retire the old built-in route so it isn't resurrected!
-            if (existingById && existingById.route.toLowerCase() !== key) {
-              const oldKey = existingById.route.toLowerCase();
-              pagesMap.delete(oldKey);
-              movedFromRoutes.add(oldKey);
-              needsWriteBack = true;
-            } else if (baseMatch && baseMatch.route.toLowerCase() !== key) {
-              const oldKey = baseMatch.route.toLowerCase();
-              pagesMap.delete(oldKey);
-              movedFromRoutes.add(oldKey);
-            }
-
-            const template = existingAtKey || existingById || baseMatch;
-            if (template) {
-              let chosenCover = template.coverPhoto;
-              const rawSavedCover = (saved.coverPhoto || "").trim();
-              if (rawSavedCover && !rawSavedCover.startsWith("blob:")) {
-                const resolvedCover = resolveInventoryImage(rawSavedCover);
-                const resolvedExisting = resolveInventoryImage(template.coverPhoto);
-                const isKnownAsset =
-                  resolvedCover.startsWith("data:") ||
-                  resolvedCover.startsWith("idb://") ||
-                  resolvedCover.startsWith("http://") ||
-                  resolvedCover.startsWith("https://") ||
-                  resolvedCover !== rawSavedCover ||
-                  !rawSavedCover.startsWith("/assets/");
-
-                if (isKnownAsset) {
-                  if (
-                    saved.coverModifiedByUser ||
-                    !rawSavedCover.startsWith("/assets/") ||
-                    resolvedCover === resolvedExisting
-                  ) {
-                    chosenCover = rawSavedCover;
-                  } else {
-                    needsWriteBack = true;
-                  }
-                } else {
-                  needsWriteBack = true;
-                }
-              } else if (rawSavedCover.startsWith("blob:")) {
-                needsWriteBack = true;
-              }
-
-              // Heal legacy un-edited Visual Identity project pages that accidentally cached UI03 directory cards
-              let resolvedUiType = saved.uiType || template.uiType;
-              if (
-                !saved.uiTypeModifiedByUser &&
-                parentRoute === "/graphic-design/visual-identity" &&
-                resolvedUiType === "UI03"
-              ) {
-                resolvedUiType = template.uiType;
-                needsWriteBack = true;
-              }
-
-              pagesMap.set(key, {
-                ...template,
-                id: template.id || id,
-                route,
-                parentRoute,
-                name: name && name !== template.id ? name : template.name,
-                descriptionEn:
-                  saved.descriptionEn !== undefined ? saved.descriptionEn : template.descriptionEn,
-                descriptionFa:
-                  saved.descriptionFa !== undefined ? saved.descriptionFa : template.descriptionFa,
-                coverPhoto: chosenCover,
-                coverModifiedByUser: saved.coverModifiedByUser ?? template.coverModifiedByUser,
-                uiType: resolvedUiType,
-                uiTypeModifiedByUser: saved.uiTypeModifiedByUser ?? template.uiTypeModifiedByUser,
-                isHidden: saved.isHidden !== undefined ? saved.isHidden : template.isHidden,
-                pairedBoxes: saved.pairedBoxes || template.pairedBoxes,
-                order: saved.order !== undefined ? saved.order : template.order,
-              });
-            } else {
-              // Custom user-created page (drop stale expired blob: covers)
-              const cleanCustomCover =
-                saved.coverPhoto && !saved.coverPhoto.startsWith("blob:") ? saved.coverPhoto : "";
-              pagesMap.set(key, {
-                ...saved,
-                id: id || `custom-page-${Date.now()}`,
-                route,
-                parentRoute,
-                name: name || route,
-                coverPhoto: cleanCustomCover,
-              });
-            }
-          });
-        }
-      }
-    } catch (e) {
-      console.error("Error merging saved vault pages:", e);
-    }
-
-    if (movedFromRoutes.size > 0) {
-      addDeletedKeys(STORAGE_DELETED_VAULT_PAGES, Array.from(movedFromRoutes));
-    }
-
-    // 4. Restore missing default base pages ONLY if neither deleted nor moved elsewhere
-    const latestDeleted = readDeletedKeySet(STORAGE_DELETED_VAULT_PAGES);
-    basePages.forEach((bp) => {
-      const k = bp.route.toLowerCase();
-      if (
-        !pagesMap.has(k) &&
-        !latestDeleted.has(k) &&
-        !latestDeleted.has(bp.id.toLowerCase()) &&
-        !movedFromRoutes.has(k)
-      ) {
-        pagesMap.set(k, bp);
-        needsWriteBack = true;
-      }
-    });
-
-    // 5. Write-back healed state to localStorage if corrections were made.
-    //    Idempotent: only persist when the merged result actually differs from what's
-    //    stored, so repeated reads/refresh ticks can't thrash storage and trigger
-    //    redundant re-renders across subscribers.
-    if (needsWriteBack && typeof window !== "undefined") {
-      try {
-        const next = JSON.stringify(Array.from(pagesMap.values()));
-        if (contentStorage.getItem(STORAGE_VAULT_PAGES) !== next) {
-          contentStorage.setItem(STORAGE_VAULT_PAGES, next);
-        }
-      } catch (e) {
-        /* ignore */
-      }
-    }
-  }
-
-  const result = Array.from(pagesMap.values());
-  return result;
+  const pages = getInitialScannedPages();
+  return Array.from(new Map(pages.map((page) => [page.route.toLowerCase(), page])).values());
 }
 
 export function saveVaultPage(page: VaultPageItem): void {
@@ -1679,7 +1358,7 @@ export function deleteVaultPage(id: string): void {
  * Checks whether a route or any of its parent ancestor routes is marked hidden in Vault Pages.
  */
 export function isRouteOrAncestorHidden(route: string, pagesList?: VaultPageItem[]): boolean {
-  const pages = pagesList || getVaultPages();
+  const pages = pagesList || vaultPagesSnapshot();
   const byRoute = new Map<string, VaultPageItem>();
   pages.forEach((p) => byRoute.set(normalizeRouteStr(p.route), p));
 
@@ -1698,7 +1377,7 @@ export function isRouteOrAncestorHidden(route: string, pagesList?: VaultPageItem
  */
 export function getPageByRoute(route: string): VaultPageItem | undefined {
   if (!route) return undefined;
-  const list = getVaultPages();
+  const list = vaultPagesSnapshot();
   const clean = normalizeRouteStr(route);
 
   // 1. Direct normalized route match
@@ -1748,282 +1427,7 @@ export function getVaultMedia(): VaultMediaItem[] {
       )
       .map(ensureMediaItemDynamicFields);
   }
-  const baseList = getInitialScannedMedia();
-  if (!isContentReady()) return baseList;
-
-  // Use maps keyed by normalized asset src/filename/stem/uniqueCode so base items, custom items, and edits merge cleanly
-  const mediaMap = new Map<string, VaultMediaItem>();
-  const byFileKey = new Map<string, string>();
-  const byStemKey = new Map<string, string>();
-  const byUniqueCode = new Map<string, string>();
-  const deletedMediaKeys = readDeletedKeySet(STORAGE_DELETED_VAULT_MEDIA);
-  const deletedFileKeys = new Set<string>();
-  const deletedStemKeys = new Set<string>();
-
-  // 1. Load all active (non-deleted) base scanned items
-  baseList.forEach((item) => {
-    const fKey = filenameKeyFromSrc(item.imgSrc);
-    const sKey = stemKeyFromSrc(item.imgSrc);
-    if (
-      deletedMediaKeys.has(item.id.toLowerCase()) ||
-      deletedMediaKeys.has(item.uniqueCode.toLowerCase())
-    ) {
-      if (fKey) deletedFileKeys.add(fKey);
-      if (sKey) deletedStemKeys.add(sKey);
-      return;
-    }
-    const key = (item.imgSrc || item.uniqueCode).toLowerCase();
-    mediaMap.set(key, item);
-    if (fKey) byFileKey.set(fKey, key);
-    if (sKey) byStemKey.set(sKey, key);
-    if (item.uniqueCode) byUniqueCode.set(item.uniqueCode, key);
-  });
-
-  // 2. Discover media from custom projects (e.g. from studio store in browser)
-  try {
-    const customRaw = contentStorage.getItem("siavash_studio_custom_projects");
-    if (customRaw) {
-      const customProjects = JSON.parse(customRaw);
-      if (Array.isArray(customProjects)) {
-        customProjects.forEach((cp) => {
-          if (!cp || !cp.id) return;
-          const cpImages: string[] = Array.isArray(cp.images)
-            ? cp.images.map((im: string | { url: string }) =>
-                typeof im === "string" ? im : im.url,
-              )
-            : cp.coverImage
-              ? [cp.coverImage]
-              : [];
-          cpImages.forEach((src) => {
-            if (!src || src.startsWith("blob:")) return;
-            const key = src.toLowerCase();
-            const fKey = filenameKeyFromSrc(src);
-            const sKey = stemKeyFromSrc(src);
-            if ((fKey && deletedFileKeys.has(fKey)) || (sKey && deletedStemKeys.has(sKey))) {
-              return;
-            }
-            if (
-              !mediaMap.has(key) &&
-              !(fKey && byFileKey.has(fKey)) &&
-              !(sKey && byStemKey.has(sKey))
-            ) {
-              const uCode = String(8000 + mediaMap.size);
-              const field = normalizeDisciplineSlug(cp.discipline || "graphic-design");
-              const category = FLAT_FIELDS.has(field)
-                ? ""
-                : normalizeSpecialtySlug(cp.subDiscipline || cp.category || "visual-identity");
-              const project = normalizeProjectSlug(cp.title || cp.id || "project");
-              if (!project || NON_PROJECT_SLUGS.has(project)) return;
-              const ext = extFromMediaSrc(src);
-              const dynamicCode = buildDynamicMediaCode(uCode, field, category, project);
-              const dynamicFileName = `${dynamicCode}${ext}`;
-              const assignedRoute = buildAssignedRoute(field, category, project);
-              mediaMap.set(key, {
-                id: `custom-media-${uCode}`,
-                uniqueCode: uCode,
-                dynamicCode,
-                imgSrc: src,
-                thumbSrc: src,
-                field,
-                category,
-                project,
-                assignedRoute,
-                title: dynamicFileName,
-                year: String(cp.year || "2025"),
-                client: cp.client || "",
-                model: cp.models || "",
-                makeupArtist: cp.makeupArtist || "",
-                assistant: cp.assistant || "",
-                caption: cp.caption || cp.description || "",
-                isHidden: false,
-                pairedBoxes: cp.client ? [{ key: "Client", value: cp.client }] : [],
-                isVideo: isVideoMediaSrc(src),
-                createdAt: new Date().toISOString(),
-              });
-              if (fKey) byFileKey.set(fKey, key);
-              if (sKey) byStemKey.set(sKey, key);
-              byUniqueCode.set(uCode, key);
-            }
-          });
-        });
-      }
-    }
-  } catch (e) {
-    console.error("Error discovering custom project media:", e);
-  }
-
-  // 3. Merge user edits from localStorage with self-healing
-  let mediaNeedsWriteBack = false;
-  try {
-    const savedRaw = contentStorage.getItem(STORAGE_VAULT_MEDIA);
-    if (savedRaw) {
-      const savedList: VaultMediaItem[] = JSON.parse(savedRaw);
-      if (Array.isArray(savedList)) {
-        savedList.forEach((saved) => {
-          if (!saved) return;
-          if (
-            (saved.id && deletedMediaKeys.has(saved.id.toLowerCase())) ||
-            (saved.uniqueCode && deletedMediaKeys.has(saved.uniqueCode.toLowerCase()))
-          ) {
-            return;
-          }
-          const sSrc = (saved.imgSrc || "").toLowerCase();
-          const sFileKey = filenameKeyFromSrc(saved.imgSrc);
-          const sStemKey = stemKeyFromSrc(saved.imgSrc);
-
-          const matchedKey =
-            (sSrc && mediaMap.has(sSrc) ? sSrc : undefined) ||
-            (sFileKey && byFileKey.get(sFileKey)) ||
-            (sStemKey && byStemKey.get(sStemKey)) ||
-            (saved.uniqueCode && byUniqueCode.get(saved.uniqueCode)) ||
-            undefined;
-
-          const existing = matchedKey
-            ? mediaMap.get(matchedKey)
-            : Array.from(mediaMap.values()).find((m) => m.id === saved.id);
-
-          if (existing) {
-            // Heal phantom duplicate custom-media entries that collide with canonical inventory items
-            if (saved.id?.startsWith("custom-media-") && existing.id !== saved.id) {
-              mediaNeedsWriteBack = true;
-              return;
-            }
-            const existingKey = (existing.imgSrc || existing.uniqueCode).toLowerCase();
-            const preserveTaxonomy = Boolean(saved.taxonomyModifiedByUser);
-            const nextField =
-              preserveTaxonomy && saved.field
-                ? normalizeDisciplineSlug(saved.field)
-                : existing.field;
-            const nextCat = preserveTaxonomy
-              ? FLAT_FIELDS.has(nextField)
-                ? ""
-                : saved.category !== undefined
-                  ? saved.category
-                    ? normalizeSpecialtySlug(saved.category)
-                    : ""
-                  : nextField === existing.field
-                    ? existing.category
-                    : ""
-              : existing.category;
-            const nextProj = preserveTaxonomy
-              ? saved.project !== undefined
-                ? normalizeProjectSlug(saved.project)
-                : existing.project
-              : existing.project;
-            const nextAssigned = preserveTaxonomy
-              ? buildAssignedRoute(nextField, nextCat, nextProj)
-              : existing.assignedRoute;
-            const nextDynamic = preserveTaxonomy
-              ? buildDynamicMediaCode(existing.uniqueCode, nextField, nextCat, nextProj)
-              : existing.dynamicCode;
-
-            mediaMap.set(existingKey, {
-              ...existing,
-              field: nextField,
-              category: nextCat,
-              project: nextProj,
-              assignedRoute: nextAssigned,
-              dynamicCode: nextDynamic,
-              taxonomyModifiedByUser:
-                saved.taxonomyModifiedByUser ?? existing.taxonomyModifiedByUser,
-              title:
-                saved.title && saved.title !== existing.dynamicCode ? saved.title : existing.title,
-              year: saved.year !== undefined ? saved.year : existing.year,
-              isHidden: saved.isHidden !== undefined ? saved.isHidden : existing.isHidden,
-              pairedBoxes: saved.pairedBoxes || existing.pairedBoxes,
-              caption: saved.caption !== undefined ? saved.caption : existing.caption,
-              client: saved.client !== undefined ? saved.client : existing.client,
-              model: saved.model !== undefined ? saved.model : existing.model,
-              makeupArtist:
-                saved.makeupArtist !== undefined ? saved.makeupArtist : existing.makeupArtist,
-              assistant: saved.assistant !== undefined ? saved.assistant : existing.assistant,
-            });
-          } else if (
-            saved.id?.startsWith("custom-media-") ||
-            sSrc.startsWith("data:") ||
-            sSrc.startsWith("idb://") ||
-            sSrc.startsWith("http://") ||
-            sSrc.startsWith("https://")
-          ) {
-            // Valid user-uploaded media item added directly in Vault (ignore expired raw blob: uploads)
-            const key = (saved.imgSrc || saved.uniqueCode).toLowerCase();
-            if (!sSrc.startsWith("blob:")) {
-              mediaMap.set(key, {
-                ...saved,
-                isVideo: saved.isVideo || isVideoMediaSrc(saved.imgSrc),
-              });
-              if (sFileKey) byFileKey.set(sFileKey, key);
-              if (sStemKey) byStemKey.set(sStemKey, key);
-              if (saved.uniqueCode) byUniqueCode.set(saved.uniqueCode, key);
-            } else {
-              mediaNeedsWriteBack = true;
-            }
-          }
-        });
-      }
-    }
-  } catch (e) {
-    console.error("Error loading vault media:", e);
-  }
-
-  // 4. Invariant: Guarantee active non-deleted base inventory media items are present & un-shadowed,
-  // while respecting explicit user-moved taxonomy (`taxonomyModifiedByUser === true`)
-  baseList.forEach((bm) => {
-    if (
-      deletedMediaKeys.has(bm.id.toLowerCase()) ||
-      deletedMediaKeys.has(bm.uniqueCode.toLowerCase())
-    ) {
-      return;
-    }
-    const k = (bm.imgSrc || bm.uniqueCode).toLowerCase();
-    const current = mediaMap.get(k);
-    if (!current) {
-      mediaMap.set(k, bm);
-      mediaNeedsWriteBack = true;
-    } else if (!current.taxonomyModifiedByUser) {
-      if (
-        current.uniqueCode !== bm.uniqueCode ||
-        current.project !== bm.project ||
-        current.field !== bm.field ||
-        current.category !== bm.category ||
-        current.assignedRoute !== bm.assignedRoute ||
-        current.dynamicCode !== bm.dynamicCode
-      ) {
-        mediaMap.set(k, {
-          ...current,
-          uniqueCode: bm.uniqueCode,
-          dynamicCode: bm.dynamicCode,
-          field: bm.field,
-          category: bm.category,
-          project: bm.project,
-          assignedRoute: bm.assignedRoute,
-        });
-        mediaNeedsWriteBack = true;
-      }
-    } else if (current.uniqueCode !== bm.uniqueCode) {
-      mediaMap.set(k, { ...current, uniqueCode: bm.uniqueCode });
-      mediaNeedsWriteBack = true;
-    }
-  });
-
-  // 5. Write-back healed state to localStorage if corrections were made
-  if (mediaNeedsWriteBack && typeof window !== "undefined") {
-    try {
-      const next = JSON.stringify(Array.from(mediaMap.values()));
-      if (contentStorage.getItem(STORAGE_VAULT_MEDIA) !== next) {
-        contentStorage.setItem(STORAGE_VAULT_MEDIA, next);
-      }
-    } catch (e) {
-      /* ignore */
-    }
-  }
-
-  const processed = Array.from(mediaMap.values()).map(ensureMediaItemDynamicFields);
-  const customUploads = processed
-    .filter((m) => m.id?.startsWith("custom-media-"))
-    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-  const baseItems = processed.filter((m) => !m.id?.startsWith("custom-media-"));
-  return [...customUploads, ...baseItems];
+  return getInitialScannedMedia();
 }
 
 export function ensureMediaItemDynamicFields(item: VaultMediaItem): VaultMediaItem {
@@ -2121,7 +1525,7 @@ export function deleteVaultMedia(idOrCode: string): void {
 
 export function getMediaByCode(code: string): VaultMediaItem | undefined {
   if (!code) return undefined;
-  const list = getVaultMedia();
+  const list = vaultMediaSnapshot();
   const cClean = code.trim().toUpperCase();
   const cWithoutExt = cClean.replace(/\.(JPG|JPEG|PNG|WEBP|GIF|MP4|WEBM|MOV)$/i, "");
 
@@ -2183,7 +1587,12 @@ export function getGalleryMediaForRoute(
   route: string,
   options?: { includeDescendants?: boolean },
 ): VaultMediaItem[] {
-  return galleryMedia(route, getVaultPages(), getVaultMedia(), !!options?.includeDescendants);
+  return galleryMedia(
+    route,
+    vaultPagesSnapshot(),
+    vaultMediaSnapshot(),
+    !!options?.includeDescendants,
+  );
 }
 
 export function galleryForEditor(pageId: string) {

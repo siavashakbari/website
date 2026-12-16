@@ -52,7 +52,14 @@ async function browser(server, initialStorage = {}) {
         : ts.transpileModule(fs.readFileSync(`src/lib/${name.replace("./", "")}.ts`, "utf8"), {
             compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
           }).outputText;
-    const result = new vm.SourceTextModule(source, { context });
+    const result = new vm.SourceTextModule(source, {
+      context,
+      async importModuleDynamically(specifier) {
+        const dependency = await module(specifier);
+        await dependency.evaluate();
+        return dependency;
+      },
+    });
     modules.set(name, result);
     await result.link(module);
     return result;

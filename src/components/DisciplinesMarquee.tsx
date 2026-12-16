@@ -6,6 +6,26 @@ import { resolveInventoryImage, resolveKnownAssetStem } from "@/lib/inventory-as
 import { localizedText } from "@/lib/locale";
 import { useLocale } from "@/lib/use-locale";
 
+import foodPreview from "@/assets/food/gastronomie/food-gastronomie-19-thumb.webp";
+import portraitPreview from "@/assets/portrait/calligraphy/portrait-calligraphy-02-thumb.webp";
+import productPreview from "@/assets/product/objects/product-objects-92-thumb.webp";
+
+// Widths describe the existing files. Leave custom uploads and videos untouched.
+const previews = new Map<string, [string, number, number]>([
+  ["food-gastronomie-19", [foodPreview, 480, 1333]],
+  ["portrait-calligraphy-02", [portraitPreview, 480, 1333]],
+  ["product-objects-92", [productPreview, 480, 1333]],
+  ["fashion-atlasi-01", ["/thumbs/fashion-atlasi-01.webp", 360, 1600]],
+  ["graphic-design-shekarchian-01", ["/thumbs/graphic-design-shekarchian-01.webp", 337, 1080]],
+]);
+
+function coverSources(image: string) {
+  const preview = previews.get(resolveKnownAssetStem(image) || "");
+  if (!preview || !image.startsWith("/assets/")) return;
+  const [src, width, originalWidth] = preview;
+  return src + " " + width + "w, " + image + " " + originalWidth + "w";
+}
+
 function coverTileImage(image: string) {
   return resolveKnownAssetStem(image) === "graphic-design-posters-06"
     ? "/graphic-design-posters-06-cover.webp"
@@ -79,6 +99,8 @@ export function DisciplinesMarquee() {
             href={tile.href}
             label={tile.label}
             image={tile.image}
+            srcSet={coverSources(tile.image)}
+            deferImage
             doubleRadius
           />
         ))}

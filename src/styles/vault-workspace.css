@@ -242,3 +242,20 @@
   content-visibility: auto;
   contain-intrinsic-block-size: auto 1050px;
 }
+
+html:has(dialog[data-vault-modal][open]),
+body:has(dialog[data-vault-modal][open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.vault-arrange-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 46%), 1fr));
+  align-content: start;
+  scrollbar-gutter: stable;
+}
+
+.vault-arrange-grid > [data-position] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 190px;
+}

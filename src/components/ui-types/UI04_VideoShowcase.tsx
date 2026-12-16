@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef, type CSSProperties } from "react";
+import { memo, useMemo, useCallback, useState, useEffect, useRef, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { VideoPlayer } from "@/components/ui/video-player";
 import { metaFromSrc } from "@/lib/adaptive-image";
 import { resolveVideoPoster, useResolvedMediaSrc } from "@/lib/local-media-db";
-import { getVaultMedia, type VaultMediaItem } from "@/lib/vault-store";
+import { vaultMediaSnapshot, type VaultMediaItem } from "@/lib/vault-store";
 import { localizedText, withLocale } from "@/lib/locale";
 import { useLocale } from "@/lib/use-locale";
 import { videoDetails, videoWatchMedia } from "@/lib/video-seo";
@@ -73,7 +73,11 @@ export function UI04_VideoShowcase({
   const galleryRef = useRef<
     (HTMLDivElement & { finishLoading?: () => HTMLAnchorElement | undefined }) | null
   >(null);
-  const mediaById = new Map(getVaultMedia().map((media) => [media.id, media]));
+  const inventory = vaultMediaSnapshot();
+  const mediaById = useMemo(
+    () => new Map(inventory.map((media) => [media.id, media])),
+    [inventory],
+  );
   const activeVideo = items.find((item) => item.id === activeVideoId) || null;
   const vaultMedia = activeVideo ? mediaById.get(activeVideo.id) : undefined;
   const activeTitle = localizedText(
@@ -92,14 +96,14 @@ export function UI04_VideoShowcase({
     }
   }, []);
 
-  const handleSelectVideo = (item: VideoShowcaseItem) => {
+  const handleSelectVideo = useCallback((item: VideoShowcaseItem) => {
     const initialRatio = item.aspectRatio || metaFromSrc(item.src).ratio || 0.5625;
     // Mount the player while the card click still grants media playback permission.
     flushSync(() => {
       setVideoRatio(initialRatio);
       setActiveVideoId(item.id);
     });
-  };
+  }, []);
 
   useEffect(() => {
     if (!activeVideoId) return;
@@ -255,7 +259,7 @@ export function UI04_VideoShowcase({
   );
 }
 
-function VideoShowcaseCard({
+const VideoShowcaseCard = memo(function VideoShowcaseCard({
   item,
   media,
   eager,
@@ -396,4 +400,4 @@ function VideoShowcaseCard({
       </Card>
     </article>
   );
-}
+});

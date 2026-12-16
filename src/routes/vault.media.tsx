@@ -717,363 +717,372 @@ function VaultMediaView() {
 
       {/* Add Media Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="bg-[#141414] border border-white/15 rounded-2xl max-w-xl w-full p-6 sm:p-7 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
-              <div>
-                <h2 className="text-lg font-bold text-white">Add New Media Asset</h2>
-                <p className="text-xs text-neutral-400 mt-0.5">
-                  Upload image or video. Sizing is automatically optimized into high-res and fast
-                  thumbnails.
-                </p>
+        <dialog
+          ref={openMediaDialog}
+          data-vault-modal=""
+          aria-labelledby="add-media-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            if (!savingMedia && !uploadingFile) setShowAddModal(false);
+          }}
+          className="fixed inset-0 m-auto bg-[#141414] text-white border border-white/15 rounded-2xl max-w-xl w-[calc(100%-2rem)] p-6 sm:p-7 shadow-2xl space-y-5 max-h-[90dvh] overflow-y-auto overscroll-contain backdrop:bg-black/85 backdrop:backdrop-blur-md"
+        >
+          <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <div>
+              <h2 id="add-media-title" className="text-lg font-bold text-white">
+                Add New Media Asset
+              </h2>
+              <p className="text-xs text-neutral-400 mt-0.5">
+                Upload image or video. Sizing is automatically optimized into high-res and fast
+                thumbnails.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={savingMedia}
+              onClick={() => setShowAddModal(false)}
+              className="text-xs text-neutral-400 hover:text-white font-mono"
+            >
+              Cancel
+            </button>
+          </div>
+
+          <form
+            className="space-y-4"
+            inert={savingMedia}
+            onSubmit={(event) => event.preventDefault()}
+          >
+            {/* Media File Upload Area */}
+            <div>
+              <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                Upload Media File (Image or Video) *
+              </label>
+              <div className="border border-dashed border-white/20 hover:border-[#2CE3C0] rounded-xl p-5 text-center transition-colors bg-black/40">
+                {uploadingFile || (savingMedia && uploadProgress) ? (
+                  <div className="py-6 flex flex-col items-center gap-2.5 text-xs text-[#2CE3C0] font-mono">
+                    <div className="w-6 h-6 border-2 border-[#2CE3C0] border-t-transparent animate-spin rounded-full" />
+                    <span>
+                      {uploadProgress?.message || "Optimizing media dimensions & studio size..."}
+                    </span>
+                    {uploadProgress && (
+                      <div className="w-full max-w-xs bg-white/10 rounded-full h-1.5 overflow-hidden">
+                        <div
+                          className="bg-[#2CE3C0] h-full transition-all duration-200"
+                          style={{
+                            width: `${Math.min(100, Math.max(4, uploadProgress.percent))}%`,
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                ) : newSizedMedia ? (
+                  <div className="flex items-center gap-4 text-left">
+                    <div className="w-20 h-20 rounded-lg overflow-hidden bg-black shrink-0 relative">
+                      {newSizedMedia.isVideo && !newSizedMedia.thumbUrl ? (
+                        <div className="w-full h-full flex items-center justify-center bg-black">
+                          <Film className="w-8 h-8 text-[#2CE3C0]" />
+                        </div>
+                      ) : (
+                        <img
+                          src={newSizedMedia.thumbUrl}
+                          alt="Preview"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="space-y-1 font-mono text-[11px]">
+                      <span className="text-[#2CE3C0] font-semibold block">
+                        {newSizedMedia.hqBlob
+                          ? "HQ " +
+                            (newSizedMedia.hqBlob.size / 1e6).toFixed(2) +
+                            " MB / WebM " +
+                            ((newSizedMedia.blob?.size ?? 0) / 1e6).toFixed(2) +
+                            " MB"
+                          : newSizedMedia.compressedFromKb
+                            ? `Compressed ${(newSizedMedia.compressedFromKb / 1024).toFixed(1)} MB -> ${(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB (Studio Spec)`
+                            : "Ready to publish"}
+                      </span>
+                      <span className="text-neutral-400 block">
+                        {newSizedMedia.hqBlob ? "WebM" : "Dimensions"}: {newSizedMedia.width}x
+                        {newSizedMedia.height}px
+                      </span>
+                      <span className="text-neutral-400 block">
+                        {!newSizedMedia.hqBlob && (
+                          <>
+                            Full: {(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB (
+                            {newSizedMedia.fullSizeKb} KB) |{" "}
+                          </>
+                        )}
+                        Thumb: {newSizedMedia.thumbSizeKb} KB
+                      </span>
+
+                      <label className="text-xs text-[#2CE3C0] underline cursor-pointer inline-block pt-1">
+                        Replace file
+                        <input
+                          type="file"
+                          accept="image/*,video/*"
+                          onChange={handleFileSelect}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                ) : (
+                  <label className="flex flex-col items-center gap-2 cursor-pointer py-4">
+                    <Upload className="w-8 h-8 text-neutral-500" />
+                    <span className="text-xs text-neutral-300 font-medium">
+                      Click to select an image or video
+                    </span>
+                    <span className="text-[10px] text-neutral-500 font-mono">
+                      JPEG, PNG, WebP or MP4/MOV/WebM · Automatic thumbnails and Arvan storage
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*,video/*"
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
+                  </label>
+                )}
               </div>
+            </div>
+
+            {/* Optional External URL (for globally hosted large videos / CDN assets) */}
+            <div>
+              <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                Or Hosted Video / Image URL (Optional — Live on All Devices)
+              </label>
+              <input
+                type="url"
+                disabled={uploadingFile || savingMedia}
+                value={newExternalUrl}
+                onChange={(e) => {
+                  setNewExternalUrl(e.target.value);
+                  setNewSizedMedia(null);
+                }}
+                placeholder="https://.../video.mp4 or https://.../image.jpg"
+                className="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
+              />
+            </div>
+
+            {newExternalUrl.trim() && !newSizedMedia && (
+              <button
+                type="button"
+                disabled={uploadingFile || savingMedia}
+                className="vault-primary-button"
+                onClick={() => void prepareMedia()}
+              >
+                Prepare URL
+              </button>
+            )}
+            {newSizedMedia && !uploadingFile && !savingMedia && (
+              <p role="status" className="text-sm text-[#2CE3C0]">
+                Ready for review. Add your description, then click Save Media to upload.
+              </p>
+            )}
+
+            {/* Title */}
+            <div>
+              <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                Title / Name (Optional)
+              </label>
+              <input
+                type="text"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Leave blank to use the dynamic code and file extension"
+                className="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-media-description"
+                className="block text-xs font-mono uppercase text-neutral-400 mb-1"
+              >
+                Description (Optional)
+              </label>
+              <textarea
+                id="new-media-description"
+                value={newCaption}
+                onChange={(e) => setNewCaption(e.target.value)}
+                rows={3}
+                placeholder="Description for this photo, graphic, or video"
+                className="w-full resize-y bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
+              />
+            </div>
+
+            <label className="block text-xs text-neutral-400">
+              Brand usage link (optional)
+              <input
+                type="url"
+                dir="ltr"
+                value={newUsageUrl}
+                onChange={(e) => setNewUsageUrl(e.target.value)}
+                placeholder="https://…"
+                className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 text-xs text-white"
+              />
+            </label>
+
+            {/* Cascading Dropdowns: Field -> Category -> Project */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs text-neutral-400">
+                Persian title (RTL)
+                <input
+                  type="text"
+                  dir="rtl"
+                  lang="fa"
+                  value={newTitleFa}
+                  onChange={(e) => setNewTitleFa(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white"
+                />
+              </label>
+              <label className="text-xs text-neutral-400">
+                Persian description (RTL)
+                <textarea
+                  dir="rtl"
+                  lang="fa"
+                  rows={3}
+                  value={newCaptionFa}
+                  onChange={(e) => setNewCaptionFa(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white"
+                />
+              </label>
+            </div>
+            {(() => {
+              const isNewFlatField = FLAT_FIELDS.has(newField.toLowerCase());
+              const newCategoryOptions = isNewFlatField
+                ? []
+                : pages.filter(
+                    (p) =>
+                      (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") ===
+                      `/${newField}`.toLowerCase().replace(/\/+$/, ""),
+                  );
+              const newProjectOptions = isNewFlatField
+                ? pages.filter(
+                    (p) =>
+                      (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") ===
+                      `/${newField}`.toLowerCase().replace(/\/+$/, ""),
+                  )
+                : newCategory
+                  ? pages.filter(
+                      (p) =>
+                        (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") ===
+                        `/${newField}/${newCategory}`.toLowerCase().replace(/\/+$/, ""),
+                    )
+                  : [];
+
+              return (
+                <div className="space-y-3 p-3.5 rounded-xl bg-black/40 border border-white/10">
+                  <span className="block text-[11px] font-mono uppercase tracking-wider text-neutral-300">
+                    Project Assignment (Cascading Dropdowns)
+                  </span>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {/* Box 1: Field */}
+                    <div>
+                      <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+                        1. Field
+                      </label>
+                      <select
+                        value={newField}
+                        onChange={(e) => {
+                          setNewField(e.target.value);
+                          setNewCategory("");
+                          setNewProject("");
+                        }}
+                        className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
+                      >
+                        <option value="">Select Field...</option>
+                        {fieldPages.map((f) => (
+                          <option key={f.id} value={f.route.replace(/^\//, "")}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Box 2: Category (children of Field; disabled for flat disciplines) */}
+                    <div>
+                      <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+                        2. Category
+                      </label>
+                      <select
+                        value={isNewFlatField ? "" : newCategory}
+                        onChange={(e) => {
+                          setNewCategory(e.target.value);
+                          setNewProject("");
+                        }}
+                        disabled={!newField || isNewFlatField}
+                        className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[#2CE3C0] disabled:opacity-30"
+                      >
+                        <option value="">
+                          {isNewFlatField ? "Flat Discipline (Direct)" : "Select Category..."}
+                        </option>
+                        {newCategoryOptions.map((c) => (
+                          <option key={c.id} value={c.route.split("/").pop()}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Box 3: Project (children of Category or flat Field) */}
+                    <div>
+                      <label className="block text-[10px] font-mono text-neutral-400 mb-1">
+                        3. Project
+                      </label>
+                      <select
+                        value={newProject}
+                        onChange={(e) => setNewProject(e.target.value)}
+                        disabled={!newField || (!isNewFlatField && !newCategory)}
+                        className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[#2CE3C0] disabled:opacity-30"
+                      >
+                        <option value="">
+                          {newCategory === "posters"
+                            ? "Posters Gallery (Top)"
+                            : "Select Project..."}
+                        </option>
+                        {newProjectOptions.map((proj) => (
+                          <option key={proj.id} value={proj.route.split("/").pop()}>
+                            {proj.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Paired Boxes */}
+            <PairedBoxesEditor
+              pairs={newPairs}
+              onChange={(p) => setNewPairs(p)}
+              title="Additional Paired Boxes"
+              description="Metadata pairs for this media (Model, Year, Client). Click button to turn into JSON."
+            />
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
               <button
                 type="button"
                 disabled={savingMedia}
                 onClick={() => setShowAddModal(false)}
-                className="text-xs text-neutral-400 hover:text-white font-mono"
+                className="px-4 py-2.5 rounded-xl border border-white/10 text-xs text-neutral-400 hover:text-white"
               >
                 Cancel
               </button>
+              <button
+                type="button"
+                onClick={handleCreateMedia}
+                disabled={uploadingFile || savingMedia || !newSizedMedia}
+                className="px-5 py-2.5 rounded-xl bg-[#2CE3C0] text-black font-semibold text-xs hover:bg-[#2CE3C0]/90 disabled:opacity-40 shadow-[0_0_15px_rgba(44,227,192,0.3)] cursor-pointer"
+              >
+                {uploadingFile ? "Processing..." : savingMedia ? "Saving..." : "Save Media"}
+              </button>
             </div>
-
-            <form
-              className="space-y-4"
-              inert={savingMedia}
-              onSubmit={(event) => event.preventDefault()}
-            >
-              {/* Media File Upload Area */}
-              <div>
-                <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                  Upload Media File (Image or Video) *
-                </label>
-                <div className="border border-dashed border-white/20 hover:border-[#2CE3C0] rounded-xl p-5 text-center transition-colors bg-black/40">
-                  {uploadingFile || (savingMedia && uploadProgress) ? (
-                    <div className="py-6 flex flex-col items-center gap-2.5 text-xs text-[#2CE3C0] font-mono">
-                      <div className="w-6 h-6 border-2 border-[#2CE3C0] border-t-transparent animate-spin rounded-full" />
-                      <span>
-                        {uploadProgress?.message || "Optimizing media dimensions & studio size..."}
-                      </span>
-                      {uploadProgress && (
-                        <div className="w-full max-w-xs bg-white/10 rounded-full h-1.5 overflow-hidden">
-                          <div
-                            className="bg-[#2CE3C0] h-full transition-all duration-200"
-                            style={{
-                              width: `${Math.min(100, Math.max(4, uploadProgress.percent))}%`,
-                            }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  ) : newSizedMedia ? (
-                    <div className="flex items-center gap-4 text-left">
-                      <div className="w-20 h-20 rounded-lg overflow-hidden bg-black shrink-0 relative">
-                        {newSizedMedia.isVideo && !newSizedMedia.thumbUrl ? (
-                          <div className="w-full h-full flex items-center justify-center bg-black">
-                            <Film className="w-8 h-8 text-[#2CE3C0]" />
-                          </div>
-                        ) : (
-                          <img
-                            src={newSizedMedia.thumbUrl}
-                            alt="Preview"
-                            className="w-full h-full object-cover"
-                          />
-                        )}
-                      </div>
-                      <div className="space-y-1 font-mono text-[11px]">
-                        <span className="text-[#2CE3C0] font-semibold block">
-                          {newSizedMedia.hqBlob
-                            ? "HQ " +
-                              (newSizedMedia.hqBlob.size / 1e6).toFixed(2) +
-                              " MB / WebM " +
-                              ((newSizedMedia.blob?.size ?? 0) / 1e6).toFixed(2) +
-                              " MB"
-                            : newSizedMedia.compressedFromKb
-                              ? `Compressed ${(newSizedMedia.compressedFromKb / 1024).toFixed(1)} MB -> ${(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB (Studio Spec)`
-                              : "Ready to publish"}
-                        </span>
-                        <span className="text-neutral-400 block">
-                          {newSizedMedia.hqBlob ? "WebM" : "Dimensions"}: {newSizedMedia.width}x
-                          {newSizedMedia.height}px
-                        </span>
-                        <span className="text-neutral-400 block">
-                          {!newSizedMedia.hqBlob && (
-                            <>
-                              Full: {(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB (
-                              {newSizedMedia.fullSizeKb} KB) |{" "}
-                            </>
-                          )}
-                          Thumb: {newSizedMedia.thumbSizeKb} KB
-                        </span>
-
-                        <label className="text-xs text-[#2CE3C0] underline cursor-pointer inline-block pt-1">
-                          Replace file
-                          <input
-                            type="file"
-                            accept="image/*,video/*"
-                            onChange={handleFileSelect}
-                            className="hidden"
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  ) : (
-                    <label className="flex flex-col items-center gap-2 cursor-pointer py-4">
-                      <Upload className="w-8 h-8 text-neutral-500" />
-                      <span className="text-xs text-neutral-300 font-medium">
-                        Click to select an image or video
-                      </span>
-                      <span className="text-[10px] text-neutral-500 font-mono">
-                        JPEG, PNG, WebP or MP4/MOV/WebM · Automatic thumbnails and Arvan storage
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*,video/*"
-                        onChange={handleFileSelect}
-                        className="hidden"
-                      />
-                    </label>
-                  )}
-                </div>
-              </div>
-
-              {/* Optional External URL (for globally hosted large videos / CDN assets) */}
-              <div>
-                <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                  Or Hosted Video / Image URL (Optional — Live on All Devices)
-                </label>
-                <input
-                  type="url"
-                  disabled={uploadingFile || savingMedia}
-                  value={newExternalUrl}
-                  onChange={(e) => {
-                    setNewExternalUrl(e.target.value);
-                    setNewSizedMedia(null);
-                  }}
-                  placeholder="https://.../video.mp4 or https://.../image.jpg"
-                  className="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
-                />
-              </div>
-
-              {newExternalUrl.trim() && !newSizedMedia && (
-                <button
-                  type="button"
-                  disabled={uploadingFile || savingMedia}
-                  className="vault-primary-button"
-                  onClick={() => void prepareMedia()}
-                >
-                  Prepare URL
-                </button>
-              )}
-              {newSizedMedia && !uploadingFile && !savingMedia && (
-                <p role="status" className="text-sm text-[#2CE3C0]">
-                  Ready for review. Add your description, then click Save Media to upload.
-                </p>
-              )}
-
-              {/* Title */}
-              <div>
-                <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                  Title / Name (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Leave blank to use the dynamic code and file extension"
-                  className="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="new-media-description"
-                  className="block text-xs font-mono uppercase text-neutral-400 mb-1"
-                >
-                  Description (Optional)
-                </label>
-                <textarea
-                  id="new-media-description"
-                  value={newCaption}
-                  onChange={(e) => setNewCaption(e.target.value)}
-                  rows={3}
-                  placeholder="Description for this photo, graphic, or video"
-                  className="w-full resize-y bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
-                />
-              </div>
-
-              <label className="block text-xs text-neutral-400">
-                Brand usage link (optional)
-                <input
-                  type="url"
-                  dir="ltr"
-                  value={newUsageUrl}
-                  onChange={(e) => setNewUsageUrl(e.target.value)}
-                  placeholder="https://…"
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 text-xs text-white"
-                />
-              </label>
-
-              {/* Cascading Dropdowns: Field -> Category -> Project */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="text-xs text-neutral-400">
-                  Persian title (RTL)
-                  <input
-                    type="text"
-                    dir="rtl"
-                    lang="fa"
-                    value={newTitleFa}
-                    onChange={(e) => setNewTitleFa(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white"
-                  />
-                </label>
-                <label className="text-xs text-neutral-400">
-                  Persian description (RTL)
-                  <textarea
-                    dir="rtl"
-                    lang="fa"
-                    rows={3}
-                    value={newCaptionFa}
-                    onChange={(e) => setNewCaptionFa(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-black/60 px-3.5 py-2.5 font-farsi text-xs text-white"
-                  />
-                </label>
-              </div>
-              {(() => {
-                const isNewFlatField = FLAT_FIELDS.has(newField.toLowerCase());
-                const newCategoryOptions = isNewFlatField
-                  ? []
-                  : pages.filter(
-                      (p) =>
-                        (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") ===
-                        `/${newField}`.toLowerCase().replace(/\/+$/, ""),
-                    );
-                const newProjectOptions = isNewFlatField
-                  ? pages.filter(
-                      (p) =>
-                        (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") ===
-                        `/${newField}`.toLowerCase().replace(/\/+$/, ""),
-                    )
-                  : newCategory
-                    ? pages.filter(
-                        (p) =>
-                          (p.parentRoute || "").toLowerCase().trim().replace(/\/+$/, "") ===
-                          `/${newField}/${newCategory}`.toLowerCase().replace(/\/+$/, ""),
-                      )
-                    : [];
-
-                return (
-                  <div className="space-y-3 p-3.5 rounded-xl bg-black/40 border border-white/10">
-                    <span className="block text-[11px] font-mono uppercase tracking-wider text-neutral-300">
-                      Project Assignment (Cascading Dropdowns)
-                    </span>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      {/* Box 1: Field */}
-                      <div>
-                        <label className="block text-[10px] font-mono text-neutral-400 mb-1">
-                          1. Field
-                        </label>
-                        <select
-                          value={newField}
-                          onChange={(e) => {
-                            setNewField(e.target.value);
-                            setNewCategory("");
-                            setNewProject("");
-                          }}
-                          className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
-                        >
-                          <option value="">Select Field...</option>
-                          {fieldPages.map((f) => (
-                            <option key={f.id} value={f.route.replace(/^\//, "")}>
-                              {f.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Box 2: Category (children of Field; disabled for flat disciplines) */}
-                      <div>
-                        <label className="block text-[10px] font-mono text-neutral-400 mb-1">
-                          2. Category
-                        </label>
-                        <select
-                          value={isNewFlatField ? "" : newCategory}
-                          onChange={(e) => {
-                            setNewCategory(e.target.value);
-                            setNewProject("");
-                          }}
-                          disabled={!newField || isNewFlatField}
-                          className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[#2CE3C0] disabled:opacity-30"
-                        >
-                          <option value="">
-                            {isNewFlatField ? "Flat Discipline (Direct)" : "Select Category..."}
-                          </option>
-                          {newCategoryOptions.map((c) => (
-                            <option key={c.id} value={c.route.split("/").pop()}>
-                              {c.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Box 3: Project (children of Category or flat Field) */}
-                      <div>
-                        <label className="block text-[10px] font-mono text-neutral-400 mb-1">
-                          3. Project
-                        </label>
-                        <select
-                          value={newProject}
-                          onChange={(e) => setNewProject(e.target.value)}
-                          disabled={!newField || (!isNewFlatField && !newCategory)}
-                          className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-[#2CE3C0] disabled:opacity-30"
-                        >
-                          <option value="">
-                            {newCategory === "posters"
-                              ? "Posters Gallery (Top)"
-                              : "Select Project..."}
-                          </option>
-                          {newProjectOptions.map((proj) => (
-                            <option key={proj.id} value={proj.route.split("/").pop()}>
-                              {proj.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Paired Boxes */}
-              <PairedBoxesEditor
-                pairs={newPairs}
-                onChange={(p) => setNewPairs(p)}
-                title="Additional Paired Boxes"
-                description="Metadata pairs for this media (Model, Year, Client). Click button to turn into JSON."
-              />
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
-                <button
-                  type="button"
-                  disabled={savingMedia}
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-white/10 text-xs text-neutral-400 hover:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCreateMedia}
-                  disabled={uploadingFile || savingMedia || !newSizedMedia}
-                  className="px-5 py-2.5 rounded-xl bg-[#2CE3C0] text-black font-semibold text-xs hover:bg-[#2CE3C0]/90 disabled:opacity-40 shadow-[0_0_15px_rgba(44,227,192,0.3)] cursor-pointer"
-                >
-                  {uploadingFile ? "Processing..." : savingMedia ? "Saving..." : "Save Media"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </dialog>
       )}
     </div>
   );
@@ -1082,6 +1091,12 @@ function VaultMediaView() {
 // -------------------------------------------------------------
 // Individual Media Card Component
 // -------------------------------------------------------------
+
+function openMediaDialog(element: HTMLDialogElement | null) {
+  if (!element) return;
+  element.showModal();
+  return () => element.close();
+}
 
 interface MediaCardProps {
   item: VaultMediaItem;

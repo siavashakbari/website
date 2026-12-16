@@ -8,7 +8,6 @@ import type { StudioProjectItem, StudioBlogItem } from "@/types/admin";
 export type { StudioProjectItem, StudioBlogItem };
 import { BLOG_POSTS } from "@/data/blog-posts";
 import { projects as DEFAULT_PROJECTS, type Project } from "@/data/projects";
-import { resolveInventoryImage } from "@/lib/inventory-assets";
 import {
   generate4PartPhotoCode,
   normalizeDisciplineSlug as taxNormDisc,
@@ -110,23 +109,6 @@ export function getDeletedProjectIds(): Set<string> {
   return new Set();
 }
 
-const NON_PROJECT_SLUGS = new Set([
-  "photography",
-  "graphic-design",
-  "video",
-  "product-design",
-  "fashion-photography",
-  "food-photography",
-  "portrait-photography",
-  "product-photography",
-  "visual-identity",
-  "book-covers",
-  "posters",
-  "videos",
-  "products",
-  "general",
-]);
-
 export function getCanonicalProjectSlug(item: { id: string; title?: string }): string {
   const normTitle = (item.title || "").toLowerCase().trim();
   const normId = (item.id || "").toLowerCase().trim();
@@ -217,155 +199,12 @@ export function getStudioProjects(): StudioProjectItem[] {
       (item) => item?.id && !isProjectDeleted(item, deleted),
     );
   }
-  const deletedSet = getDeletedProjectIds();
-  const canonicalMap = new Map<string, StudioProjectItem>();
-
-  // 1. Process published custom projects on both server and browser.
-  if (isContentReady()) {
-    try {
-      const raw = contentStorage.getItem(STORAGE_PROJECTS_KEY);
-      if (raw) {
-        const parsed: StudioProjectItem[] = JSON.parse(raw);
-        parsed.forEach((item) => {
-          if (!item || !item.id) return;
-          if (isProjectDeleted(item, deletedSet)) return;
-
-          const canonicalSlug = getCanonicalProjectSlug(item);
-          if (
-            !canonicalSlug ||
-            NON_PROJECT_SLUGS.has(canonicalSlug) ||
-            NON_PROJECT_SLUGS.has(item.id.toLowerCase().trim()) ||
-            deletedSet.has(canonicalSlug)
-          ) {
-            return;
-          }
-
-          let cleanItem: StudioProjectItem = { ...item };
-          if (canonicalSlug === "shekarchian-sweets") {
-            cleanItem = { ...cleanItem, id: "shekarchian-sweets", title: "Shekarchian Sweets" };
-          } else if (canonicalSlug === "dobareh") {
-            cleanItem = { ...cleanItem, id: "dobareh", title: "Dobareh" };
-          } else if (canonicalSlug === "polarity") {
-            cleanItem = { ...cleanItem, id: "polarity", title: "Polarity" };
-          } else if (canonicalSlug === "onswipe") {
-            cleanItem = { ...cleanItem, id: "onswipe", title: "OnSwipe" };
-          } else if (canonicalSlug === "goats-coffee") {
-            cleanItem = { ...cleanItem, id: "goats-coffee", title: "Goats Coffee" };
-          } else if (canonicalSlug === "gastronomie") {
-            cleanItem = { ...cleanItem, id: "gastronomie", title: "Gastronomie" };
-          } else if (canonicalSlug === "echo-prime") {
-            cleanItem = { ...cleanItem, id: "echo-prime", title: "Echo Prime" };
-          } else if (canonicalSlug === "meatlab") {
-            cleanItem = {
-              ...cleanItem,
-              id: "meatlab",
-              title: "Meatlab",
-              discipline: "graphic-design",
-              category: "visual-identity",
-            };
-          } else if (canonicalSlug === "signature-restaurant") {
-            cleanItem = {
-              ...cleanItem,
-              id: "signature-restaurant",
-              title: "Signature Restaurant",
-              discipline: "photography",
-              category: "food-photography",
-            };
-          } else if (canonicalSlug === "zen-studio") {
-            cleanItem = {
-              ...cleanItem,
-              id: "zen-studio",
-              title: "Zen Studio Products",
-              discipline: "graphic-design",
-              category: "visual-identity",
-            };
-          }
-
-          if (canonicalMap.has(canonicalSlug)) {
-            const existing = canonicalMap.get(canonicalSlug)!;
-            const existingImgs =
-              existing.images && existing.images.length > 0
-                ? existing.images
-                : existing.coverImage
-                  ? [{ id: "c-1", url: existing.coverImage }]
-                  : [];
-            const newImgs =
-              cleanItem.images && cleanItem.images.length > 0
-                ? cleanItem.images
-                : cleanItem.coverImage
-                  ? [{ id: "c-2", url: cleanItem.coverImage }]
-                  : [];
-            const betterImages =
-              newImgs.length >= existingImgs.length ? cleanItem.images : existing.images;
-            const betterCover = cleanItem.coverImage || existing.coverImage;
-
-            canonicalMap.set(canonicalSlug, {
-              ...existing,
-              ...cleanItem,
-              images: betterImages && betterImages.length > 0 ? betterImages : existing.images,
-              coverImage: betterCover || existing.coverImage,
-            });
-          } else {
-            canonicalMap.set(canonicalSlug, cleanItem);
-          }
-        });
-      }
-    } catch (e) {
-      console.error("Error reading projects:", e);
-    }
+  const defaults = new Map<string, StudioProjectItem>();
+  for (const project of DEFAULT_PROJECTS) {
+    const item = defaultProjectToStudioItem(project);
+    defaults.set(getCanonicalProjectSlug(item), item);
   }
-
-  // 2. Process defaults
-  const defaults = DEFAULT_PROJECTS.map(defaultProjectToStudioItem);
-  defaults.forEach((def) => {
-    if (isProjectDeleted(def, deletedSet)) return;
-    const canonicalSlug = getCanonicalProjectSlug(def);
-    if (deletedSet.has(canonicalSlug)) return;
-
-    if (canonicalMap.has(canonicalSlug)) {
-      const custom = canonicalMap.get(canonicalSlug)!;
-      const customImagesModified = Boolean(custom.imagesModifiedByUser);
-      const hasCustomImages = customImagesModified && custom.images && custom.images.length > 0;
-
-      // Protect default project coverImage against expired blob URLs, stale hashes, or cross-project corruption
-      let finalCover = def.coverImage;
-      if (custom.coverImage && !custom.coverImage.startsWith("blob:")) {
-        const resolvedCustomCover = resolveInventoryImage(custom.coverImage);
-        const cLower = resolvedCustomCover.toLowerCase();
-        const dId = def.id.toLowerCase();
-        if (custom.coverImageModifiedByUser || cLower.includes(dId) || cLower.startsWith("data:")) {
-          finalCover = resolvedCustomCover;
-        }
-      }
-
-      canonicalMap.set(canonicalSlug, {
-        ...def,
-        ...custom,
-        images: hasCustomImages ? custom.images : def.images,
-        coverImage: finalCover,
-      });
-    } else {
-      canonicalMap.set(canonicalSlug, def);
-    }
-  });
-
-  const result = Array.from(canonicalMap.values());
-
-  // Scrub historical duplicates and deleted items from contentStorage.
-  // Idempotent: skip the write when the canonical result already matches storage,
-  // so reads can't thrash storage or fire redundant cross-tab events.
-  if (typeof window !== "undefined") {
-    try {
-      const next = JSON.stringify(result);
-      if (contentStorage.getItem(STORAGE_PROJECTS_KEY) !== next) {
-        contentStorage.setItem(STORAGE_PROJECTS_KEY, next);
-      }
-    } catch (e) {
-      /* ignore */
-    }
-  }
-
-  return result;
+  return Array.from(defaults.values());
 }
 
 // 2. Blog Posts Store

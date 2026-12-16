@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { Ellipsis, GripVertical, X } from "lucide-react";
 import { galleryForEditor, saveGalleryOrder, type VaultPageItem } from "@/lib/vault-store";
 import { moveGalleryItem } from "@/lib/gallery-order";
@@ -45,108 +45,108 @@ export default function ArrangeMedia({
 
   useEffect(() => {
     const element = dialog.current!;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     element.showModal();
     return () => {
       cancelDrag.current?.();
       element.close();
-      document.body.style.overflow = overflow;
     };
   }, []);
 
-  function move(key: string, to: number) {
+  const move = useCallback((item: Item, from: number, to: number) => {
     setMenu(null);
-    const from = items.findIndex((item) => item.key === key);
-    const next = moveGalleryItem(items, from, to);
-    if (next === items) return;
-    setItems(next);
-    setNotice(next[to].title + " moved to " + (to + 1));
+    if (from === to) return;
+    setItems((current) => moveGalleryItem(current, current.indexOf(item), to));
+    setNotice(item.title + " moved to " + (to + 1));
     requestAnimationFrame(() => grid.current?.children[to]?.scrollIntoView({ block: "nearest" }));
-  }
+  }, []);
 
-  function startDrag(event: PointerEvent<HTMLButtonElement>, item: Item) {
-    if (cancelDrag.current || !event.isPrimary || event.button !== 0 || items.length < 2) return;
-    setMenu(null);
-    const button = event.currentTarget;
-    const list = grid.current!;
-    const source = button.closest<HTMLElement>("[data-position]")!;
-    const rect = button.getBoundingClientRect();
-    const id = event.pointerId;
-    button.setPointerCapture(id);
-    let x = event.clientX,
-      y = event.clientY;
-    let frame = 0;
-    let target: HTMLElement | null = null;
-    let ghost: HTMLElement | undefined;
+  const startDrag = useCallback(
+    (event: PointerEvent<HTMLButtonElement>, item: Item) => {
+      if (cancelDrag.current || !event.isPrimary || event.button !== 0 || items.length < 2) return;
+      setMenu(null);
+      const button = event.currentTarget;
+      const list = grid.current!;
+      const source = button.closest<HTMLElement>("[data-position]")!;
+      const rect = button.getBoundingClientRect();
+      const id = event.pointerId;
+      button.setPointerCapture(id);
+      let x = event.clientX,
+        y = event.clientY;
+      let frame = 0;
+      let target: HTMLElement | null = null;
+      let ghost: HTMLElement | undefined;
 
-    function highlight() {
-      const tile = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-position]") ?? null;
-      if (target !== tile) {
+      function highlight() {
+        const tile =
+          document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-position]") ?? null;
+        if (target !== tile) {
+          target?.removeAttribute("data-drop");
+          target = tile;
+          target?.setAttribute("data-drop", "");
+        }
+      }
+
+      function paint() {
+        frame = 0;
+        if (!ghost) return;
+        const bounds = list.getBoundingClientRect();
+        const delta = y < bounds.top + 44 ? -12 : y > bounds.bottom - 44 ? 12 : 0;
+        if (delta) list.scrollTop += delta;
+        ghost.style.transform =
+          "translate3d(" + (x - rect.width / 2) + "px," + (y - rect.height / 2) + "px,0)";
+        highlight();
+        if (delta) frame = requestAnimationFrame(paint);
+      }
+
+      function drag(e: globalThis.PointerEvent) {
+        if (e.pointerId !== id) return;
+        x = e.clientX;
+        y = e.clientY;
+        if (!ghost) {
+          if (Math.hypot(x - event.clientX, y - event.clientY) < 5) return;
+          ghost = button.cloneNode(true) as HTMLElement;
+          ghost.setAttribute("aria-hidden", "true");
+          ghost.tabIndex = -1;
+          ghost.style.cssText =
+            "position:fixed;left:0;top:0;z-index:10;pointer-events:none;opacity:.85;width:" +
+            rect.width +
+            "px;height:" +
+            rect.height +
+            "px";
+          dialog.current!.append(ghost);
+          source.style.opacity = "0.35";
+        }
+        if (!frame) frame = requestAnimationFrame(paint);
+      }
+
+      function cleanup() {
+        cancelAnimationFrame(frame);
+        ghost?.remove();
+        source.style.opacity = "";
         target?.removeAttribute("data-drop");
-        target = tile;
-        target?.setAttribute("data-drop", "");
+        button.removeEventListener("pointermove", drag);
+        button.removeEventListener("pointerup", drop);
+        button.removeEventListener("lostpointercapture", cleanup);
+        if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
+        cancelDrag.current = null;
       }
-    }
 
-    function paint() {
-      frame = 0;
-      if (!ghost) return;
-      const bounds = list.getBoundingClientRect();
-      const delta = y < bounds.top + 44 ? -12 : y > bounds.bottom - 44 ? 12 : 0;
-      if (delta) list.scrollTop += delta;
-      ghost.style.transform =
-        "translate3d(" + (x - rect.width / 2) + "px," + (y - rect.height / 2) + "px,0)";
-      highlight();
-      if (delta) frame = requestAnimationFrame(paint);
-    }
-
-    function drag(e: globalThis.PointerEvent) {
-      if (e.pointerId !== id) return;
-      x = e.clientX;
-      y = e.clientY;
-      if (!ghost) {
-        if (Math.hypot(x - event.clientX, y - event.clientY) < 5) return;
-        ghost = button.cloneNode(true) as HTMLElement;
-        ghost.setAttribute("aria-hidden", "true");
-        ghost.tabIndex = -1;
-        ghost.style.cssText =
-          "position:fixed;left:0;top:0;z-index:10;pointer-events:none;opacity:.85;width:" +
-          rect.width +
-          "px;height:" +
-          rect.height +
-          "px";
-        dialog.current!.append(ghost);
-        source.style.opacity = "0.35";
+      function drop(e: globalThis.PointerEvent) {
+        if (e.pointerId !== id) return;
+        x = e.clientX;
+        y = e.clientY;
+        highlight();
+        cleanup();
+        if (ghost && target)
+          move(item, Number(source.dataset.position), Number(target.dataset.position));
       }
-      if (!frame) frame = requestAnimationFrame(paint);
-    }
-
-    function cleanup() {
-      cancelAnimationFrame(frame);
-      ghost?.remove();
-      source.style.opacity = "";
-      target?.removeAttribute("data-drop");
-      button.removeEventListener("pointermove", drag);
-      button.removeEventListener("pointerup", drop);
-      button.removeEventListener("lostpointercapture", cleanup);
-      if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
-      cancelDrag.current = null;
-    }
-
-    function drop(e: globalThis.PointerEvent) {
-      if (e.pointerId !== id) return;
-      x = e.clientX;
-      y = e.clientY;
-      highlight();
-      cleanup();
-      if (ghost && target) move(item.key, Number(target.dataset.position));
-    }
-    cancelDrag.current = cleanup;
-    button.addEventListener("pointermove", drag);
-    button.addEventListener("pointerup", drop);
-    button.addEventListener("lostpointercapture", cleanup);
-  }
+      cancelDrag.current = cleanup;
+      button.addEventListener("pointermove", drag);
+      button.addEventListener("pointerup", drop);
+      button.addEventListener("lostpointercapture", cleanup);
+    },
+    [items.length, move],
+  );
 
   async function save() {
     if (saving) return;
@@ -175,9 +175,10 @@ export default function ArrangeMedia({
   return (
     <dialog
       ref={dialog}
+      data-vault-modal=""
       aria-labelledby="arrange-title"
       dir="ltr"
-      className="fixed inset-0 m-auto w-[min(94vw,1100px)] max-h-[92dvh] rounded-2xl border border-white/15 bg-[#111] text-white backdrop:bg-black/80 open:flex open:flex-col"
+      className="fixed inset-0 m-auto w-[97vw] max-w-none h-[96dvh] max-h-none rounded-2xl border border-white/15 bg-[#111] text-white backdrop:bg-black/80 open:flex open:flex-col"
       onCancel={(event) => {
         event.preventDefault();
         if (cancelDrag.current) cancelDrag.current();
@@ -188,7 +189,7 @@ export default function ArrangeMedia({
         if (!(event.target as Element).closest("[data-actions]")) setMenu(null);
       }}
     >
-      <header className="flex items-start gap-4 border-b border-white/10 p-4 sm:p-6">
+      <header className="flex items-start gap-4 border-b border-white/10 px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 id="arrange-title" className="text-lg font-semibold">
             Arrange {initial.field === "childOrder" ? "project cards" : "media"} · {page.name} (
@@ -211,7 +212,7 @@ export default function ArrangeMedia({
       <div
         ref={grid}
         inert={saving || submitted.current}
-        className="min-h-0 overflow-y-auto overscroll-contain grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 p-3 sm:p-5"
+        className="vault-arrange-grid flex-1 min-h-0 overflow-y-auto overscroll-contain grid gap-2 p-2 sm:p-3"
       >
         {items.length === 0 && (
           <p className="col-span-full py-10 text-center text-neutral-400">
@@ -219,99 +220,20 @@ export default function ArrangeMedia({
           </p>
         )}
         {items.map((item, index) => (
-          <div
+          <ArrangeTile
             key={item.key}
-            data-position={index}
-            className="relative min-w-0 rounded-xl bg-[#1d1d1d] border border-white/10 p-1.5 data-drop:ring-2 data-drop:ring-[#2ce3c0]"
-          >
-            <button
-              type="button"
-              className="vault-media-tile relative block w-full aspect-[4/3] overflow-hidden rounded-lg bg-black touch-none select-none cursor-grab active:cursor-grabbing"
-              onPointerDown={(event) => startDrag(event, item)}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                setMenu(item.key);
-              }}
-              onClick={(event) => {
-                if (event.detail === 0) setMenu(item.key);
-              }}
-              aria-label={"Move " + item.title}
-            >
-              <Thumbnail item={item} />
-              <GripVertical
-                className="absolute left-1 top-1 rounded bg-black/60 text-white"
-                size={22}
-              />
-            </button>
-            <div className="flex items-center justify-between gap-1 mt-1" data-actions="">
-              <input
-                key={index}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={items.length}
-                defaultValue={index + 1}
-                aria-label={"Position of " + item.title}
-                onFocus={(event) => event.target.select()}
-                onClick={(event) => event.currentTarget.select()}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    event.currentTarget.value = String(index + 1);
-                    event.currentTarget.blur();
-                  } else if (event.key === "Enter") {
-                    event.preventDefault();
-                    event.currentTarget.blur();
-                  }
-                }}
-                onBlur={(event) => {
-                  const position = event.target.valueAsNumber;
-                  event.target.value = String(index + 1);
-                  if (!Number.isInteger(position) || position < 1 || position > items.length) {
-                    setNotice("Enter a position between 1 and " + items.length + ".");
-                    return;
-                  }
-                  move(item.key, position - 1);
-                }}
-                className="min-w-0 w-16 bg-black/50 text-center text-sm font-mono text-[#2ce3c0]"
-              />
-              <button
-                type="button"
-                aria-label={"Options for " + item.title}
-                aria-expanded={menu === item.key}
-                className="vault-icon-button shrink-0"
-                onClick={() => setMenu(menu === item.key ? null : item.key)}
-              >
-                <Ellipsis />
-              </button>
-              {menu === item.key && (
-                <div className="absolute inset-x-1 bottom-16 z-10 rounded-xl border border-white/15 bg-[#202020] p-1 shadow-xl">
-                  <button
-                    type="button"
-                    disabled={!index}
-                    className="w-full text-sm hover:bg-white/10 disabled:opacity-40"
-                    onClick={() => move(item.key, 0)}
-                  >
-                    Move to first
-                  </button>
-                  <button
-                    type="button"
-                    disabled={index === items.length - 1}
-                    className="w-full text-sm hover:bg-white/10 disabled:opacity-40"
-                    onClick={() => move(item.key, items.length - 1)}
-                  >
-                    Move to last
-                  </button>
-                </div>
-              )}
-            </div>
-            <p className="truncate px-1 py-1 text-xs text-neutral-300" title={item.title}>
-              {item.title}
-            </p>
-          </div>
+            item={item}
+            index={index}
+            count={items.length}
+            expanded={menu === item.key}
+            setMenu={setMenu}
+            setNotice={setNotice}
+            move={move}
+            startDrag={startDrag}
+          />
         ))}
       </div>
-      <footer className="flex flex-wrap items-center gap-2 p-4 border-t border-white/10">
+      <footer className="flex flex-wrap items-center gap-2 px-4 py-2 border-t border-white/10">
         <p role="status" className="flex-1 basis-40 text-sm text-neutral-300">
           {error ||
             notice ||
@@ -339,3 +261,112 @@ export default function ArrangeMedia({
     </dialog>
   );
 }
+
+const ArrangeTile = memo(function ArrangeTile({
+  item,
+  index,
+  count,
+  expanded,
+  setMenu,
+  setNotice,
+  move,
+  startDrag,
+}: {
+  item: Item;
+  index: number;
+  count: number;
+  expanded: boolean;
+  setMenu: (key: string | null) => void;
+  setNotice: (notice: string) => void;
+  move: (item: Item, from: number, to: number) => void;
+  startDrag: (event: PointerEvent<HTMLButtonElement>, item: Item) => void;
+}) {
+  return (
+    <div
+      data-position={index}
+      className="relative min-w-0 rounded-xl bg-[#1d1d1d] border border-white/10 p-1.5 data-drop:ring-2 data-drop:ring-[#2ce3c0]"
+    >
+      <button
+        type="button"
+        className="vault-media-tile relative block w-full aspect-[4/3] overflow-hidden rounded-lg bg-black touch-none select-none cursor-grab active:cursor-grabbing"
+        onPointerDown={(event) => startDrag(event, item)}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setMenu(item.key);
+        }}
+        onClick={(event) => {
+          if (event.detail === 0) setMenu(item.key);
+        }}
+        aria-label={"Move " + item.title}
+      >
+        <Thumbnail item={item} />
+        <GripVertical className="absolute left-1 top-1 rounded bg-black/60 text-white" size={22} />
+      </button>
+      <div className="flex items-center justify-between gap-1 mt-1" data-actions="">
+        <input
+          key={index}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={count}
+          defaultValue={index + 1}
+          aria-label={"Position of " + item.title}
+          onFocus={(event) => event.target.select()}
+          onClick={(event) => event.currentTarget.select()}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.currentTarget.value = String(index + 1);
+              event.currentTarget.blur();
+            } else if (event.key === "Enter") {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
+          onBlur={(event) => {
+            const position = event.target.valueAsNumber;
+            event.target.value = String(index + 1);
+            if (!Number.isInteger(position) || position < 1 || position > count) {
+              setNotice("Enter a position between 1 and " + count + ".");
+              return;
+            }
+            move(item, index, position - 1);
+          }}
+          className="min-w-0 w-16 bg-black/50 text-center text-sm font-mono text-[#2ce3c0]"
+        />
+        <button
+          type="button"
+          aria-label={"Options for " + item.title}
+          aria-expanded={expanded}
+          className="vault-icon-button shrink-0"
+          onClick={() => setMenu(expanded ? null : item.key)}
+        >
+          <Ellipsis />
+        </button>
+        {expanded && (
+          <div className="absolute inset-x-1 bottom-16 z-10 rounded-xl border border-white/15 bg-[#202020] p-1 shadow-xl">
+            <button
+              type="button"
+              disabled={!index}
+              className="w-full text-sm hover:bg-white/10 disabled:opacity-40"
+              onClick={() => move(item, index, 0)}
+            >
+              Move to first
+            </button>
+            <button
+              type="button"
+              disabled={index === count - 1}
+              className="w-full text-sm hover:bg-white/10 disabled:opacity-40"
+              onClick={() => move(item, index, count - 1)}
+            >
+              Move to last
+            </button>
+          </div>
+        )}
+      </div>
+      <p className="truncate px-1 py-1 text-xs text-neutral-300" title={item.title}>
+        {item.title}
+      </p>
+    </div>
+  );
+});

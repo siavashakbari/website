@@ -6,6 +6,8 @@ import { useLocale } from "@/lib/use-locale";
 type CoverTileProps = {
   label: string;
   image?: string;
+  srcSet?: string;
+  deferImage?: boolean;
   ariaLabel?: string;
   href?: string;
   to?: string;
@@ -22,6 +24,8 @@ export function CoverTile({
   href,
   label,
   image,
+  srcSet,
+  deferImage,
   ariaLabel,
   index,
   strongLabel = false,
@@ -87,11 +91,13 @@ export function CoverTile({
         ) : (
           <img
             src={resolvedImage}
+            srcSet={srcSet}
+            sizes={srcSet ? "(min-width: 768px) calc(25vw - 15px), calc(50vw - 18px)" : undefined}
             alt={label}
             width={480}
             height={640}
-            loading={index !== undefined && index < 8 ? "eager" : "lazy"}
-            fetchPriority={index !== undefined && index < 4 ? "high" : undefined}
+            loading={!deferImage && index !== undefined && index < 8 ? "eager" : "lazy"}
+            fetchPriority={!deferImage && index !== undefined && index < 4 ? "high" : undefined}
             decoding="async"
             draggable={false}
             onError={() => setImgFailed(true)}
