@@ -89,6 +89,21 @@ function page(brand?: Brand, error = false) {
   );
 }
 export async function serveDelivery(request: Request) {
+  try {
+    return await handleDelivery(request);
+  } catch (error) {
+    console.error(
+      "Assets Delivery request failed",
+      error instanceof Error ? error.message : "unknown",
+    );
+    return new Response("Assets Delivery is temporarily unavailable. Please try again later.", {
+      status: 503,
+      headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" },
+    });
+  }
+}
+
+async function handleDelivery(request: Request) {
   const url = new URL(request.url);
   const token =
     request.headers.get("cookie")?.match(/(?:^|; *)delivery_session=([a-f0-9]{64})/)?.[1] || "";

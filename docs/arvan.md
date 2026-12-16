@@ -13,6 +13,19 @@ Push the reviewed site code to `main` in siavashakbari/website. The server check
 
 ## Other operations
 
+### Assets Delivery
+
+The client portal stores private files and brand accounts in delivery.sqlite.
+Before first use, check the service logs and existing ASSETS_DELIVERY_DIR setting.
+If there is already a database, back it up and retain its path or migrate it while the service is stopped.
+For a fresh installation, install deploy/arvan/assets-delivery.conf as
+/etc/systemd/system/studio.service.d/assets-delivery.conf, run
+`systemctl daemon-reload` and `systemctl restart studio`. The service manager
+creates a persistent directory owned by the service account outside the release.
+Verify that an empty form from the canonical HTTPS origin returns 401 on
+/Assets-Delivery and that the Vault brand list opens. Include a consistent
+SQLite backup of this directory in private off-host backups.
+
 The GitHub deployment only updates the website. Apply schema migrations separately. Deploy the Telegram Edge Function separately with JWT verification enabled. The app uses Supabase Auth for administrator identity and an authenticated Supabase relay for outbound Telegram calls. The Telegram webhook must target the production origin. Update the webhook IP if the origin moves.
 
 The local studio-backup timer rotates seven database dumps. Keep separate off-host copies of PostgreSQL and S3 before removing any recovery data.
