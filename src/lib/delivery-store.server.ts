@@ -1,24 +1,68 @@
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdir, readFile, writeFile, rename, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { homedir } from "node:os";
 import { randomUUID, randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import type { Brand, Card } from "./delivery";
 const derive = promisify(scrypt);
-let connection: DatabaseSync | undefined;
-function db() {
-  if (connection) return connection;
-  const folder = resolve(
-    process.env.ASSETS_DELIVERY_DIR || join(homedir(), ".siavash-assets-delivery"),
+type Entry = { info: Brand; secret: string; files: Record<string, { name: string; mime: string }> };
+const prefix = "assets-delivery/v1/";
+const indexKey = "catalog.json";
+let records: Entry[] = [];
+let ready: Promise<void> | undefined;
+const sessions = new Map<string, { id: string; expires: number }>();
+// Tests and local development never share the production bucket.
+function folder() {
+  return (
+    process.env.ASSETS_DELIVERY_DIR ||
+    (process.env.NODE_ENV === "production" ? "" : join(homedir(), ".siavash-assets-delivery"))
   );
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
-  const sql = new DatabaseSync(join(folder, "delivery.sqlite"));
-  sql.exec(
-    "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS brands(id TEXT PRIMARY KEY,username TEXT UNIQUE NOT NULL,secret TEXT NOT NULL,info TEXT NOT NULL); CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,brand TEXT REFERENCES brands(id) ON DELETE CASCADE,name TEXT,mime TEXT,bytes BLOB); CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,brand TEXT REFERENCES brands(id) ON DELETE CASCADE,expires INTEGER); CREATE INDEX IF NOT EXISTS owner ON files(brand)",
-  );
-  connection = sql;
-  return sql;
+}
+async function read(key: string) {
+  const dir = folder();
+  if (dir) {
+    try {
+      return new Response(await readFile(join(dir, key)));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+  }
+  const { readObject } = await import("./storage.server");
+  const data = await readObject(prefix + key);
+  return data ? new Response(data.body) : null;
+}
+async function write(key: string, bytes: Buffer) {
+  const dir = folder();
+  if (dir) {
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    const tmp = join(dir, randomUUID());
+    await writeFile(tmp, bytes, { mode: 0o600 });
+    await rename(tmp, join(dir, key));
+    return;
+  }
+  const { writeObject } = await import("./storage.server");
+  await writeObject(prefix + key, bytes, "application/octet-stream");
+}
+async function remove(key: string) {
+  if (!/^[a-f0-9-]{36}$/.test(key)) return;
+  const dir = folder();
+  if (dir) return rm(join(dir, key), { force: true });
+  const { deleteObjects } = await import("./storage.server");
+  await deleteObjects(prefix + key);
+}
+export function loadDelivery() {
+  return (ready ??= (async () => {
+    const object = await read(indexKey);
+    if (object) {
+      const data = await object.json();
+      if (!Array.isArray(data)) throw new Error("Invalid delivery catalog");
+      records = data;
+    }
+  })().catch((error) => {
+    ready = undefined;
+    throw error;
+  }));
 }
 export class Invalid extends Error {}
 function check(value: unknown, message: string): asserts value {
@@ -33,24 +77,18 @@ function field(f: FormData, key: string, max = 100) {
   return v.trim();
 }
 export function brands(): Brand[] {
-  return db()
-    .prepare("SELECT info FROM brands ORDER BY username")
-    .all()
-    .map((row) => JSON.parse(String(row.info)));
+  return records.map((r) => r.info);
 }
-function get(id: string): Brand | undefined {
-  const row = db().prepare("SELECT info FROM brands WHERE id=?").get(id);
-  return row && JSON.parse(String(row.info));
+function get(id: string) {
+  return records.find((r) => r.info.id === id)?.info;
 }
 const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 export function current(token: string) {
-  const row = db()
-    .prepare("SELECT brand FROM sessions WHERE token=? AND expires>?")
-    .get(digest(token), Date.now());
-  return row && get(String(row.brand));
+  const s = sessions.get(digest(token));
+  return s && s.expires > Date.now() ? get(s.id) : undefined;
 }
 export function logout(token: string) {
-  db().prepare("DELETE FROM sessions WHERE token=?").run(digest(token));
+  sessions.delete(digest(token));
 }
 const attempts = new Map<string, number[]>();
 let active = 0;
@@ -62,20 +100,17 @@ export async function login(username: string, password: string) {
   if (active >= 4 || recent.length >= 8 || password.length > 256 || user.length > 80) return;
   if (attempts.size >= 4000) attempts.delete(attempts.keys().next().value!);
   attempts.set(key, [...recent, now]);
-  const row = db().prepare("SELECT id,secret FROM brands WHERE username=?").get(user);
+  await loadDelivery();
+  const row = records.find((r) => r.info.username === user);
   const [salt, hash] = String(row?.secret || "dummy:").split(":");
   active++;
   try {
     const candidate = (await derive(password, salt, 64)) as Buffer;
     if (!row || !timingSafeEqual(candidate, Buffer.from(hash, "hex"))) return;
     const token = randomBytes(32).toString("hex");
-    db().prepare("DELETE FROM sessions WHERE expires<=?").run(now);
-    const result = db()
-      .prepare(
-        "INSERT INTO sessions SELECT ?,id,? FROM brands WHERE id=? AND secret=? AND username=?",
-      )
-      .run(digest(token), now + 86400000, row.id, row.secret, user);
-    if (result.changes) {
+    for (const [k, s] of sessions) if (s.expires <= now) sessions.delete(k);
+    if (records.includes(row)) {
+      sessions.set(digest(token), { id: row.info.id, expires: now + 86400000 });
       attempts.delete(key);
       return token;
     }
@@ -90,11 +125,12 @@ function previewType(bytes: Buffer) {
     return "image/webp";
   throw new Invalid("Use a PNG, JPG or WebP preview.");
 }
-export function file(brand: string, id: string) {
-  const row = db()
-    .prepare("SELECT name,mime,bytes FROM files WHERE brand=? AND id=?")
-    .get(brand, id);
-  if (!row) return;
+export async function file(brand: string, id: string) {
+  const files = records.find((r) => r.info.id === brand)?.files;
+  if (!files || !Object.hasOwn(files, id) || !/^[a-f0-9-]{36}$/.test(id)) return;
+  const row = files[id];
+  const data = await read(id);
+  if (!data) return;
   const headers = new Headers({
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
@@ -107,12 +143,22 @@ export function file(brand: string, id: string) {
       "Content-Disposition",
       "attachment; filename*=UTF-8''" + encodeURIComponent(String(row.name)).replace(/'/g, "%27"),
     );
-  return new Response(Buffer.from(row.bytes as Uint8Array), { headers });
+  return new Response(data.body, { headers });
 }
-export async function save(form: FormData) {
+let queue = Promise.resolve();
+export function save(form: FormData) {
+  const job = queue.then(() => commit(form));
+  queue = job.then(
+    () => {},
+    () => {},
+  );
+  return job;
+}
+async function commit(form: FormData) {
+  await loadDelivery();
   const action = field(form, "action");
   const id = String(form.get("brand") || "");
-  const old = get(id);
+  const old = structuredClone(get(id));
   check(!id || old, "Brand no longer exists.");
   check(
     !old || old.version === Number(form.get("version")),
@@ -194,44 +240,30 @@ export async function save(form: FormData) {
       else brand.cards.push(next);
     } else check(action === "delete-brand", "Invalid action.");
   }
-  const sql = db();
-  sql.exec("BEGIN IMMEDIATE");
-  try {
-    check(get(brand.id)?.version === old?.version, "This brand changed. Reload before editing.");
-    if (action === "delete-brand") sql.prepare("DELETE FROM brands WHERE id=?").run(brand.id);
-    else {
-      check(
-        !sql
-          .prepare("SELECT id FROM brands WHERE username=? AND id<>?")
-          .get(brand.username, brand.id),
-        "Username already taken.",
-      );
-      brand.version++;
-      if (old) {
-        sql
-          .prepare("UPDATE brands SET username=?,secret=coalesce(?,secret),info=? WHERE id=?")
-          .run(brand.username, secret || null, JSON.stringify(brand), brand.id);
-        if (secret || previousUser !== brand.username)
-          sql.prepare("DELETE FROM sessions WHERE brand=?").run(brand.id);
-      } else
-        sql
-          .prepare("INSERT INTO brands VALUES(?,?,?,?)")
-          .run(brand.id, brand.username, secret, JSON.stringify(brand));
-      for (const u of uploads)
-        sql
-          .prepare("INSERT INTO files VALUES(?,?,?,?,?)")
-          .run(u.id, brand.id, u.name, u.mime, u.data);
-      const after = references(brand);
-      for (const key of before)
-        if (!after.has(key))
-          sql.prepare("DELETE FROM files WHERE brand=? AND id=?").run(brand.id, key);
-    }
-    sql.exec("COMMIT");
-    return brand.id;
-  } catch (error) {
-    sql.exec("ROLLBACK");
-    throw error;
+  const record = records.find((r) => r.info.id === brand.id);
+  check(record?.info.version === old?.version, "This brand changed. Reload before editing.");
+  const next = records.filter((r) => r !== record);
+  const after = action === "delete-brand" ? new Set<string>() : references(brand);
+  if (action !== "delete-brand") {
+    check(!next.some((r) => r.info.username === brand.username), "Username already taken.");
+    brand.version++;
+    const files = { ...record?.files };
+    for (const key of before) if (!after.has(key)) delete files[key];
+    for (const u of uploads) files[u.id] = { name: u.name, mime: u.mime };
+    next.push({ info: brand, secret: secret || record!.secret, files });
+    next.sort((a, b) => a.info.username.localeCompare(b.info.username));
   }
+  // Publish the new catalog only after all referenced files exist.
+  for (const u of uploads) await write(u.id, u.data);
+  await write(indexKey, Buffer.from(JSON.stringify(next)));
+  records = next;
+  if (secret || previousUser !== brand.username || action === "delete-brand") {
+    for (const [key, s] of sessions) if (s.id === brand.id) sessions.delete(key);
+  }
+  for (const key of before)
+    if (!after.has(key))
+      await remove(key).catch(() => console.warn("Delivery cleanup pending", key));
+  return brand.id;
 }
 function references(brand: Brand) {
   return new Set(

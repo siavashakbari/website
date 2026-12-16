@@ -48,10 +48,13 @@ test("brand credentials, session isolation and custom downloads", async () => {
   };
   await send(card);
   await assert.rejects(send(card), /changed/);
+  const restored = await import("../src/lib/delivery-store.server.ts?restart");
+  const restoredToken = await restored.login("one", initial.password);
+  assert.equal(restored.current(restoredToken).cards.length, 1);
   const saved = current(token).cards[0];
   const id = saved.formats[0].id;
-  assert.equal(file(second, id), undefined);
-  const download = file(first, id);
+  assert.equal(await file(second, id), undefined);
+  const download = await file(first, id);
   assert.match(download.headers.get("content-disposition"), /attachment.*mark.ai/);
   assert.equal(await download.text(), "exact bytes");
   await send({
@@ -71,7 +74,7 @@ test("brand credentials, session isolation and custom downloads", async () => {
   const next = await login("one", "new passphrase");
   assert.ok(current(next));
   await send({ action: "delete-card", card: saved.id, brand: first, version: 4 });
-  assert.equal(file(first, id), undefined);
+  assert.equal(await file(first, id), undefined);
   await send({ action: "delete-brand", brand: first, version: 5 });
   assert.equal(current(next), undefined);
   assert.equal(brands().length, 1);

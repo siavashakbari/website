@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireVaultAdmin } from "@/lib/vault-auth.server";
-import { brands, Invalid, save, file } from "@/lib/delivery-store.server";
+import { loadDelivery, brands, Invalid, save, file } from "@/lib/delivery-store.server";
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "private, no-store" } });
 async function manage(request: Request) {
@@ -10,10 +10,12 @@ async function manage(request: Request) {
     return json({ error: "Vault sign-in required." }, 401);
   }
   try {
+    await loadDelivery();
     const params = new URL(request.url).searchParams;
     if (params.has("file"))
       return (
-        file(params.get("brand") || "", params.get("file")!) || json({ error: "Unavailable." }, 404)
+        (await file(params.get("brand") || "", params.get("file")!)) ||
+        json({ error: "Unavailable." }, 404)
       );
     let id = "";
     if (request.method === "POST") {

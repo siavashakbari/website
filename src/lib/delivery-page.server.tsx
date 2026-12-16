@@ -150,7 +150,8 @@ async function handleDelivery(request: Request) {
   const id = url.searchParams.get("file");
   if (id)
     return (
-      (brand && file(brand.id, id)) || new Response("File unavailable", { status: 404, headers })
+      (brand && (await file(brand.id, id))) ||
+      new Response("File unavailable", { status: 404, headers })
     );
   return new Response(page(brand), { headers });
 }
