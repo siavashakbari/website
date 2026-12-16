@@ -1,5 +1,12 @@
 export type Format = { id: string; label: string; name: string };
-export type Card = { id: string; title: string; preview: string; formats: Format[] };
+export type Card = {
+  mode?: "files" | "color" | "invoice";
+  hex?: string;
+  id: string;
+  title: string;
+  preview: string;
+  formats: Format[];
+};
 export type Brand = {
   id: string;
   name: string;
@@ -10,3 +17,15 @@ export type Brand = {
 };
 export const portal = "/Assets-Delivery";
 export const adminEndpoint = "/api/assets-delivery";
+
+export function colorCodes(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const max = Math.max(r, g, b);
+  const percentages = [r, g, b].map((value) => (max ? Math.round((1 - value / max) * 100) : 0));
+  percentages.push(Math.round((1 - max / 255) * 100));
+  return {
+    HEX: hex,
+    RGB: "rgb(" + [r, g, b].join(", ") + ")",
+    CMYK: percentages.map((v) => v + "%").join(", "),
+  };
+}

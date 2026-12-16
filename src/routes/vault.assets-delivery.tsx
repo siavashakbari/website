@@ -2,7 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Download, ExternalLink, X, PenLine } from "lucide-react";
 import { requireVaultToken } from "@/lib/supabase-client";
-import { portal, adminEndpoint, type Brand, type Card, type Format } from "@/lib/delivery";
+import {
+  colorCodes,
+  portal,
+  adminEndpoint,
+  type Brand,
+  type Card,
+  type Format,
+} from "@/lib/delivery";
 export const Route = createFileRoute("/vault/assets-delivery")({ component: Delivery });
 async function request(path = "", body?: FormData) {
   const response = await fetch(adminEndpoint + path, {
@@ -92,6 +99,12 @@ function Delivery() {
     setBusy(true);
     setError("");
     try {
+      const invoice = data.get("invoice");
+      if (invoice instanceof File && invoice.size) {
+        if (invoice.size > 100 * 1024 * 1024) throw new Error("Choose a PDF smaller than 100 MB.");
+        const { invoicePreview } = await import("@/lib/invoice-preview");
+        data.set("preview", await invoicePreview(invoice), "invoice.png");
+      }
       const result = await (await request("", data)).json();
       setBrands(result.brands);
       select(action === "delete-brand" ? result.brands[0]?.id || "" : result.id);
@@ -226,6 +239,9 @@ function Delivery() {
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {brand.cards.map((c) => (
                     <article key={c.id} className={panel}>
+                      {c.hex && (
+                        <div className="h-40 rounded-xl" style={{ backgroundColor: c.hex }} />
+                      )}
                       {c.preview && (
                         <div className="h-40 bg-neutral-100 p-4 rounded-xl">
                           <Preview brand={brand.id} id={c.preview} />
@@ -242,6 +258,9 @@ function Delivery() {
                         </button>
                       </div>
                       <div className="flex flex-wrap gap-2">
+                        {c.hex && c.title !== c.hex && (
+                          <span className="text-sm text-neutral-300">{c.hex}</span>
+                        )}
                         {c.formats.map((f) => (
                           <button
                             key={f.id}
@@ -323,81 +342,165 @@ function BrandFields({ brand }: { brand?: Brand }) {
   );
 }
 function CardFields({ card }: { card?: Card }) {
+  const [mode, choose] = useState<NonNullable<Card["mode"]>>(card?.mode || "files");
+  const [hex, setHex] = useState(card?.hex || "");
+  const raw = hex.trim().replace(/^#/, "").toUpperCase();
+  const normalized =
+    "#" +
+    (raw.length === 3
+      ? raw
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : raw);
+  const valid = /^#[A-F0-9]{6}$/.test(normalized);
   const [rows, set] = useState(
     () => card?.formats || ["JPG", "PNG", "PDF"].map((label) => ({ id: label, name: "", label })),
   );
   return (
     <>
       <input type="hidden" name="card" value={card?.id || ""} />
+      <input type="hidden" name="mode" value={mode} />
+      {!card && (
+        <div
+          role="group"
+          aria-label="Card type"
+          className="grid grid-cols-3 rounded-full bg-black/50 p-1"
+        >
+          {(["files", "color", "invoice"] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              onClick={() => choose(value)}
+              className="capitalize text-sm font-semibold text-neutral-400 aria-pressed:bg-[#2ce3c0] aria-pressed:text-black"
+            >
+              {value}
+            </button>
+          ))}
+        </div>
+      )}
       <label className="block">
-        Card title
+        Card title {mode === "color" && "(optional)"}
         <input
           className={input}
-          required
+          required={mode !== "color"}
           maxLength={100}
           name="title"
           defaultValue={card?.title}
-          placeholder="Logomark · Secondary color"
+          placeholder={
+            mode === "color"
+              ? "Primary color"
+              : mode === "invoice"
+                ? "Invoice 001"
+                : "Logomark - Secondary color"
+          }
         />
       </label>
-      <label className="block">
-        {card?.preview ? "Replace preview" : "Preview image (optional)"}
-        <input
-          className={upload}
-          type="file"
-          name="preview"
-          accept="image/png,image/jpeg,image/webp"
-        />
-      </label>
-      <div className="space-y-3">
-        <h3>Download buttons</h3>
-        <p className="text-sm text-neutral-400">
-          Name each button and choose its file. Empty uploads are skipped. Existing files are kept
-          unless replaced or removed.
-        </p>
-        <input type="hidden" name="count" value={rows.length} />
-        {rows.map((r, i) => (
-          <div
-            key={r.id}
-            className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-2"
-          >
-            <input type="hidden" name={"id" + i} value={r.name ? r.id : ""} />
+      {mode === "color" ? (
+        <>
+          <label className="block">
+            HEX code
             <input
-              aria-label={"Button name " + (i + 1)}
-              className={input + " max-w-32"}
-              name={"label" + i}
-              defaultValue={r.label}
-              maxLength={32}
-              placeholder="Format"
+              required
+              name="hex"
+              className={input}
+              value={hex}
+              onChange={(e) => setHex(e.target.value)}
+              placeholder="#2CE3C0"
+              maxLength={7}
+              pattern="#?([a-fA-F0-9]{3}|[a-fA-F0-9]{6})"
             />
-            <div className="min-w-0 flex-1 basis-44">
-              {r.name && <p className="text-xs truncate">{r.name}</p>}
-              <input
-                type="file"
-                aria-label={"Download file " + (i + 1)}
-                className={upload}
-                name={"file" + i}
-              />
-            </div>
+          </label>
+          {valid && (
+            <>
+              <div className="h-40 rounded-xl" style={{ backgroundColor: normalized }} />
+              <div className="flex flex-wrap gap-4 text-sm">
+                {Object.entries(colorCodes(normalized)).map(([label, value]) => (
+                  <span key={label}>
+                    {label} {value}
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      ) : mode === "invoice" ? (
+        <label className="block">
+          {card ? "Replace PDF (optional)" : "Invoice PDF"}
+          <input
+            className={upload}
+            type="file"
+            name="invoice"
+            accept="application/pdf,.pdf"
+            required={!card}
+          />
+          <span className="block text-sm text-neutral-400 mt-2">
+            {card?.formats[0]?.name} The first page becomes the preview.
+          </span>
+        </label>
+      ) : (
+        <>
+          <label className="block">
+            {card?.preview ? "Replace preview" : "Preview image (optional)"}
+            <input
+              className={upload}
+              type="file"
+              name="preview"
+              accept="image/png,image/jpeg,image/webp"
+            />
+          </label>
+          <div className="space-y-3">
+            <h3>Download buttons</h3>
+            <p className="text-sm text-neutral-400">
+              Name each button and choose its file. Empty uploads are skipped. Existing files are
+              kept unless replaced or removed.
+            </p>
+            <input type="hidden" name="count" value={rows.length} />
+            {rows.map((r, i) => (
+              <div
+                key={r.id}
+                className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-2"
+              >
+                <input type="hidden" name={"id" + i} value={r.name ? r.id : ""} />
+                <input
+                  aria-label={"Button name " + (i + 1)}
+                  className={input + " max-w-32"}
+                  name={"label" + i}
+                  defaultValue={r.label}
+                  maxLength={32}
+                  placeholder="Format"
+                />
+                <div className="min-w-0 flex-1 basis-44">
+                  {r.name && <p className="text-xs truncate">{r.name}</p>}
+                  <input
+                    type="file"
+                    aria-label={"Download file " + (i + 1)}
+                    className={upload}
+                    name={"file" + i}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="vault-icon-button"
+                  aria-label={"Remove format " + (i + 1)}
+                  onClick={() => set(rows.filter((row) => row !== r))}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            ))}
             <button
               type="button"
-              className="vault-icon-button"
-              aria-label={"Remove format " + (i + 1)}
-              onClick={() => set(rows.filter((row) => row !== r))}
+              className={secondary}
+              disabled={rows.length >= 100}
+              onClick={() => set([...rows, { id: crypto.randomUUID(), label: "", name: "" }])}
             >
-              <X size={15} />
+              + Add format
             </button>
           </div>
-        ))}
-        <button
-          type="button"
-          className={secondary}
-          disabled={rows.length >= 100}
-          onClick={() => set([...rows, { id: crypto.randomUUID(), label: "", name: "" }])}
-        >
-          + Add format
-        </button>
-      </div>
+        </>
+      )}
     </>
   );
 }

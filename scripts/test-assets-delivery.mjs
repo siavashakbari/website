@@ -1,4 +1,6 @@
 import test from "node:test";
+import { colorCodes } from "../src/lib/delivery.ts";
+import { jsPDF } from "jspdf";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,6 +22,44 @@ function send(values) {
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return save(data);
 }
+test("color values handle black, white and a mixed color", () => {
+  assert.equal(colorCodes("#000000").CMYK, "0%, 0%, 0%, 100%");
+  assert.equal(colorCodes("#FFFFFF").CMYK, "0%, 0%, 0%, 0%");
+  assert.deepEqual(colorCodes("#FF8000"), {
+    HEX: "#FF8000",
+    RGB: "rgb(255, 128, 0)",
+    CMYK: "0%, 50%, 100%, 0%",
+  });
+});
+test("color and PDF cards validate input and preserve the original invoice", async () => {
+  const brand = await send({
+    action: "brand",
+    name: "Test",
+    username: "test-cards",
+    password: "test passphrase",
+    logo,
+  });
+  const account = () => brands().find((item) => item.id === brand);
+  const add = (data) => send({ action: "card", brand, version: account().version, ...data });
+  await assert.rejects(add({ mode: "color", hex: "12345" }), /HEX/);
+  await add({ mode: "color", hex: "abc" });
+  assert.equal(account().cards[0].hex, "#AABBCC");
+  const fields = { mode: "invoice", title: "Invoice", preview: logo };
+  await assert.rejects(add({ ...fields, invoice: new File(["invalid"], "file.pdf") }), /valid PDF/);
+  const doc = new jsPDF();
+  doc.addPage();
+  const original = doc.output("arraybuffer");
+  await add({ ...fields, invoice: new File([original], "bill.pdf") });
+  const invoice = account().cards[1];
+  assert.equal(invoice.formats.length, 1);
+  assert.equal(invoice.formats[0].label, "Download Invoice");
+  const response = await file(brand, invoice.formats[0].id);
+  assert.equal(response.headers.get("Content-Type"), "application/pdf");
+  assert.deepEqual(await response.arrayBuffer(), original);
+  await add({ mode: "invoice", card: invoice.id, title: "Renamed" });
+  assert.equal(account().cards[1].preview, invoice.preview);
+  await send({ action: "delete-brand", brand, version: account().version });
+});
 test("brand credentials, session isolation and custom downloads", async () => {
   const initial = {
     action: "brand",

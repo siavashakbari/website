@@ -138,7 +138,7 @@ export async function file(brand: string, id: string) {
     "Cross-Origin-Resource-Policy": "same-origin",
     "Content-Type": String(row.mime),
   });
-  if (row.mime === "application/octet-stream")
+  if (row.mime === "application/octet-stream" || row.mime === "application/pdf")
     headers.set(
       "Content-Disposition",
       "attachment; filename*=UTF-8''" + encodeURIComponent(String(row.name)).replace(/'/g, "%27"),
@@ -213,29 +213,74 @@ async function commit(form: FormData) {
     check(!cardId || card, "Card no longer exists.");
     if (action === "delete-card" && card) brand.cards = brand.cards.filter((c) => c !== card);
     else if (action === "card") {
+      const mode = form.get("mode") || "files";
+      check(mode === "color" || mode === "invoice" || mode === "files", "Choose a card type.");
+      check(!card || (card.mode || "files") === mode, "Card type cannot change after saving.");
       const next: Card = {
+        mode,
         id: card?.id || randomUUID(),
-        title: field(form, "title"),
-        preview: await attach("preview", card?.preview || "", true),
+        title:
+          mode === "color" && !String(form.get("title") || "").trim()
+            ? "Color"
+            : field(form, "title"),
+        preview: "",
         formats: [],
       };
-      const labels = new Set<string>();
-      const count = Number(form.get("count"));
-      check(Number.isInteger(count) && count > 0 && count <= 100, "Add a format.");
-      for (let i = 0; i < count; i++) {
-        const prior = card?.formats.find((f) => f.id === form.get("id" + i));
-        const asset = await attach("file" + i, prior?.id || "");
-        if (!asset) continue;
-        const label = field(form, "label" + i, 32);
-        check(!labels.has(label.toLowerCase()), "Use distinct button names.");
-        labels.add(label.toLowerCase());
-        next.formats.push({
-          id: asset,
-          label,
-          name: uploads.find((u) => u.id === asset)?.name || prior!.name,
-        });
+      if (mode === "color") {
+        let hex = field(form, "hex", 7).replace(/^#/, "").toUpperCase();
+        check(/^(?:[A-F0-9]{3}|[A-F0-9]{6})$/.test(hex), "Enter a valid HEX color.");
+        if (hex.length === 3)
+          hex = hex
+            .split("")
+            .map((c) => c + c)
+            .join("");
+        next.hex = "#" + hex;
+        if (!String(form.get("title") || "").trim()) next.title = next.hex;
+      } else if (mode === "invoice") {
+        const pdf = form.get("invoice");
+        if (pdf instanceof File && pdf.size) {
+          check(
+            /\.pdf$/i.test(pdf.name) &&
+              (await pdf.slice(0, 5).text()) === "%PDF-" &&
+              (await pdf.slice(-2048).text()).includes("%%EOF"),
+            "Choose a valid PDF invoice.",
+          );
+          next.preview = await attach("preview", "", true);
+          check(next.preview, "A first-page preview is required.");
+          const asset = await attach("invoice", "");
+          uploads[uploads.length - 1].mime = "application/pdf";
+          next.formats = [
+            {
+              id: asset,
+              name: uploads.find((u) => u.id === asset)!.name,
+              label: "Download Invoice",
+            },
+          ];
+        } else {
+          check(card, "Choose a PDF invoice.");
+          next.preview = card.preview;
+          next.formats = card.formats;
+        }
+      } else {
+        next.preview = await attach("preview", card?.preview || "", true);
+        const labels = new Set<string>();
+        const count = Number(form.get("count"));
+        check(Number.isInteger(count) && count > 0 && count <= 100, "Add a format.");
+        for (let i = 0; i < count; i++) {
+          const prior = card?.formats.find((f) => f.id === form.get("id" + i));
+          const asset = await attach("file" + i, prior?.id || "");
+          if (!asset) continue;
+          const label = field(form, "label" + i, 32);
+          check(!labels.has(label.toLowerCase()), "Use distinct button names.");
+          labels.add(label.toLowerCase());
+          next.formats.push({
+            id: asset,
+            label,
+            name: uploads.find((u) => u.id === asset)?.name || prior!.name,
+          });
+        }
+        check(next.formats.length, "Upload at least one download file.");
       }
-      check(next.formats.length, "Upload at least one download file.");
       if (card) Object.assign(card, next);
       else brand.cards.push(next);
     } else check(action === "delete-brand", "Invalid action.");

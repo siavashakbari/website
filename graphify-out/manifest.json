@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797347362.937975,
-    "seen": 1797362987.2022123,
-    "ast_hash": "371169efacabf749e224d1899e2b6b7b",
+    "mtime": 1797422731.8246627,
+    "seen": 1797423159.318796,
+    "ast_hash": "e7095015a061f23bf865d5d0a99a8da8",
     "semantic_hash": ""
   },
   "scripts/asset-rename-map.json": {
@@ -1395,27 +1395,27 @@
     "semantic_hash": ""
   },
   "scripts/test-assets-delivery.mjs": {
-    "mtime": 1797421251.4110408,
-    "seen": 1797421258.4541633,
-    "ast_hash": "9cf23a79e5523ce35b11000ffaf54e56",
+    "mtime": 1797422969.203212,
+    "seen": 1797423159.3188171,
+    "ast_hash": "5e15f7bceca3f85d233b0ddedece9222",
     "semantic_hash": ""
   },
   "src/lib/delivery-page.server.tsx": {
-    "mtime": 1797421225.8521855,
-    "seen": 1797421258.4542413,
-    "ast_hash": "6fb5c5df5c86c653d49dfcc1c9681d84",
+    "mtime": 1797423068.176338,
+    "seen": 1797423159.3189023,
+    "ast_hash": "fe2ee4d1e4879b07ace02d61d6fe09ae",
     "semantic_hash": ""
   },
   "src/lib/delivery-store.server.ts": {
-    "mtime": 1797421225.8945804,
-    "seen": 1797421258.4542422,
-    "ast_hash": "77515dd67d4f7e1fa603b2960387b860",
+    "mtime": 1797422898.761904,
+    "seen": 1797423159.3189032,
+    "ast_hash": "d95d0c51ceedf8c663d225cae14c63f5",
     "semantic_hash": ""
   },
   "src/lib/delivery.ts": {
-    "mtime": 1797420255.4726498,
-    "seen": 1797420400.9592016,
-    "ast_hash": "66e811f8755f719b5146d4c592c33a42",
+    "mtime": 1797422808.361266,
+    "seen": 1797423159.3189044,
+    "ast_hash": "5451a74ed3ae294560c44fc19f626dfc",
     "semantic_hash": ""
   },
   "src/routes/Assets-Delivery.ts": {
@@ -1431,15 +1431,21 @@
     "semantic_hash": ""
   },
   "src/routes/vault.assets-delivery.tsx": {
-    "mtime": 1797420255.5087235,
-    "seen": 1797420400.9594827,
-    "ast_hash": "1f735323d61b242dc73dcf60dcd6383f",
+    "mtime": 1797422898.8063118,
+    "seen": 1797423159.3189929,
+    "ast_hash": "8447e899e891d5187d743a495f43bcc3",
+    "semantic_hash": ""
+  },
+  "src/lib/invoice-preview.ts": {
+    "mtime": 1797422840.716748,
+    "seen": 1797423159.3189123,
+    "ast_hash": "7059496a064c4836dc6e3cc7e2111b3d",
     "semantic_hash": ""
   },
   "package-lock.json": {
-    "mtime": 1797347362.937975,
-    "seen": 1797362987.2025187,
-    "ast_hash": "1863928b5297d77dbb9bdc0403405bae",
+    "mtime": 1797422731.8912058,
+    "seen": 1797423159.3190498,
+    "ast_hash": "9e434a7ebeb61f7fb886b9e59a196e6a",
     "semantic_hash": ""
   }
 }
