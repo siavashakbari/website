@@ -35,7 +35,7 @@ import { PairedBoxesEditor, type KeyValuePair } from "@/components/vault/PairedB
 import { processMediaUpload, type SizedMediaResult } from "@/lib/media-sizing";
 import { publishInlineMedia, uploadToCloudStorage } from "@/lib/cloud-storage";
 import { queueMediaCleanup, retryPendingMediaCleanup, runMediaCleanup } from "@/lib/media-cleanup";
-import { extFromMediaSrc, managedMediaFromUrl } from "@/lib/managed-media";
+import { managedMediaFromUrl } from "@/lib/managed-media";
 import { retryContentSave, waitForPublishedContentSave } from "@/lib/published-store";
 import { resolveVideoPoster, useResolvedMediaSrc } from "@/lib/local-media-db";
 import { findDuplicateImageInProject } from "@/lib/media-duplicate";
@@ -223,54 +223,47 @@ function VaultMediaView() {
     saveVaultMedia(updated);
   };
 
-  // Upload handler for Add Media
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  // Preparation never publishes media. Only Save Media can start an upload.
+  const prepareMedia = async (file?: File) => {
+    if (uploadingFile || savingMedia) return;
+    const externalUrl = newExternalUrl.trim();
+    setNewSizedMedia(null);
     setUploadingFile(true);
-    setUploadProgress({ percent: 2, message: "Analyzing media file..." });
+    setUploadProgress({
+      percent: 2,
+      message: file ? "Analyzing media file..." : "Fetching media...",
+    });
     try {
+      if (!file) {
+        if (!/^https?:\/\//i.test(externalUrl))
+          throw new Error("Enter an HTTP or HTTPS media URL.");
+        const response = await fetch(externalUrl, {
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+        }).catch(() => null);
+        if (!response?.ok) {
+          throw new Error(
+            "The original host did not allow importing this file. Upload the file directly to Vault.",
+          );
+        }
+        const blob = await response.blob();
+        if (!/^(image|video)\//.test(blob.type))
+          throw new Error("The URL must point directly to an image or video.");
+        const originalName = new URL(externalUrl).pathname.split("/").pop() || "upload";
+        file = new File([blob], originalName, { type: blob.type });
+      } else {
+        setNewExternalUrl("");
+      }
       const sized = await processMediaUpload(file, {
         vaultVideoPair: true,
         onProgress: (percent, message) => setUploadProgress({ percent, message }),
       });
 
-      // Keep both encodes local until Save so replacing a selection cannot orphan files.
-      if (sized.hqBlob) {
+      if (sized.fullUrl.startsWith("blob:")) {
         URL.revokeObjectURL(sized.fullUrl);
         sized.fullUrl = "";
-      } else if (sized.blob) {
-        const cloudName = sized.rawExt ? `media${sized.rawExt.toLowerCase()}` : "media.mp4";
-        setUploadProgress({ percent: 90, message: "Uploading video to cloud storage..." });
-        const uploaded = await uploadToCloudStorage(sized.blob, cloudName, {
-          contentType: sized.blob.type,
-          onProgress: (pct: number) =>
-            setUploadProgress({
-              percent: Math.min(99, 90 + Math.round(pct * 0.09)),
-              message: `Uploading to cloud storage... ${pct}%`,
-            }),
-        });
-        if (sized.fullUrl.startsWith("blob:")) {
-          try {
-            URL.revokeObjectURL(sized.fullUrl);
-          } catch {
-            /* ignore */
-          }
-        }
-        sized.fullUrl = uploaded.url;
-        sized.blob = undefined;
-      }
-
-      if (newSizedMedia?.fullUrl?.startsWith("blob:")) {
-        try {
-          URL.revokeObjectURL(newSizedMedia.fullUrl);
-        } catch {
-          /* ignore */
-        }
       }
       setNewSizedMedia(sized);
-      setNewExternalUrl("");
     } catch (err) {
       alert(
         `Error processing media upload: ${(err instanceof Error && err.message) || "Unsupported file"}`,
@@ -278,29 +271,29 @@ function VaultMediaView() {
     } finally {
       setUploadingFile(false);
       setUploadProgress(null);
-      e.target.value = "";
     }
   };
 
-  // Save New Media
-  const handleCreateMedia = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (uploadingFile || savingMedia) return;
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void prepareMedia(file);
+  };
+
+  const handleCreateMedia = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (
+      !newSizedMedia ||
+      uploadingFile ||
+      savingMedia ||
+      !event.currentTarget.form?.reportValidity()
+    )
+      return;
     const externalUrl = newExternalUrl.trim();
     const usageUrl = mediaUsageUrl(newUsageUrl);
     if (newUsageUrl.trim() && !usageUrl) {
       alert("Enter a valid HTTP or HTTPS link for the brand’s use.");
       return;
     }
-    if (!newSizedMedia && !externalUrl) {
-      alert("Please upload a media file or enter a hosted HTTPS media URL.");
-      return;
-    }
-    if (!newSizedMedia && externalUrl && !/^https?:\/\//i.test(externalUrl)) {
-      alert("External media URL must start with https:// or http://");
-      return;
-    }
-
     const stagedVideoFiles: string[] = [];
     setSavingMedia(true);
     try {
@@ -315,7 +308,7 @@ function VaultMediaView() {
       const assignedRoute = buildAssignedRoute(field, category, project);
       const dynamicCode = buildDynamicMediaCode(uniqueCode, field, category, project);
 
-      if (newSizedMedia?.blob && !newSizedMedia.isVideo) {
+      if (newSizedMedia.blob && !newSizedMedia.isVideo) {
         const duplicate = await findDuplicateImageInProject(
           newSizedMedia.blob,
           assignedRoute,
@@ -351,81 +344,25 @@ function VaultMediaView() {
           return url;
         };
         const web = await upload(sized.blob, "media.webm");
-        hqVideoSrc = await upload(sized.hqBlob, "media-hq.mp4");
+        const hqExtension =
+          sized.hqBlob.type === "video/webm"
+            ? "webm"
+            : sized.hqBlob.type === "video/quicktime"
+              ? "mov"
+              : "mp4";
+        hqVideoSrc = await upload(sized.hqBlob, "media-hq." + hqExtension);
         return web;
       };
-      let imgSrc = "";
-      let thumbSrc = "";
-      let isVideo = false;
-      let videoDurationSeconds: number | undefined;
-      let ext = ".JPG";
-
-      if (newSizedMedia) {
-        isVideo = newSizedMedia.isVideo;
-        videoDurationSeconds = newSizedMedia.durationSec;
-        const rawExt = newSizedMedia.rawExt || (isVideo ? ".mp4" : ".jpg");
-        ext = rawExt.toUpperCase();
-        if (newSizedMedia.isVideo) {
-          imgSrc = await uploadPair(newSizedMedia);
-          thumbSrc = newSizedMedia.thumbUrl;
-        } else if (newSizedMedia.blob) {
-          const uploaded = await uploadToCloudStorage(
-            newSizedMedia.blob,
-            `media${rawExt.toLowerCase()}`,
-          );
-          if (newSizedMedia.fullUrl.startsWith("blob:")) {
-            try {
-              URL.revokeObjectURL(newSizedMedia.fullUrl);
-            } catch {
-              /* ignore */
-            }
-          }
-          imgSrc = uploaded.url;
-          thumbSrc = newSizedMedia.thumbUrl || "";
-        } else {
-          imgSrc = newSizedMedia.fullUrl;
-          thumbSrc = newSizedMedia.thumbUrl;
-        }
-      } else {
-        const response = await fetch(externalUrl, {
-          credentials: "omit",
-          referrerPolicy: "no-referrer",
-        }).catch(() => null);
-        if (!response?.ok) {
-          throw new Error(
-            "The original host did not allow importing this file. Upload the file directly to Vault.",
-          );
-        }
-        const blob = await response.blob();
-        if (!/^(image|video)\//.test(blob.type))
-          throw new Error("The URL must point directly to an image or video.");
-        const originalName = new URL(externalUrl).pathname.split("/").pop() || "upload";
-        const sized = await processMediaUpload(
-          new File([blob], originalName, { type: blob.type }),
-          {
-            vaultVideoPair: true,
-            onProgress: (percent, message) => setUploadProgress({ percent, message }),
-          },
-        );
-        try {
-          isVideo = sized.isVideo;
-          videoDurationSeconds = sized.durationSec;
-          ext = (sized.rawExt || extFromMediaSrc(externalUrl)).toUpperCase();
-          imgSrc = sized.isVideo
-            ? await uploadPair(sized)
-            : sized.blob
-              ? (await uploadToCloudStorage(sized.blob, `media${ext.toLowerCase()}`)).url
-              : sized.fullUrl;
-          thumbSrc = sized.thumbUrl;
-        } finally {
-          if (sized.fullUrl.startsWith("blob:")) URL.revokeObjectURL(sized.fullUrl);
-        }
-      }
-
-      imgSrc = await publishInlineMedia(imgSrc, `media${ext.toLowerCase()}`);
+      const { isVideo, durationSec: videoDurationSeconds } = newSizedMedia;
+      const ext = (newSizedMedia.rawExt || (isVideo ? ".webm" : ".jpg")).toUpperCase();
+      const imgSrc = isVideo
+        ? await uploadPair(newSizedMedia)
+        : await publishInlineMedia(newSizedMedia.fullUrl, `media${ext.toLowerCase()}`);
       const thumbnailName =
-        hqVideoSrc && thumbSrc.startsWith("data:image/webp") ? "thumbnail.webp" : "thumbnail.jpg";
-      thumbSrc = await publishInlineMedia(thumbSrc, thumbnailName);
+        hqVideoSrc && newSizedMedia.thumbUrl.startsWith("data:image/webp")
+          ? "thumbnail.webp"
+          : "thumbnail.jpg";
+      const thumbSrc = await publishInlineMedia(newSizedMedia.thumbUrl, thumbnailName);
       const dynamicTitle = newTitle.trim() || `${dynamicCode}${ext}`;
 
       if (hqVideoSrc) stagedVideoFiles.push(thumbSrc);
@@ -775,6 +712,7 @@ function VaultMediaView() {
               </div>
               <button
                 type="button"
+                disabled={savingMedia}
                 onClick={() => setShowAddModal(false)}
                 className="text-xs text-neutral-400 hover:text-white font-mono"
               >
@@ -782,7 +720,11 @@ function VaultMediaView() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateMedia} className="space-y-4">
+            <form
+              className="space-y-4"
+              inert={savingMedia}
+              onSubmit={(event) => event.preventDefault()}
+            >
               {/* Media File Upload Area */}
               <div>
                 <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
@@ -862,7 +804,7 @@ function VaultMediaView() {
                     <label className="flex flex-col items-center gap-2 cursor-pointer py-4">
                       <Upload className="w-8 h-8 text-neutral-500" />
                       <span className="text-xs text-neutral-300 font-medium">
-                        Click to select image or video (IndexedDB supports large videos)
+                        Click to select an image or video
                       </span>
                       <span className="text-[10px] text-neutral-500 font-mono">
                         JPEG, PNG, WebP or MP4/MOV/WebM · Automatic thumbnails and Arvan storage
@@ -889,12 +831,28 @@ function VaultMediaView() {
                   value={newExternalUrl}
                   onChange={(e) => {
                     setNewExternalUrl(e.target.value);
-                    if (e.target.value.trim()) setNewSizedMedia(null);
+                    setNewSizedMedia(null);
                   }}
                   placeholder="https://.../video.mp4 or https://.../image.jpg"
                   className="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
                 />
               </div>
+
+              {newExternalUrl.trim() && !newSizedMedia && (
+                <button
+                  type="button"
+                  disabled={uploadingFile || savingMedia}
+                  className="vault-primary-button"
+                  onClick={() => void prepareMedia()}
+                >
+                  Prepare URL
+                </button>
+              )}
+              {newSizedMedia && !uploadingFile && !savingMedia && (
+                <p role="status" className="text-sm text-[#2CE3C0]">
+                  Ready for review. Add your description, then click Save Media to upload.
+                </p>
+              )}
 
               {/* Title */}
               <div>
@@ -1081,16 +1039,16 @@ function VaultMediaView() {
               <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
                 <button
                   type="button"
+                  disabled={savingMedia}
                   onClick={() => setShowAddModal(false)}
                   className="px-4 py-2.5 rounded-xl border border-white/10 text-xs text-neutral-400 hover:text-white"
                 >
                   Cancel
                 </button>
                 <button
-                  type="submit"
-                  disabled={
-                    uploadingFile || savingMedia || (!newSizedMedia && !newExternalUrl.trim())
-                  }
+                  type="button"
+                  onClick={handleCreateMedia}
+                  disabled={uploadingFile || savingMedia || !newSizedMedia}
                   className="px-5 py-2.5 rounded-xl bg-[#2CE3C0] text-black font-semibold text-xs hover:bg-[#2CE3C0]/90 disabled:opacity-40 shadow-[0_0_15px_rgba(44,227,192,0.3)] cursor-pointer"
                 >
                   {uploadingFile ? "Processing..." : savingMedia ? "Saving..." : "Save Media"}

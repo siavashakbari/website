@@ -326,9 +326,9 @@
     "semantic_hash": ""
   },
   "src/components/ui/video-player.tsx": {
-    "mtime": 1797409844.351132,
-    "seen": 1797409974.9165432,
-    "ast_hash": "1a6da6017704ad5585523b17f53cd7a8",
+    "mtime": 1797411253.5509057,
+    "seen": 1797411271.5440536,
+    "ast_hash": "9120227ddab64a8a9cedebe12446a436",
     "semantic_hash": ""
   },
   "src/components/vault/PairedBoxesEditor.tsx": {
@@ -573,9 +573,9 @@
     "semantic_hash": ""
   },
   "src/lib/webcodecs-transcoder.ts": {
-    "mtime": 1797409844.5384686,
-    "seen": 1797409974.9166188,
-    "ast_hash": "2a8819582174be8b4bef79bba4e09654",
+    "mtime": 1797411067.677706,
+    "seen": 1797411116.9627705,
+    "ast_hash": "dfdcc0c4b0e7d4920b466f441c0880e8",
     "semantic_hash": ""
   },
   "src/routeTree.gen.ts": {
@@ -771,9 +771,9 @@
     "semantic_hash": ""
   },
   "src/routes/vault.media.tsx": {
-    "mtime": 1797409964.0920103,
-    "seen": 1797409974.916658,
-    "ast_hash": "7a8c1bdbadde2df083ab8abc716fd49d",
+    "mtime": 1797411067.807455,
+    "seen": 1797411116.962809,
+    "ast_hash": "86b5ce12363b34b30e2475864c3caadf",
     "semantic_hash": ""
   },
   "src/routes/vault.pages.tsx": {

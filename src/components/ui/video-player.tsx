@@ -5,6 +5,9 @@ import { VolumeX, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 
+const headerButton =
+  "pointer-events-auto row-start-1 flex size-10 items-center justify-center rounded-full border border-white/10 bg-black/50 text-[#EFEFEF] backdrop-blur-xl transition-colors cursor-pointer enabled:hover:bg-white/20 disabled:cursor-default focus-visible:outline-2 focus-visible:outline-secondary";
+
 const formatTime = (seconds: number) => {
   if (isNaN(seconds) || seconds < 0) return "0:00";
   const minutes = Math.floor(seconds / 60);
@@ -209,70 +212,54 @@ export const VideoPlayer = ({
         onPause={() => setIsPlaying(false)}
       />
 
-      {/* TOP HEADER: Centered Project Title Pill & Close Button */}
-      <div className="absolute top-5 inset-x-5 z-30 flex items-center justify-between pointer-events-none">
-        <div className={hqSrc ? "w-22 shrink-0" : "w-10"} />
-
-        {/* Centered Title Pill */}
-        {title && (
-          <div
-            className={cn(
-              "pointer-events-auto py-2 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 shadow-lg flex items-center justify-center",
-              hqSrc ? "min-w-0 mx-2 px-4" : "px-6",
-            )}
+      {/* Grid columns follow the document direction, keeping Close at the inline end. */}
+      <div className="absolute top-5 inset-x-5 z-30 grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 pointer-events-none">
+        {hqSrc && (
+          <button
+            type="button"
+            aria-label={hq ? "HQ, high quality" : "LQ, low quality"}
+            aria-pressed={hq}
+            disabled={!!failedQuality}
+            title={
+              failedQuality
+                ? (hq ? "HQ" : "LQ") + " playing, " + failedQuality + " unavailable"
+                : hq
+                  ? "Switch to LQ"
+                  : "Switch to HQ"
+            }
+            onClick={(event) => {
+              event.stopPropagation();
+              switchQuality(!hq);
+              resetHideTimer();
+            }}
+            className={cn(headerButton, "col-start-1 text-xs font-bold")}
           >
+            {hq ? "HQ" : "LQ"}
+          </button>
+        )}
+        {title && (
+          <div className="pointer-events-auto col-start-2 row-start-1 min-w-0 max-w-full justify-self-center rounded-full bg-black/50 px-4 py-2 backdrop-blur-xl border border-white/10 shadow-lg">
             <span
-              className={cn(
-                "text-[#EFEFEF] font-medium text-sm tracking-wide",
-                hqSrc ? "truncate" : "whitespace-nowrap",
-              )}
+              dir="auto"
+              className="block truncate text-[#EFEFEF] font-medium text-sm tracking-wide"
             >
               {title}
             </span>
           </div>
         )}
-
-        <div className="flex items-center gap-2 shrink-0">
-          {hqSrc && (
-            <button
-              type="button"
-              aria-label="High quality"
-              aria-pressed={hq}
-              disabled={!!failedQuality}
-              title={
-                failedQuality
-                  ? failedQuality + " unavailable"
-                  : hq
-                    ? "Switch to WebM"
-                    : "Play in high quality"
-              }
-              onClick={(event) => {
-                event.stopPropagation();
-                switchQuality(!hq);
-                resetHideTimer();
-              }}
-              className="pointer-events-auto h-10 w-10 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center justify-center text-[#EFEFEF] text-xs font-bold hover:bg-white/20 aria-pressed:text-[#3febcc] aria-pressed:border-[#3febcc] transition-colors cursor-pointer disabled:cursor-default disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-secondary"
-            >
-              HQ
-            </button>
-          )}
-          {/* Close Button */}
-          {onClose ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onClose();
-              }}
-              className="pointer-events-auto h-10 w-10 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center justify-center text-[#EFEFEF] hover:bg-white/20 transition-all cursor-pointer focus:outline-none"
-              aria-label="Close video player"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          ) : (
-            <div className="w-10" />
-          )}
-        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+            className={cn(headerButton, "col-start-3")}
+            aria-label="Close video player"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        )}
       </div>
 
       {/* OVERLAID BOTTOM CONTROLS (Screenshot Style) */}

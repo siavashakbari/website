@@ -152,6 +152,15 @@ export async function prepareVaultVideo(
     ]);
     if (!Number.isFinite(duration) || duration <= 0) throw new Error("Cannot read video length.");
 
+    // Decimal MB. Only an oversized source may be re-encoded for HQ.
+    const hqLimit = Math.floor(duration * 1_000_000);
+    const keepOriginal = file.size <= hqLimit;
+    if (keepOriginal && file.size > uploadLimit) {
+      throw new Error(
+        "The original HQ file exceeds the 500 MB upload limit. Choose a shorter clip.",
+      );
+    }
+
     const encode = async (web: boolean, limit: number) => {
       const label = web ? "WebM" : "HQ MP4";
       const audioRate = web ? 96_000 : 192_000;
@@ -206,7 +215,7 @@ export async function prepareVaultVideo(
         }
         conversion.onProgress = (p) =>
           onProgress?.(
-            (web ? 50 : 6) + Math.round(p * 43),
+            keepOriginal ? 6 + Math.round(p * 87) : (web ? 50 : 6) + Math.round(p * 43),
             (attempt ? "Resizing " : "Encoding ") + label + "...",
           );
         await conversion.execute();
@@ -241,9 +250,20 @@ export async function prepareVaultVideo(
       throw new Error("Could not meet the " + label + " size limit. No video was uploaded.");
     };
 
-    const hq = await encode(false, Math.min(uploadLimit, Math.floor(duration * 1_000_000)));
-    const web = await encode(true, Math.floor((hq.blob.size - 1) / 2));
-    return { ...web, hqBlob: hq.blob, duration, extension: ".webm" };
+    let hqBlob: Blob;
+    if (keepOriginal) {
+      const { mimeType } = await input.getFormat();
+      if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) {
+        throw new Error("Use MP4, MOV or WebM to keep the original HQ file unchanged.");
+      }
+      // Correct missing or inaccurate browser MIME metadata without changing any bytes.
+      hqBlob = file.type === mimeType ? file : file.slice(0, file.size, mimeType);
+      onProgress?.(6, "Keeping the original HQ video...");
+    } else {
+      hqBlob = (await encode(false, Math.min(uploadLimit, hqLimit))).blob;
+    }
+    const web = await encode(true, Math.floor((hqBlob.size - 1) / 2));
+    return { ...web, hqBlob, duration, extension: ".webm" };
   } finally {
     input.dispose();
   }

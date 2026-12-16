@@ -1,17 +1,17 @@
 # Graph Report - Creative Showcase Studio  (2026-12-16)
 
 ## Corpus Check
-- 209 files · ~250,404 words
+- 209 files · ~250,338 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 23 file(s) not represented in the graph (top: .ttf 9, (none) 4, .css 4)
 
 ## Summary
-- 1865 nodes · 4902 edges · 89 communities (74 shown, 15 thin omitted)
+- 1865 nodes · 4900 edges · 88 communities (73 shown, 15 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 52 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7ff9e008`
+- Built from commit: `d3c85e61`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -77,7 +77,7 @@
 - readPublishedSiteContent
 - UI04_VideoShowcase.tsx
 - ref_node_crypto
-- buildMediaLiveDetailUrl
+- dedicated-photo.ts
 - LogoHoverEffect.tsx
 - api.contact.ts
 - admin.index.tsx
@@ -86,7 +86,6 @@
 - eslint.config.js
 - seo.ts
 - vault.tsx
-- taxonomy.ts
 - PairedBoxesEditor.tsx
 - project-management-api.server.ts
 - __root.tsx
@@ -127,7 +126,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (89 total, 15 thin omitted)
+## Communities (88 total, 15 thin omitted)
 
 ### Community 1 - "lucide-react"
 Cohesion: 0.16
@@ -262,8 +261,8 @@ Cohesion: 0.18
 Nodes (14): Milestone, defaults, Skill, skillRatings, validateSkills(), contentStorage, isLocalized(), Localized (+6 more)
 
 ### Community 34 - "studio-store.ts"
-Cohesion: 0.14
-Nodes (41): getPhotoByCode(), getPhotoBySeoSlug(), getPhotoByStem(), projects, buildLivePhotoViewState(), computeClientPhotoState(), computeInitialPhotoState(), formatSlugLabel() (+33 more)
+Cohesion: 0.12
+Nodes (34): projects, defaultProjectToStudioItem(), extractAssetFilename(), getCanonicalProjectSlug(), getCustomPhotoAssets(), getCustomPhotoMetadata(), getMergedPhotoInventory(), getPhotoDedupeKey() (+26 more)
 
 ### Community 35 - "locale.ts"
 Cohesion: 0.15
@@ -326,8 +325,8 @@ Cohesion: 0.19
 Nodes (22): ProjectManagementDb, result(), Resource, resourceLimits, deleteResource(), resourceDescription(), resourceName(), resourceTags() (+14 more)
 
 ### Community 52 - "@tanstack/react-router"
-Cohesion: 0.19
-Nodes (17): dedicatedMediaPageClass, dedicatedMediaSidebarClass, dedicatedMediaSplitClass, dedicatedMediaStageClass, dedicatedMediaTitleClass, DedicatedPhotoView(), MediaUsageLink(), trackCommissionInquiryFromAsset() (+9 more)
+Cohesion: 0.14
+Nodes (21): dedicatedMediaPageClass, dedicatedMediaSidebarClass, dedicatedMediaSplitClass, dedicatedMediaStageClass, dedicatedMediaTitleClass, DedicatedPhotoView(), MediaUsageLink(), trackCommissionInquiryFromAsset() (+13 more)
 
 ### Community 53 - "project-management-telegram.server.ts"
 Cohesion: 0.17
@@ -357,9 +356,9 @@ Nodes (12): createDefaultFilters(), readPublishedSiteContent(), siteLocalized(),
 Cohesion: 0.31
 Nodes (11): deleteMediaBlob(), getMediaObjectUrl(), inflightReads, isIndexedDbMediaUrl(), objectUrlCache, openBlobDb(), resolveImmediateMediaSrc(), useResolvedMediaSrc() (+3 more)
 
-### Community 67 - "buildMediaLiveDetailUrl"
+### Community 67 - "dedicated-photo.ts"
 Cohesion: 0.15
-Nodes (14): codeMap, computeItemSeoSlug(), CustomCreditField, PHOTO_INVENTORY, PhotoInventoryItem, slugifyValue(), slugMap, stemMap (+6 more)
+Nodes (30): codeMap, computeItemSeoSlug(), CustomCreditField, getPhotoByCode(), getPhotoBySeoSlug(), getPhotoByStem(), PHOTO_INVENTORY, PhotoInventoryItem (+22 more)
 
 ### Community 68 - "LogoHoverEffect.tsx"
 Cohesion: 0.33
@@ -389,10 +388,6 @@ Nodes (33): @tanstack/react-start@^1.169.4, @tanstack/react-start, BackToTop(), 
 Cohesion: 0.31
 Nodes (5): Logo(), supabase, Route, VaultLayout(), VaultSession
 
-### Community 76 - "taxonomy.ts"
-Cohesion: 0.21
-Nodes (13): DISCIPLINE_4_MAP, DISCIPLINE_ALIASES, generate4PartPhotoCode(), getDiscipline4Code(), getProject4Code(), getSpecialty4Code(), KNOWN_DISCIPLINES, KNOWN_SPECIALTIES (+5 more)
-
 ### Community 77 - "PairedBoxesEditor.tsx"
 Cohesion: 0.39
 Nodes (6): PageHeaderProps, KeyValuePair, PairedBoxesEditor(), PairedBoxesEditorProps, parsePairs(), serializedPairs()
@@ -418,7 +413,7 @@ Cohesion: 0.70
 Nodes (5): SelectedWork(), WorkImage(), WorkLink(), WorkMetadata(), WorkOrbit()
 
 ### Community 86 - "vault-store.ts"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (33): echoPrimePoster(), extFromMediaSrc(), ManagedMedia, managedMediaFromUrl(), managedMediaPath(), resolveMediaTitle(), addDeletedKeys(), buildAssignedRoute() (+25 more)
 
 ### Community 88 - "devDependencies"
@@ -431,16 +426,16 @@ Nodes (17): devDependencies, eslint@^9.32.0, eslint-config-prettier@^10.1.1, pre
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `@tanstack/react-router` connect `@tanstack/react-router` to `vault.site-content.tsx`, `requireVaultAdmin`, `ProjectManagementWorkspace.tsx`, `routeTree.gen.ts`, `about.tsx`, `package.json`, `$discipline.$specialty.$project.index.tsx`, `published-store.ts`, `package.json`, `vault.pages.tsx`, `lucide-react`, `api.project-management.ts`, `studio-store.ts`, `locale.ts`, `@tanstack/react-router`, `InvoiceManager.tsx`, `vault.blog.tsx`, `brand-discovery.tsx`, `resources-telegram.server.ts`, `@tanstack/react-router`, `project-management-telegram.server.ts`, `project-management-export.server.ts`, `api.contact.ts`, `admin.index.tsx`, `seo.ts`, `vault.tsx`, `__root.tsx`, `vault.project-management.projects.$projectId.tsx`, `UI02_HorizontalScroll.tsx`, `api.blob-media.ts`, `vault-store.ts`?**
-  _High betweenness centrality (0.116) - this node is a cross-community bridge._
+- **Why does `@tanstack/react-router` connect `@tanstack/react-router` to `vault.site-content.tsx`, `requireVaultAdmin`, `ProjectManagementWorkspace.tsx`, `routeTree.gen.ts`, `about.tsx`, `package.json`, `$discipline.$specialty.$project.index.tsx`, `published-store.ts`, `package.json`, `vault.pages.tsx`, `lucide-react`, `api.project-management.ts`, `locale.ts`, `@tanstack/react-router`, `InvoiceManager.tsx`, `vault.blog.tsx`, `brand-discovery.tsx`, `resources-telegram.server.ts`, `@tanstack/react-router`, `project-management-telegram.server.ts`, `project-management-export.server.ts`, `dedicated-photo.ts`, `api.contact.ts`, `admin.index.tsx`, `seo.ts`, `vault.tsx`, `__root.tsx`, `vault.project-management.projects.$projectId.tsx`, `UI02_HorizontalScroll.tsx`, `api.blob-media.ts`, `vault-store.ts`?**
+  _High betweenness centrality (0.123) - this node is a cross-community bridge._
 - **Should `projects.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.006688963210702341 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `@tanstack/react-router` to `vault.site-content.tsx`, `ProjectManagementWorkspace.tsx`, `about.tsx`, `package.json`, `$discipline.$specialty.$project.index.tsx`, `published-store.ts`, `AdaptiveThumb.tsx`, `package.json`, `vault.pages.tsx`, `lucide-react`, `studio-store.ts`, `InvoiceManager.tsx`, `cn`, `vault.blog.tsx`, `brand-discovery.tsx`, `@tanstack/react-router`, `UI04_VideoShowcase.tsx`, `LogoHoverEffect.tsx`, `UI04_VideoShowcase.tsx`, `expandable-gallery.tsx`, `seo.ts`, `vault.tsx`, `PairedBoxesEditor.tsx`, `__root.tsx`, `UI02_HorizontalScroll.tsx`, `vault-store.ts`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
+- **Why does `react` connect `@tanstack/react-router` to `vault.site-content.tsx`, `ProjectManagementWorkspace.tsx`, `about.tsx`, `package.json`, `$discipline.$specialty.$project.index.tsx`, `published-store.ts`, `AdaptiveThumb.tsx`, `package.json`, `vault.pages.tsx`, `lucide-react`, `InvoiceManager.tsx`, `cn`, `vault.blog.tsx`, `brand-discovery.tsx`, `@tanstack/react-router`, `UI04_VideoShowcase.tsx`, `dedicated-photo.ts`, `LogoHoverEffect.tsx`, `UI04_VideoShowcase.tsx`, `expandable-gallery.tsx`, `seo.ts`, `vault.tsx`, `PairedBoxesEditor.tsx`, `__root.tsx`, `UI02_HorizontalScroll.tsx`, `vault-store.ts`?**
+  _High betweenness centrality (0.083) - this node is a cross-community bridge._
 - **Should `20261208000100_studio.sql` be split into smaller, more focused modules?**
   _Cohesion score 0.06976744186046512 - nodes in this community are weakly interconnected._
-- **Why does `localizedText()` connect `$discipline.$specialty.index.tsx` to `readPublishedSiteContent`, `site-content.ts`, `studio-store.ts`, `locale.ts`, `UI04_VideoShowcase.tsx`, `lucide-react`, `about.tsx`, `seo.ts`, `PairedBoxesEditor.tsx`, `$discipline.$specialty.$project.index.tsx`, `__root.tsx`, `@tanstack/react-router`, `@tanstack/react-router`?**
-  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+- **Why does `lucide-react` connect `lucide-react` to `InvoiceManager.tsx`, `expandable-gallery.tsx`, `ProjectManagementWorkspace.tsx`, `seo.ts`, `about.tsx`, `cn`, `PairedBoxesEditor.tsx`, `package.json`, `vault.blog.tsx`, `$discipline.$specialty.$project.index.tsx`, `__root.tsx`, `brand-discovery.tsx`, `vault.tsx`, `@tanstack/react-router`, `vault-store.ts`, `package.json`, `vault.pages.tsx`, `@tanstack/react-router`?**
+  _High betweenness centrality (0.033) - this node is a cross-community bridge._
 - **Should `visual-identity-assets.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.03389830508474576 - nodes in this community are weakly interconnected._
 - **Should `ProjectManagementWorkspace.tsx` be split into smaller, more focused modules?**
