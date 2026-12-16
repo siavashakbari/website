@@ -1,0 +1,137 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { current, file, login, logout } from "./delivery-store.server";
+import { portal, type Brand } from "./delivery";
+const css = `
+*{box-sizing:border-box}body{margin:0;background:#0b0c0d;color:#fafafa;font:15px/1.5 Arial,sans-serif;min-height:100svh}body,main{display:flex;flex-direction:column}main{flex:1;width:min(1140px,92%);margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}header,footer{padding:21px 4%;border-bottom:1px solid #ffffff20}footer{border:0;border-top:1px solid #ffffff20;color:#aaa;font-size:12px;margin-top:48px}strong,small{font:600 11px/1.5 monospace;letter-spacing:.14em;text-transform:uppercase}small{color:#36e6c3}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.045em;line-height:1.12;margin:14px 0}p{color:#aaa;margin:0 0 24px}button,a,input{font:inherit;color:inherit;border:1px solid #ffffff30;background:transparent;padding:10px 18px;border-radius:32px;text-decoration:none}a,button{cursor:pointer;font-size:13px;font-weight:bold}a:hover,button:hover,:focus-visible{border-color:#36e6c3;color:#36e6c3}input{display:block;width:100%;margin:7px 0 18px;border-radius:10px;background:#0c0d0e;padding:14px}label{font-size:13px}.login,article{background:#151618;border:1px solid #ffffff18;border-radius:20px;overflow:hidden}.login{margin:auto;width:min(100%,416px);padding:clamp(22px,4vw,36px)}.login button{background:#36e6c3;color:#071812;width:100%;padding:14px;margin-top:6px;font-size:15px}main:has(.login){padding-top:48px}.hero{text-align:center;padding:52px 0 38px}.hero img{width:min(360px,80%);height:150px;object-fit:contain;display:block;margin:auto auto 28px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:18px}article{display:flex;flex-direction:column}article img{width:100%;height:230px;object-fit:contain;padding:32px;background:#eee}h2{font-size:18px;margin:20px;overflow-wrap:anywhere}h1,a{overflow-wrap:anywhere}.row{margin:auto 20px 20px;justify-content:start;flex-wrap:wrap;gap:8px}.error{color:#ffb6aa}a:after{content:" ↓";color:#36e6c3}header span{font-size:13px;color:#bbb}
+`;
+function page(brand?: Brand, error = false) {
+  const image = (id: string) => portal + "?file=" + id;
+  return (
+    "<!doctype html>" +
+    renderToStaticMarkup(
+      <html lang="en">
+        <head>
+          <meta charSet="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <title>Assets Delivery · Siavash Akbari</title>
+          <style>{css}</style>
+        </head>
+        <body>
+          <header>
+            <strong>Siavash Akbari</strong>
+            {brand ? (
+              <form action={portal} method="post">
+                <button name="logout" value="yes">
+                  Sign out
+                </button>
+              </form>
+            ) : (
+              <span>Client access</span>
+            )}
+          </header>
+          <main>
+            {brand ? (
+              <>
+                <div className="hero">
+                  <img src={image(brand.logo)} alt={brand.name + " logo"} />
+                  <small>Visual identity</small>
+                  <h1>{brand.name}</h1>
+                </div>
+                <div className="grid">
+                  {brand.cards.map((c) => (
+                    <article key={c.id}>
+                      {c.preview && <img loading="lazy" src={image(c.preview)} alt="" />}
+                      <h2>{c.title}</h2>
+                      <div className="row">
+                        {c.formats.map((f) => (
+                          <a key={f.id} href={image(f.id)} download={f.name} title={f.name}>
+                            {f.label}
+                          </a>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                {!brand.cards.length && <p>Your files will appear here when available.</p>}
+              </>
+            ) : (
+              <form className="login" method="post" action={portal}>
+                <small>Client portal</small>
+                <h1>Assets Delivery</h1>
+                <p>Sign in to download your brand files.</p>
+                {error && (
+                  <p role="alert" className="error">
+                    Unable to sign in. Check your details or try again in a minute.
+                  </p>
+                )}
+                <label>
+                  Username
+                  <input name="username" required autoComplete="username" maxLength={80} />
+                </label>
+                <label>
+                  Password
+                  <input
+                    type="password"
+                    name="password"
+                    required
+                    autoComplete="current-password"
+                    maxLength={256}
+                  />
+                </label>
+                <button>Sign in</button>
+              </form>
+            )}
+          </main>
+          <footer>Siavash Akbari Creative Studio</footer>
+        </body>
+      </html>,
+    )
+  );
+}
+export async function serveDelivery(request: Request) {
+  const url = new URL(request.url);
+  const token =
+    request.headers.get("cookie")?.match(/(?:^|; *)delivery_session=([a-f0-9]{64})/)?.[1] || "";
+  const headers = new Headers({
+    "Cache-Control": "private, no-store",
+    "X-Robots-Tag": "noindex, nofollow",
+    "Referrer-Policy": "same-origin",
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Security-Policy":
+      "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+  });
+  if (request.method === "POST") {
+    if (
+      request.headers.get("origin") !== url.origin ||
+      !request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ||
+      Number(request.headers.get("content-length")) > 5000
+    )
+      return new Response(null, { status: 403 });
+    const data = await request.formData();
+    const leaving = data.has("logout");
+    const next = leaving
+      ? ""
+      : await login(String(data.get("username") || ""), String(data.get("password") || ""));
+    if (!leaving && !next) return new Response(page(undefined, true), { headers, status: 401 });
+    if (token) logout(token);
+    headers.set("location", portal);
+    headers.set(
+      "set-cookie",
+      "delivery_session=" +
+        next +
+        "; HttpOnly; SameSite=Lax; Path=" +
+        portal +
+        "; Max-Age=" +
+        (leaving ? 0 : 86400) +
+        (url.protocol === "https:" ? "; Secure" : ""),
+    );
+    return new Response(null, { status: 303, headers });
+  }
+  const brand = token ? current(token) : undefined;
+  const id = url.searchParams.get("file");
+  if (id)
+    return (
+      (brand && file(brand.id, id)) || new Response("File unavailable", { status: 404, headers })
+    );
+  return new Response(page(brand), { headers });
+}

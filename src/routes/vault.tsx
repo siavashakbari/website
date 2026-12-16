@@ -253,7 +253,8 @@ function VaultLayout() {
   const prepareResources = () => {
     if (!isResources) void cache.prefetchQuery(resourcesQuery());
   };
-  const isWebsite = !isProjectManagement && !isResources;
+  const delivery = pathname.startsWith("/vault/assets-delivery");
+  const isWebsite = !isProjectManagement && !isResources && !delivery;
   const websiteTabs = [
     { label: "Blog", path: "/vault/blog", icon: FileText },
     { label: "Pages", path: "/vault/pages", icon: FolderTree },
@@ -285,7 +286,7 @@ function VaultLayout() {
               <Link
                 to="/vault/project-management/$section"
                 params={{ section: "clients" }}
-                aria-current={isProjectManagement ? "page" : undefined}
+                aria-current={isProjectManagement || delivery ? "page" : undefined}
                 className={navLink}
               >
                 Project Management
@@ -323,12 +324,14 @@ function VaultLayout() {
         {!isResources && (
           <nav
             aria-label={
-              isProjectManagement ? "Project Management navigation" : "Website navigation"
+              isProjectManagement || delivery
+                ? "Project Management navigation"
+                : "Website navigation"
             }
-            data-workspace={isProjectManagement ? "projects" : "website"}
+            data-workspace={isProjectManagement || delivery ? "projects" : "website"}
             className="vault-section-nav mx-auto flex max-w-7xl flex-wrap gap-x-1 border-t border-white/5 px-4 sm:px-6 lg:px-8"
           >
-            {isProjectManagement ? (
+            {isProjectManagement || delivery ? (
               <>
                 {[
                   ["clients", "Clients"],
@@ -350,6 +353,13 @@ function VaultLayout() {
                     {label}
                   </Link>
                 ))}
+                <Link
+                  to="/vault/assets-delivery"
+                  className={navLink}
+                  aria-current={delivery ? "page" : undefined}
+                >
+                  Assets Delivery
+                </Link>
                 <Link
                   to="/vault/project-management/finance/invoices"
                   className={navLink}

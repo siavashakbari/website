@@ -13,6 +13,7 @@ import { isNonPublicPath, stripLocale } from "./lib/locale";
 const publishedContentMiddleware = createMiddleware().server(async ({ next }) => {
   const request = getRequest();
   const pathname = new URL(request.url).pathname;
+  if (pathname === "/Assets-Delivery") return next();
   if (/^\/(?:api\/|(?:robots|llms)\.txt$|vault\/studio(?:\/|$))/.test(pathname)) return next();
   let snapshot: PublishedSnapshot | undefined;
   try {

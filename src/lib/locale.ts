@@ -18,7 +18,7 @@ export function currentLocale(): Locale {
 
 export function isNonPublicPath(pathname: string): boolean {
   return (
-    /^\/(?:api|vault|admin)(?:\/|$)/.test(pathname) ||
+    /^\/(?:api|vault|admin|Assets-Delivery)(?:\/|$)/.test(pathname) ||
     /^\/(?:robots\.txt|sitemap\.xml|favicon\.svg|site\.webmanifest)$/.test(pathname) ||
     /\.[a-z0-9]{2,8}$/i.test(pathname)
   );

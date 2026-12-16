@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AssetsDeliveryRouteImport } from './routes/Assets-Delivery'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BrandDiscoveryRouteImport } from './routes/brand-discovery'
@@ -25,6 +26,7 @@ import { Route as AdminBlogRouteImport } from './routes/admin.blog'
 import { Route as AdminInventoryRouteImport } from './routes/admin.inventory'
 import { Route as AdminInvoicesRouteImport } from './routes/admin.invoices'
 import { Route as AdminProjectsRouteImport } from './routes/admin.projects'
+import { Route as ApiAssetsDeliveryRouteImport } from './routes/api.assets-delivery'
 import { Route as ApiBlobMediaRouteImport } from './routes/api.blob-media'
 import { Route as ApiBlobUploadRouteImport } from './routes/api.blob-upload'
 import { Route as ApiBrandDiscoveryRouteImport } from './routes/api.brand-discovery'
@@ -41,6 +43,7 @@ import { Route as ApiStudioTelegramRouteImport } from './routes/api.studio-teleg
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as VaultIndexRouteImport } from './routes/vault.index'
+import { Route as VaultAssetsDeliveryRouteImport } from './routes/vault.assets-delivery'
 import { Route as VaultBlogRouteImport } from './routes/vault.blog'
 import { Route as VaultInvoicesRouteImport } from './routes/vault.invoices'
 import { Route as VaultMediaRouteImport } from './routes/vault.media'
@@ -62,6 +65,11 @@ import { Route as VaultProjectManagementProjectsProjectIdRouteImport } from './r
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssetsDeliveryRoute = AssetsDeliveryRouteImport.update({
+  id: '/Assets-Delivery',
+  path: '/Assets-Delivery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -138,6 +146,11 @@ const AdminProjectsRoute = AdminProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
   getParentRoute: () => AdminRoute,
+} as any)
+const ApiAssetsDeliveryRoute = ApiAssetsDeliveryRouteImport.update({
+  id: '/api/assets-delivery',
+  path: '/api/assets-delivery',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiBlobMediaRoute = ApiBlobMediaRouteImport.update({
   id: '/api/blob-media',
@@ -217,6 +230,11 @@ const BlogSlugRoute = BlogSlugRouteImport.update({
 const VaultIndexRoute = VaultIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => VaultRoute,
+} as any)
+const VaultAssetsDeliveryRoute = VaultAssetsDeliveryRouteImport.update({
+  id: '/assets-delivery',
+  path: '/assets-delivery',
   getParentRoute: () => VaultRoute,
 } as any)
 const VaultBlogRoute = VaultBlogRouteImport.update({
@@ -314,6 +332,7 @@ const VaultProjectManagementProjectsProjectIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/Assets-Delivery': typeof AssetsDeliveryRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/brand-discovery': typeof BrandDiscoveryRoute
@@ -327,6 +346,7 @@ export interface FileRoutesByFullPath {
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/invoices': typeof AdminInvoicesRoute
   '/admin/projects': typeof AdminProjectsRoute
+  '/api/assets-delivery': typeof ApiAssetsDeliveryRoute
   '/api/blob-media': typeof ApiBlobMediaRoute
   '/api/blob-upload': typeof ApiBlobUploadRoute
   '/api/brand-discovery': typeof ApiBrandDiscoveryRoute
@@ -341,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/api/studio-export': typeof ApiStudioExportRoute
   '/api/studio-telegram': typeof ApiStudioTelegramRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/vault/assets-delivery': typeof VaultAssetsDeliveryRoute
   '/vault/blog': typeof VaultBlogRoute
   '/vault/invoices': typeof VaultInvoicesRoute
   '/vault/media': typeof VaultMediaRoute
@@ -365,6 +386,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/Assets-Delivery': typeof AssetsDeliveryRoute
   '/about': typeof AboutRoute
   '/brand-discovery': typeof BrandDiscoveryRoute
   '/contact': typeof ContactRoute
@@ -376,6 +398,7 @@ export interface FileRoutesByTo {
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/invoices': typeof AdminInvoicesRoute
   '/admin/projects': typeof AdminProjectsRoute
+  '/api/assets-delivery': typeof ApiAssetsDeliveryRoute
   '/api/blob-media': typeof ApiBlobMediaRoute
   '/api/blob-upload': typeof ApiBlobUploadRoute
   '/api/brand-discovery': typeof ApiBrandDiscoveryRoute
@@ -390,6 +413,7 @@ export interface FileRoutesByTo {
   '/api/studio-export': typeof ApiStudioExportRoute
   '/api/studio-telegram': typeof ApiStudioTelegramRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/vault/assets-delivery': typeof VaultAssetsDeliveryRoute
   '/vault/blog': typeof VaultBlogRoute
   '/vault/invoices': typeof VaultInvoicesRoute
   '/vault/media': typeof VaultMediaRoute
@@ -414,6 +438,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/Assets-Delivery': typeof AssetsDeliveryRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/brand-discovery': typeof BrandDiscoveryRoute
@@ -427,6 +452,7 @@ export interface FileRoutesById {
   '/admin/inventory': typeof AdminInventoryRoute
   '/admin/invoices': typeof AdminInvoicesRoute
   '/admin/projects': typeof AdminProjectsRoute
+  '/api/assets-delivery': typeof ApiAssetsDeliveryRoute
   '/api/blob-media': typeof ApiBlobMediaRoute
   '/api/blob-upload': typeof ApiBlobUploadRoute
   '/api/brand-discovery': typeof ApiBrandDiscoveryRoute
@@ -441,6 +467,7 @@ export interface FileRoutesById {
   '/api/studio-export': typeof ApiStudioExportRoute
   '/api/studio-telegram': typeof ApiStudioTelegramRoute
   '/blog/$slug': typeof BlogSlugRoute
+  '/vault/assets-delivery': typeof VaultAssetsDeliveryRoute
   '/vault/blog': typeof VaultBlogRoute
   '/vault/invoices': typeof VaultInvoicesRoute
   '/vault/media': typeof VaultMediaRoute
@@ -467,6 +494,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/Assets-Delivery'
     | '/about'
     | '/admin'
     | '/brand-discovery'
@@ -480,6 +508,7 @@ export interface FileRouteTypes {
     | '/admin/inventory'
     | '/admin/invoices'
     | '/admin/projects'
+    | '/api/assets-delivery'
     | '/api/blob-media'
     | '/api/blob-upload'
     | '/api/brand-discovery'
@@ -494,6 +523,7 @@ export interface FileRouteTypes {
     | '/api/studio-export'
     | '/api/studio-telegram'
     | '/blog/$slug'
+    | '/vault/assets-delivery'
     | '/vault/blog'
     | '/vault/invoices'
     | '/vault/media'
@@ -518,6 +548,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/Assets-Delivery'
     | '/about'
     | '/brand-discovery'
     | '/contact'
@@ -529,6 +560,7 @@ export interface FileRouteTypes {
     | '/admin/inventory'
     | '/admin/invoices'
     | '/admin/projects'
+    | '/api/assets-delivery'
     | '/api/blob-media'
     | '/api/blob-upload'
     | '/api/brand-discovery'
@@ -543,6 +575,7 @@ export interface FileRouteTypes {
     | '/api/studio-export'
     | '/api/studio-telegram'
     | '/blog/$slug'
+    | '/vault/assets-delivery'
     | '/vault/blog'
     | '/vault/invoices'
     | '/vault/media'
@@ -566,6 +599,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/Assets-Delivery'
     | '/about'
     | '/admin'
     | '/brand-discovery'
@@ -579,6 +613,7 @@ export interface FileRouteTypes {
     | '/admin/inventory'
     | '/admin/invoices'
     | '/admin/projects'
+    | '/api/assets-delivery'
     | '/api/blob-media'
     | '/api/blob-upload'
     | '/api/brand-discovery'
@@ -593,6 +628,7 @@ export interface FileRouteTypes {
     | '/api/studio-export'
     | '/api/studio-telegram'
     | '/blog/$slug'
+    | '/vault/assets-delivery'
     | '/vault/blog'
     | '/vault/invoices'
     | '/vault/media'
@@ -618,6 +654,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AssetsDeliveryRoute: typeof AssetsDeliveryRoute
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
   BrandDiscoveryRoute: typeof BrandDiscoveryRoute
@@ -627,6 +664,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   VaultRoute: typeof VaultRouteWithChildren
   DisciplinePhotoIdRoute: typeof DisciplinePhotoIdRoute
+  ApiAssetsDeliveryRoute: typeof ApiAssetsDeliveryRoute
   ApiBlobMediaRoute: typeof ApiBlobMediaRoute
   ApiBlobUploadRoute: typeof ApiBlobUploadRoute
   ApiBrandDiscoveryRoute: typeof ApiBrandDiscoveryRoute
@@ -656,6 +694,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/Assets-Delivery': {
+      id: '/Assets-Delivery'
+      path: '/Assets-Delivery'
+      fullPath: '/Assets-Delivery'
+      preLoaderRoute: typeof AssetsDeliveryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -762,6 +807,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/projects'
       preLoaderRoute: typeof AdminProjectsRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/api/assets-delivery': {
+      id: '/api/assets-delivery'
+      path: '/api/assets-delivery'
+      fullPath: '/api/assets-delivery'
+      preLoaderRoute: typeof ApiAssetsDeliveryRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/blob-media': {
       id: '/api/blob-media'
@@ -873,6 +925,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/vault/'
       preLoaderRoute: typeof VaultIndexRouteImport
+      parentRoute: typeof VaultRoute
+    }
+    '/vault/assets-delivery': {
+      id: '/vault/assets-delivery'
+      path: '/assets-delivery'
+      fullPath: '/vault/assets-delivery'
+      preLoaderRoute: typeof VaultAssetsDeliveryRouteImport
       parentRoute: typeof VaultRoute
     }
     '/vault/blog': {
@@ -1050,6 +1109,7 @@ const VaultStudioRouteWithChildren = VaultStudioRoute._addFileChildren(
 )
 
 interface VaultRouteChildren {
+  VaultAssetsDeliveryRoute: typeof VaultAssetsDeliveryRoute
   VaultBlogRoute: typeof VaultBlogRoute
   VaultInvoicesRoute: typeof VaultInvoicesRoute
   VaultMediaRoute: typeof VaultMediaRoute
@@ -1062,6 +1122,7 @@ interface VaultRouteChildren {
 }
 
 const VaultRouteChildren: VaultRouteChildren = {
+  VaultAssetsDeliveryRoute: VaultAssetsDeliveryRoute,
   VaultBlogRoute: VaultBlogRoute,
   VaultInvoicesRoute: VaultInvoicesRoute,
   VaultMediaRoute: VaultMediaRoute,
@@ -1077,6 +1138,7 @@ const VaultRouteWithChildren = VaultRoute._addFileChildren(VaultRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AssetsDeliveryRoute: AssetsDeliveryRoute,
   AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
   BrandDiscoveryRoute: BrandDiscoveryRoute,
@@ -1086,6 +1148,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   VaultRoute: VaultRouteWithChildren,
   DisciplinePhotoIdRoute: DisciplinePhotoIdRoute,
+  ApiAssetsDeliveryRoute: ApiAssetsDeliveryRoute,
   ApiBlobMediaRoute: ApiBlobMediaRoute,
   ApiBlobUploadRoute: ApiBlobUploadRoute,
   ApiBrandDiscoveryRoute: ApiBrandDiscoveryRoute,
