@@ -48,6 +48,7 @@ export interface VaultMediaItem {
   updatedAt?: string;
   usageUrl?: string;
   videoUploadDate?: string;
+  hqVideoSrc?: string;
   videoDurationSeconds?: number;
   id: string;
   uniqueCode: string; // 4-digit unique code, e.g. "5826"
@@ -221,26 +222,6 @@ export function getDeletedVaultPageKeys(): Set<string> {
 
 export function getDeletedVaultMediaKeys(): Set<string> {
   return readDeletedKeySet(STORAGE_DELETED_VAULT_MEDIA);
-}
-
-export function getDeletedVaultCounts(): { pages: number; media: number } {
-  const basePages = getInitialScannedPages();
-  const baseMedia = getInitialScannedMedia();
-  const delPages = getDeletedVaultPageKeys();
-  const delMedia = getDeletedVaultMediaKeys();
-  const pages = basePages.filter(
-    (p) => delPages.has(p.route.toLowerCase()) || delPages.has(p.id.toLowerCase()),
-  ).length;
-  const media = baseMedia.filter(
-    (m) => delMedia.has(m.id.toLowerCase()) || delMedia.has(m.uniqueCode.toLowerCase()),
-  ).length;
-  return { pages, media };
-}
-
-export function restoreDeletedVaultMedia(): void {
-  if (typeof window === "undefined") return;
-  contentStorage.removeItem(STORAGE_DELETED_VAULT_MEDIA);
-  notifyVaultUpdated({ type: "media_restored" });
 }
 
 let vaultBroadcastChannel: BroadcastChannel | null = null;

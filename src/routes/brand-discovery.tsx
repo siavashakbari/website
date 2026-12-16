@@ -10,14 +10,13 @@ import {
   CheckCircle2,
   ChevronDown,
 } from "lucide-react";
-import { jsPDF } from "jspdf";
+import type { jsPDF } from "jspdf";
 import { pageHead } from "@/lib/seo";
 import { useLocale } from "@/lib/use-locale";
 import { currentLocale } from "@/lib/locale";
 
 // Visual identity curated assets: 9 coupled pairs & 35 moodboard items
 import { COUPLED_LOGO_PAIRS, MOODBOARD_GRID_IMAGES } from "@/data/visual-identity-assets";
-import { PEYDA_BASE64 } from "@/assets/fonts/peyda/peyda-base64";
 
 // Helper to detect RTL characters (Farsi / Arabic)
 function hasRTL(text: string): boolean {
@@ -137,7 +136,7 @@ const inputPillClass =
 const textareaPillClass =
   "w-full rounded-3xl border border-foreground/15 bg-background/60 p-4 text-sm font-normal text-foreground placeholder:text-foreground/35 placeholder:font-thin focus:border-secondary focus:outline-none transition-all";
 
-export function BrandDiscoveryPage() {
+function BrandDiscoveryPage() {
   const lang = useLocale();
   const isFa = lang === "fa";
 
@@ -301,6 +300,10 @@ export function BrandDiscoveryPage() {
   // isAdmin = true -> Admin PDF (Sent to Telegram, reveals feelings and strategic rationale)
   const generatePdf = useCallback(
     async (isAdmin: boolean): Promise<{ doc: jsPDF; base64: string }> => {
+      const [{ jsPDF }, { PEYDA_BASE64 }] = await Promise.all([
+        import("jspdf"),
+        import("@/assets/fonts/peyda/peyda-base64"),
+      ]);
       const doc = new jsPDF({
         orientation: "portrait",
         unit: "mm",

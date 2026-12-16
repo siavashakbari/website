@@ -30,6 +30,28 @@ function hash(n: number) {
   return x - Math.floor(x);
 }
 
+// Rasterize both digits once per scale instead of shaping text for every cell.
+const STEPS = 32;
+const TILE = 20;
+function digitAtlas(font: string) {
+  const atlas = document.createElement("canvas");
+  atlas.width = TILE * (STEPS + 1);
+  atlas.height = TILE * 2;
+  const ctx = atlas.getContext("2d")!;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = font;
+  for (let i = 1; i <= STEPS; i++) {
+    const scale = i / STEPS;
+    ctx.fillStyle = GRID_SHADES[Math.round(scale * 102)];
+    for (let digit = 0; digit <= 1; digit++) {
+      ctx.setTransform(2 * scale, 0, 0, 2 * scale, (i + 0.5) * TILE, (digit + 0.5) * TILE);
+      ctx.fillText(String(digit), 0, 0);
+    }
+  }
+  return atlas;
+}
+
 function drawShape(ctx: CanvasRenderingContext2D, type: number, size: number) {
   ctx.beginPath();
   if (type === 0) {
@@ -67,15 +89,22 @@ export function BinaryBannerCanvas() {
     let edgeFrame = 0;
     let edgePointer: PointerEvent;
     let edgeStrength = 0;
-    let lastFrame = 0;
+    let atlas: HTMLCanvasElement;
+    let density = 0;
     let visible = true;
     const fontFamily = getComputedStyle(canvas).fontFamily;
 
     const resize = () => {
       const rect = stage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      if (!hoverEnabled.matches || !rect.width || !rect.height) return;
+      if (rect.width === width && rect.height === height && density === dpr) return;
+      if (!atlas || width < 600 !== rect.width < 600) {
+        atlas = digitAtlas(`500 ${rect.width < 600 ? 6 : 7}px ${fontFamily}`);
+      }
       width = rect.width;
       height = rect.height;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      density = dpr;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -110,10 +139,6 @@ export function BinaryBannerCanvas() {
       const pointerX = pointer.x - left;
       const pointerY = pointer.y - top;
       ctx.clearRect(0, 0, width, height);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = `500 ${width < 600 ? 6 : 7}px ${fontFamily}`;
-
       const time = reducedMotion ? 0 : now;
       for (const cell of cells) {
         const dx = pointerX - cell.x;
@@ -122,22 +147,25 @@ export function BinaryBannerCanvas() {
         if (distanceSquared >= DIGIT_RADIUS * DIGIT_RADIUS) continue;
         const distance = Math.sqrt(distanceSquared);
         const digitScale = 1 - smooth(0, DIGIT_RADIUS, distance);
-        const flip = Math.sin(time * 0.0032 + cell.phase * 1.7) > 0.88;
-        const digit = flip ? 1 - cell.base : cell.base;
         const influence = !reducedMotion ? 1 - smooth(18, SHAPE_RADIUS, distance) : 0;
 
-        if (digitScale > 0.01 && influence < 0.995) {
-          ctx.fillStyle = GRID_SHADES[Math.round(digitScale * 102)];
-          if (digitScale === 1) {
-            ctx.fillText(String(digit), cell.x, cell.y);
-          } else {
-            ctx.save();
-            ctx.translate(cell.x, cell.y);
-            ctx.scale(digitScale, digitScale);
-            ctx.globalAlpha = 1 - influence;
-            ctx.fillText(String(digit), 0, 0);
-            ctx.restore();
-          }
+        const step = Math.round(digitScale * STEPS);
+        if (step && influence < 0.995) {
+          const flip = Math.sin(time * 0.0032 + cell.phase * 1.7) > 0.88;
+          const digit = flip ? 1 - cell.base : cell.base;
+          if (influence) ctx.globalAlpha = 1 - influence;
+          ctx.drawImage(
+            atlas,
+            step * TILE,
+            digit * TILE,
+            TILE,
+            TILE,
+            cell.x - TILE / 4,
+            cell.y - TILE / 4,
+            TILE / 2,
+            TILE / 2,
+          );
+          if (influence) ctx.globalAlpha = 1;
         }
         if (distance >= SHAPE_RADIUS) continue;
 
@@ -154,12 +182,16 @@ export function BinaryBannerCanvas() {
       ctx.globalAlpha = 1;
     };
 
+    let lastDraw = 0;
+    let moved = false;
     const tick = (now: number) => {
       frame = 0;
       if (!visible || !pointer.active) return;
-      if (reducedMotion || now - lastFrame >= 33) {
+      // Follow input at display speed, but slow down when only digits are changing.
+      if (moved || now - lastDraw >= 33) {
         draw(now);
-        lastFrame = now;
+        lastDraw = now;
+        moved = false;
       }
       if (!reducedMotion) frame = requestAnimationFrame(tick);
     };
@@ -172,6 +204,7 @@ export function BinaryBannerCanvas() {
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       pointer.active = true;
+      moved = true;
       start();
     };
     const paintEdge = () => {
@@ -203,7 +236,8 @@ export function BinaryBannerCanvas() {
       edgeStrength = 0;
     };
     const onHoverChange = () => {
-      if (!hoverEnabled.matches) {
+      if (hoverEnabled.matches) resize();
+      else {
         leave();
         clearEdge();
       }
@@ -229,7 +263,6 @@ export function BinaryBannerCanvas() {
     window.addEventListener("blur", leave);
     hoverEnabled.addEventListener("change", onHoverChange);
     resize();
-    start();
 
     return () => {
       cancelAnimationFrame(frame);

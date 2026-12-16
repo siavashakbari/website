@@ -182,6 +182,7 @@ export function UI04_VideoShowcase({
                       <VideoPlayer
                         key={resolvedActiveSrc}
                         src={resolvedActiveSrc}
+                        hqSrc={vaultMedia?.hqVideoSrc}
                         poster={resolveVideoPoster(
                           vaultMedia?.thumbSrc,
                           vaultMedia?.imgSrc || activeVideo.src,

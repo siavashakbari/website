@@ -1,10 +1,14 @@
-import { requireVaultToken } from "./supabase-client";
 import {
   commitSnapshot,
   PUBLIC_CONTENT_KEYS,
   validateSnapshot,
   type ContentSnapshot,
 } from "./published-store-core";
+
+async function requireVaultToken() {
+  const auth = await import("./supabase-client");
+  return auth.requireVaultToken();
+}
 
 const OUTBOX = "siavash_pending_public_content_v1";
 export const CONTENT_STATUS_EVENT = "siavash_content_status";

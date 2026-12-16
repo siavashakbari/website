@@ -212,7 +212,15 @@
   min-width: clamp(62px, 6.15vw, 84px);
 }
 
-.top-nav-link[data-status="active"]::after {
+/* Share the pill between the active state and keyboard focus. */
+html[data-pointer-focus] :is(a, button, [role="button"], summary):focus,
+:is(a, button, [role="button"], summary):focus:not(:focus-visible),
+.top-nav-link:focus-visible {
+  outline: none;
+}
+
+.top-nav-link[data-status="active"]::after,
+html:not([data-pointer-focus]) .top-nav-link:focus-visible::after {
   content: "";
   position: absolute;
   inset: 50% 0 auto;
@@ -221,6 +229,10 @@
   border-radius: 999px;
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+html:not([data-pointer-focus]) .top-nav-link:focus-visible::after {
+  border: 2px solid var(--secondary);
 }
 
 @media (min-width: 1024px) {

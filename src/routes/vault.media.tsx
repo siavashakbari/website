@@ -15,7 +15,6 @@ import {
   Film,
   ChevronLeft,
   ChevronRight,
-  RotateCcw,
 } from "lucide-react";
 import {
   FLAT_FIELDS,
@@ -28,8 +27,6 @@ import {
   getUsedMediaCodes,
   getAvailable4DigitCode,
   buildDynamicMediaCode,
-  getDeletedVaultCounts,
-  restoreDeletedVaultMedia,
   subscribeToVaultStore,
   type VaultMediaItem,
   type VaultPageItem,
@@ -70,7 +67,6 @@ function VaultMediaView() {
   );
   const [savingMedia, setSavingMedia] = useState(false);
   const [deletingMediaId, setDeletingMediaId] = useState<string | null>(null);
-  const [deletedCounts, setDeletedCounts] = useState({ pages: 0, media: 0 });
   const [newSizedMedia, setNewSizedMedia] = useState<SizedMediaResult | null>(null);
   const [newExternalUrl, setNewExternalUrl] = useState("");
   const [newTitle, setNewTitle] = useState("");
@@ -86,7 +82,6 @@ function VaultMediaView() {
   const refreshData = () => {
     setMediaList(getVaultMedia());
     setPages(getVaultPages());
-    setDeletedCounts(getDeletedVaultCounts());
   };
 
   useEffect(() => {
@@ -146,7 +141,7 @@ function VaultMediaView() {
   // Publish the removal before freeing the underlying upload.
   const handleDeleteMedia = async (item: VaultMediaItem) => {
     if (deletingMediaId) return;
-    const sources = [item.imgSrc, item.thumbSrc];
+    const sources = [item.imgSrc, item.thumbSrc, item.hqVideoSrc ?? ""];
     const managed = sources.filter((source) => source && managedMediaFromUrl(source));
     const note = managed.length
       ? "Its uploaded file will also be permanently deleted from storage if nothing else uses it."
@@ -237,14 +232,15 @@ function VaultMediaView() {
     setUploadProgress({ percent: 2, message: "Analyzing media file..." });
     try {
       const sized = await processMediaUpload(file, {
-        compressOversizedVideo: true,
+        vaultVideoPair: true,
         onProgress: (percent, message) => setUploadProgress({ percent, message }),
       });
 
-      // Large media (videos over the inline limit) go straight to cloud storage
-      // when configured, so the Vault entry works on every device. The local
-      // blob is discarded after a successful upload.
-      if (sized.blob) {
+      // Keep both encodes local until Save so replacing a selection cannot orphan files.
+      if (sized.hqBlob) {
+        URL.revokeObjectURL(sized.fullUrl);
+        sized.fullUrl = "";
+      } else if (sized.blob) {
         const cloudName = sized.rawExt ? `media${sized.rawExt.toLowerCase()}` : "media.mp4";
         setUploadProgress({ percent: 90, message: "Uploading video to cloud storage..." });
         const uploaded = await uploadToCloudStorage(sized.blob, cloudName, {
@@ -289,6 +285,7 @@ function VaultMediaView() {
   // Save New Media
   const handleCreateMedia = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingFile || savingMedia) return;
     const externalUrl = newExternalUrl.trim();
     const usageUrl = mediaUsageUrl(newUsageUrl);
     if (newUsageUrl.trim() && !usageUrl) {
@@ -304,6 +301,7 @@ function VaultMediaView() {
       return;
     }
 
+    const stagedVideoFiles: string[] = [];
     setSavingMedia(true);
     try {
       const usedCodes = getUsedMediaCodes();
@@ -340,6 +338,22 @@ function VaultMediaView() {
         return;
       }
 
+      let hqVideoSrc: string | undefined;
+      const uploadPair = async (sized: SizedMediaResult) => {
+        if (!sized.blob || !sized.hqBlob || !sized.thumbUrl)
+          throw new Error("Missing video version or thumbnail.");
+        const upload = async (blob: Blob, name: string) => {
+          const { url } = await uploadToCloudStorage(blob, name, {
+            onProgress: (percent) =>
+              setUploadProgress({ percent, message: "Uploading " + name + " " + percent + "%" }),
+          });
+          stagedVideoFiles.push(url);
+          return url;
+        };
+        const web = await upload(sized.blob, "media.webm");
+        hqVideoSrc = await upload(sized.hqBlob, "media-hq.mp4");
+        return web;
+      };
       let imgSrc = "";
       let thumbSrc = "";
       let isVideo = false;
@@ -351,7 +365,10 @@ function VaultMediaView() {
         videoDurationSeconds = newSizedMedia.durationSec;
         const rawExt = newSizedMedia.rawExt || (isVideo ? ".mp4" : ".jpg");
         ext = rawExt.toUpperCase();
-        if (newSizedMedia.blob) {
+        if (newSizedMedia.isVideo) {
+          imgSrc = await uploadPair(newSizedMedia);
+          thumbSrc = newSizedMedia.thumbUrl;
+        } else if (newSizedMedia.blob) {
           const uploaded = await uploadToCloudStorage(
             newSizedMedia.blob,
             `media${rawExt.toLowerCase()}`,
@@ -386,16 +403,19 @@ function VaultMediaView() {
         const sized = await processMediaUpload(
           new File([blob], originalName, { type: blob.type }),
           {
-            compressOversizedVideo: true,
+            vaultVideoPair: true,
+            onProgress: (percent, message) => setUploadProgress({ percent, message }),
           },
         );
         try {
           isVideo = sized.isVideo;
           videoDurationSeconds = sized.durationSec;
           ext = (sized.rawExt || extFromMediaSrc(externalUrl)).toUpperCase();
-          imgSrc = sized.blob
-            ? (await uploadToCloudStorage(sized.blob, `media${ext.toLowerCase()}`)).url
-            : sized.fullUrl;
+          imgSrc = sized.isVideo
+            ? await uploadPair(sized)
+            : sized.blob
+              ? (await uploadToCloudStorage(sized.blob, `media${ext.toLowerCase()}`)).url
+              : sized.fullUrl;
           thumbSrc = sized.thumbUrl;
         } finally {
           if (sized.fullUrl.startsWith("blob:")) URL.revokeObjectURL(sized.fullUrl);
@@ -403,9 +423,12 @@ function VaultMediaView() {
       }
 
       imgSrc = await publishInlineMedia(imgSrc, `media${ext.toLowerCase()}`);
-      thumbSrc = await publishInlineMedia(thumbSrc, "thumbnail.jpg");
+      const thumbnailName =
+        hqVideoSrc && thumbSrc.startsWith("data:image/webp") ? "thumbnail.webp" : "thumbnail.jpg";
+      thumbSrc = await publishInlineMedia(thumbSrc, thumbnailName);
       const dynamicTitle = newTitle.trim() || `${dynamicCode}${ext}`;
 
+      if (hqVideoSrc) stagedVideoFiles.push(thumbSrc);
       const newMedia: VaultMediaItem = {
         id: `custom-media-${uniqueCode}`,
         uniqueCode,
@@ -427,11 +450,13 @@ function VaultMediaView() {
         pairedBoxes: newPairs,
         isVideo,
         videoDurationSeconds,
+        ...(hqVideoSrc && { hqVideoSrc }),
         taxonomyModifiedByUser: true,
         createdAt: new Date().toISOString(),
       };
 
       saveVaultMedia(newMedia);
+      stagedVideoFiles.length = 0;
       setCurrentPage(1);
       setShowAddModal(false);
       // Reset form
@@ -447,8 +472,13 @@ function VaultMediaView() {
       setNewProject("");
       setNewPairs([]);
     } catch (err) {
+      if (stagedVideoFiles.length) {
+        const queued = queueMediaCleanup(stagedVideoFiles);
+        await runMediaCleanup(queued).catch(() => {}); // Retried by Vault on next visit.
+      }
       alert(`Error saving media: ${(err instanceof Error && err.message) || "Unexpected error"}`);
     } finally {
+      setUploadProgress(null);
       setSavingMedia(false);
     }
   };
@@ -545,26 +575,6 @@ function VaultMediaView() {
             <span className="text-white font-bold">{freeCodesCount}</span>
             <span className="text-[10px] text-neutral-500">Free 4-Digit Codes</span>
           </div>
-
-          {deletedCounts.media > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    `Restore ${deletedCounts.media} deleted built-in media key(s) back to Vault & website?`,
-                  )
-                ) {
-                  restoreDeletedVaultMedia();
-                }
-              }}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 font-mono text-[11px] hover:bg-amber-500/25 transition-all cursor-pointer"
-              title="Restore deleted built-in media back into Vault"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Restore Built-in Media ({deletedCounts.media})</span>
-            </button>
-          )}
 
           <button
             type="button"
@@ -779,7 +789,7 @@ function VaultMediaView() {
                   Upload Media File (Image or Video) *
                 </label>
                 <div className="border border-dashed border-white/20 hover:border-[#2CE3C0] rounded-xl p-5 text-center transition-colors bg-black/40">
-                  {uploadingFile ? (
+                  {uploadingFile || (savingMedia && uploadProgress) ? (
                     <div className="py-6 flex flex-col items-center gap-2.5 text-xs text-[#2CE3C0] font-mono">
                       <div className="w-6 h-6 border-2 border-[#2CE3C0] border-t-transparent animate-spin rounded-full" />
                       <span>
@@ -799,7 +809,7 @@ function VaultMediaView() {
                   ) : newSizedMedia ? (
                     <div className="flex items-center gap-4 text-left">
                       <div className="w-20 h-20 rounded-lg overflow-hidden bg-black shrink-0 relative">
-                        {newSizedMedia.isVideo ? (
+                        {newSizedMedia.isVideo && !newSizedMedia.thumbUrl ? (
                           <div className="w-full h-full flex items-center justify-center bg-black">
                             <Film className="w-8 h-8 text-[#2CE3C0]" />
                           </div>
@@ -813,16 +823,28 @@ function VaultMediaView() {
                       </div>
                       <div className="space-y-1 font-mono text-[11px]">
                         <span className="text-[#2CE3C0] font-semibold block">
-                          {newSizedMedia.compressedFromKb
-                            ? `Compressed ${(newSizedMedia.compressedFromKb / 1024).toFixed(1)} MB -> ${(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB (Studio Spec)`
-                            : "Ready to publish"}
+                          {newSizedMedia.hqBlob
+                            ? "HQ " +
+                              (newSizedMedia.hqBlob.size / 1e6).toFixed(2) +
+                              " MB / WebM " +
+                              ((newSizedMedia.blob?.size ?? 0) / 1e6).toFixed(2) +
+                              " MB"
+                            : newSizedMedia.compressedFromKb
+                              ? `Compressed ${(newSizedMedia.compressedFromKb / 1024).toFixed(1)} MB -> ${(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB (Studio Spec)`
+                              : "Ready to publish"}
                         </span>
                         <span className="text-neutral-400 block">
-                          Dimensions: {newSizedMedia.width}x{newSizedMedia.height}px
+                          {newSizedMedia.hqBlob ? "WebM" : "Dimensions"}: {newSizedMedia.width}x
+                          {newSizedMedia.height}px
                         </span>
                         <span className="text-neutral-400 block">
-                          Full: {(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB (
-                          {newSizedMedia.fullSizeKb} KB) | Thumb: {newSizedMedia.thumbSizeKb} KB
+                          {!newSizedMedia.hqBlob && (
+                            <>
+                              Full: {(newSizedMedia.fullSizeKb / 1024).toFixed(1)} MB (
+                              {newSizedMedia.fullSizeKb} KB) |{" "}
+                            </>
+                          )}
+                          Thumb: {newSizedMedia.thumbSizeKb} KB
                         </span>
 
                         <label className="text-xs text-[#2CE3C0] underline cursor-pointer inline-block pt-1">
@@ -863,6 +885,7 @@ function VaultMediaView() {
                 </label>
                 <input
                   type="url"
+                  disabled={uploadingFile || savingMedia}
                   value={newExternalUrl}
                   onChange={(e) => {
                     setNewExternalUrl(e.target.value);
@@ -882,7 +905,7 @@ function VaultMediaView() {
                   type="text"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Leave blank to auto-name with dynamic code (.JPG / .MP4)"
+                  placeholder="Leave blank to use the dynamic code and file extension"
                   className="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#2CE3C0]"
                 />
               </div>

@@ -9,6 +9,7 @@
   Output,
   QUALITY_HIGH,
   WebMInputFormat,
+  WebMOutputFormat,
 } from "mediabunny";
 
 const uploadLimit = 500 * 1024 * 1024;
@@ -128,6 +129,121 @@ export async function prepareWebVideo(
         { cause: error },
       );
     }
+  } finally {
+    input.dispose();
+  }
+}
+
+/** Only newly imported Vault videos use paired playback files. */
+export async function prepareVaultVideo(
+  file: File,
+  browserDuration: number,
+  onProgress?: (percent: number, message: string) => void,
+) {
+  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+  try {
+    const video = await input.getPrimaryVideoTrack();
+    if (!video) throw new Error("This file has no video track.");
+    const [width, height, audio, duration] = await Promise.all([
+      video.getDisplayWidth(),
+      video.getDisplayHeight(),
+      input.getAudioTracks(),
+      browserDuration > 0 ? browserDuration : input.computeDuration(),
+    ]);
+    if (!Number.isFinite(duration) || duration <= 0) throw new Error("Cannot read video length.");
+
+    const encode = async (web: boolean, limit: number) => {
+      const label = web ? "WebM" : "HQ MP4";
+      const audioRate = web ? 96_000 : 192_000;
+      // Leave room for audio, container overhead and variable bitrate overshoot.
+      let rate = Math.min(
+        web ? 3_200_000 : 8_000_000,
+        ((limit * 8) / duration) * (web ? 0.88 : 0.98) - audio.length * audioRate,
+      );
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const shortEdge = web ? [720, 540, 360, 240][attempt] : 1080;
+        const scale = Math.min(
+          1,
+          shortEdge / Math.min(width, height),
+          (shortEdge * 16) / 9 / Math.max(width, height),
+        );
+        const size = {
+          width: Math.max(2, Math.round((width * scale) / 2) * 2),
+          height: Math.max(2, Math.round((height * scale) / 2) * 2),
+        };
+        const target = new BufferTarget();
+        const output = new Output({
+          target,
+          format: web ? new WebMOutputFormat() : new Mp4OutputFormat({ fastStart: "in-memory" }),
+        });
+        const conversion = await Conversion.init({
+          input,
+          output,
+          tracks: "all",
+          video: {
+            ...size,
+            fit: "contain",
+            codec: web ? "vp9" : "avc",
+            bitrate: Math.max(32000, Math.floor(rate)),
+            forceTranscode: true,
+            keyFrameInterval: 2,
+          },
+          audio: {
+            codec: web ? "opus" : "aac",
+            bitrate: web ? [audioRate, 80000, 64000, 48000][attempt] : audioRate,
+            forceTranscode: true,
+          },
+          showWarnings: false,
+        });
+        if (
+          !conversion.isValid ||
+          !conversion.utilizedTracks.includes(video) ||
+          audio.some((track) => !conversion.utilizedTracks.includes(track))
+        ) {
+          throw new Error(
+            "Cannot encode " + label + " with all audio tracks. Try desktop Chrome or Edge.",
+          );
+        }
+        conversion.onProgress = (p) =>
+          onProgress?.(
+            (web ? 50 : 6) + Math.round(p * 43),
+            (attempt ? "Resizing " : "Encoding ") + label + "...",
+          );
+        await conversion.execute();
+        const buffer = target.buffer;
+        if (!buffer?.byteLength) throw new Error("Empty " + label + " output.");
+        const bytes = buffer.byteLength;
+        if (bytes > limit) {
+          rate *= Math.min(0.8, (0.9 * limit) / bytes);
+          continue;
+        }
+        const blob = new Blob([buffer], { type: web ? "video/webm" : "video/mp4" });
+        const check = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
+        try {
+          const [track, tracks, length] = await Promise.all([
+            check.getPrimaryVideoTrack(),
+            check.getAudioTracks(),
+            check.computeDuration(),
+          ]);
+          if (
+            !track ||
+            tracks.length !== audio.length ||
+            !length ||
+            Math.abs(length - duration) > Math.max(0.35, duration * 0.005)
+          ) {
+            throw new Error("Incomplete " + label + " output. Try another source video.");
+          }
+          return { ...size, blob };
+        } finally {
+          check.dispose();
+        }
+      }
+      throw new Error("Could not meet the " + label + " size limit. No video was uploaded.");
+    };
+
+    const hq = await encode(false, Math.min(uploadLimit, Math.floor(duration * 1_000_000)));
+    const web = await encode(true, Math.floor((hq.blob.size - 1) / 2));
+    return { ...web, hqBlob: hq.blob, duration, extension: ".webm" };
   } finally {
     input.dispose();
   }

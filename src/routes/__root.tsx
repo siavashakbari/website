@@ -120,22 +120,22 @@ export const Route = createRootRouteWithContext<{
           type: "font/woff2",
           crossOrigin: "anonymous",
         },
-        {
-          rel: "preload",
-          href: peydaRegular,
-          as: "font",
-          type: "font/ttf",
-          crossOrigin: "anonymous",
-        },
-        {
-          rel: "preload",
-          href: peydaSemibold,
-          as: "font",
-          type: "font/woff2",
-          crossOrigin: "anonymous",
-        },
         ...(locale === "fa"
           ? ([
+              {
+                rel: "preload",
+                href: peydaRegular,
+                as: "font",
+                type: "font/ttf",
+                crossOrigin: "anonymous",
+              },
+              {
+                rel: "preload",
+                href: peydaSemibold,
+                as: "font",
+                type: "font/woff2",
+                crossOrigin: "anonymous",
+              },
               {
                 rel: "preload",
                 href: peydaMedium,
@@ -170,6 +170,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
+    // Menus can restore focus programmatically after a pointer dismissal.
+    const pointerFocus = () => root.toggleAttribute("data-pointer-focus", true);
+    const keyboardFocus = () => root.removeAttribute("data-pointer-focus");
+    window.addEventListener("pointerdown", pointerFocus, true);
+    window.addEventListener("keydown", keyboardFocus, true);
     const finePointer = window.matchMedia(
       "(any-hover: hover) and (any-pointer: fine) and (forced-colors: none)",
     );
@@ -233,6 +238,9 @@ function RootShell({ children }: { children: ReactNode }) {
     root.addEventListener("pointerleave", clear);
     finePointer.addEventListener("change", clear);
     return () => {
+      window.removeEventListener("pointerdown", pointerFocus, true);
+      window.removeEventListener("keydown", keyboardFocus, true);
+      keyboardFocus();
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerdown", move);
       window.removeEventListener("blur", clear);
@@ -256,7 +264,7 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 const navLinkClass =
-  "top-nav-link flex min-h-11 items-center font-body uppercase leading-none tracking-widest focus-visible:outline-2 focus-visible:outline-secondary";
+  "top-nav-link flex min-h-11 items-center font-body uppercase leading-none tracking-widest";
 
 function TopNavLabel({ children }: { children: string }) {
   return (

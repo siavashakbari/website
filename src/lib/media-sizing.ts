@@ -29,10 +29,12 @@ export interface SizedMediaResult {
   durationSec?: number;
   isVideo: boolean;
   blob?: Blob;
+  hqBlob?: Blob;
   rawExt?: string;
 }
 
 export interface ProcessMediaOptions {
+  vaultVideoPair?: boolean;
   /** Progress callback `(percent 0..100, statusMessage)` during optimization/compression */
   onProgress?: (percent: number, message: string) => void;
   /** Compress oversized videos to the studio's web playback size. */
@@ -269,8 +271,12 @@ async function processVideoFile(
 
   let prepared;
   try {
-    const { prepareWebVideo } = await import("@/lib/webcodecs-transcoder");
-    prepared = await prepareWebVideo(file, probe.durationSec, compressOversizedVideo, onProgress);
+    const { prepareWebVideo, prepareVaultVideo } = await import("@/lib/webcodecs-transcoder");
+    if (options.vaultVideoPair && !probe.thumbUrl)
+      throw new Error("Unable to extract a thumbnail. Choose a video this browser can play.");
+    prepared = options.vaultVideoPair
+      ? await prepareVaultVideo(file, probe.durationSec, onProgress)
+      : await prepareWebVideo(file, probe.durationSec, compressOversizedVideo, onProgress);
   } catch (error) {
     URL.revokeObjectURL(probe.fileUrl);
     throw error;
@@ -291,6 +297,7 @@ async function processVideoFile(
     durationSec: prepared.duration,
     isVideo: true,
     blob: prepared.blob,
+    hqBlob: "hqBlob" in prepared && prepared.hqBlob instanceof Blob ? prepared.hqBlob : undefined,
     rawExt: prepared.extension,
   };
 }

@@ -14,6 +14,7 @@ const formatTime = (seconds: number) => {
 
 export interface VideoPlayerProps {
   src: string;
+  hqSrc?: string;
   poster?: string;
   title?: string;
   className?: string;
@@ -25,6 +26,7 @@ export interface VideoPlayerProps {
 
 export const VideoPlayer = ({
   src,
+  hqSrc,
   poster,
   title,
   className,
@@ -52,6 +54,21 @@ export const VideoPlayer = ({
     },
     [autoPlay],
   );
+  const [hq, setHq] = useState(false);
+  const [failedQuality, setFailedQuality] = useState<"HQ" | "WebM" | null>(null);
+  const pendingSwitch = useRef<{ time: number; playing: boolean } | null>(null);
+
+  function switchQuality(nextHq: boolean) {
+    const video = videoRef.current;
+    if (!video || !hqSrc) return;
+    const resume = pendingSwitch.current ?? { time: video.currentTime, playing: !video.paused };
+    pendingSwitch.current = resume;
+    setHq(nextHq);
+    // Reuse the same media element to retain volume, mute and browser playback permission.
+    video.src = nextHq ? hqSrc : src;
+    if (resume.playing) void video.play().catch(() => {});
+  }
+
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [showControls, setShowControls] = useState(true);
@@ -157,9 +174,24 @@ export const VideoPlayer = ({
         onSeeked={syncTime}
         onProgress={syncTime}
         onLoadedMetadata={(event) => {
-          const { videoWidth, videoHeight } = event.currentTarget;
+          const video = event.currentTarget;
+          const { videoWidth, videoHeight } = video;
+          if (pendingSwitch.current) {
+            video.currentTime = Math.min(pendingSwitch.current.time, video.duration || Infinity);
+            pendingSwitch.current = null;
+          }
           if (videoWidth && videoHeight) onRatioChange?.(videoWidth / videoHeight);
           syncTime();
+        }}
+        onError={(event) => {
+          if (!hqSrc || failedQuality) return;
+          const video = event.currentTarget;
+          pendingSwitch.current ??= {
+            time: video.currentTime || currentTime,
+            playing: isPlaying || (autoPlay && !video.currentTime),
+          };
+          setFailedQuality(hq ? "HQ" : "WebM");
+          switchQuality(!hq);
         }}
         onDurationChange={syncTime}
         onEmptied={() => {
@@ -179,33 +211,68 @@ export const VideoPlayer = ({
 
       {/* TOP HEADER: Centered Project Title Pill & Close Button */}
       <div className="absolute top-5 inset-x-5 z-30 flex items-center justify-between pointer-events-none">
-        <div className="w-10" />
+        <div className={hqSrc ? "w-22 shrink-0" : "w-10"} />
 
         {/* Centered Title Pill */}
         {title && (
-          <div className="pointer-events-auto px-6 py-2 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 shadow-lg flex items-center justify-center">
-            <span className="text-[#EFEFEF] font-medium text-sm tracking-wide whitespace-nowrap">
+          <div
+            className={cn(
+              "pointer-events-auto py-2 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 shadow-lg flex items-center justify-center",
+              hqSrc ? "min-w-0 mx-2 px-4" : "px-6",
+            )}
+          >
+            <span
+              className={cn(
+                "text-[#EFEFEF] font-medium text-sm tracking-wide",
+                hqSrc ? "truncate" : "whitespace-nowrap",
+              )}
+            >
               {title}
             </span>
           </div>
         )}
 
-        {/* Close Button */}
-        {onClose ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onClose();
-            }}
-            className="pointer-events-auto h-10 w-10 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center justify-center text-[#EFEFEF] hover:bg-white/20 transition-all cursor-pointer focus:outline-none"
-            aria-label="Close video player"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        ) : (
-          <div className="w-10" />
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {hqSrc && (
+            <button
+              type="button"
+              aria-label="High quality"
+              aria-pressed={hq}
+              disabled={!!failedQuality}
+              title={
+                failedQuality
+                  ? failedQuality + " unavailable"
+                  : hq
+                    ? "Switch to WebM"
+                    : "Play in high quality"
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                switchQuality(!hq);
+                resetHideTimer();
+              }}
+              className="pointer-events-auto h-10 w-10 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center justify-center text-[#EFEFEF] text-xs font-bold hover:bg-white/20 aria-pressed:text-[#3febcc] aria-pressed:border-[#3febcc] transition-colors cursor-pointer disabled:cursor-default disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-secondary"
+            >
+              HQ
+            </button>
+          )}
+          {/* Close Button */}
+          {onClose ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+              className="pointer-events-auto h-10 w-10 rounded-full bg-black/50 backdrop-blur-xl border border-white/10 flex items-center justify-center text-[#EFEFEF] hover:bg-white/20 transition-all cursor-pointer focus:outline-none"
+              aria-label="Close video player"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          ) : (
+            <div className="w-10" />
+          )}
+        </div>
       </div>
 
       {/* OVERLAID BOTTOM CONTROLS (Screenshot Style) */}

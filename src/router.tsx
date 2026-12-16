@@ -16,6 +16,7 @@ export const getRouter = () => {
   // requested locale before route matching; all stored route keys stay neutral.
   const locale: LocaleState = { current: DEFAULT_LOCALE };
 
+  let initialRender = true;
   const router = createRouter({
     routeTree,
     context: { queryClient, locale },
@@ -33,12 +34,17 @@ export const getRouter = () => {
         return url;
       },
     },
-    scrollRestoration: true,
+    // Hydration may finish after the visitor has scrolled the server HTML.
+    scrollRestoration: () =>
+      typeof window !== "undefined" && (!initialRender || window.scrollY === 0),
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
     notFoundMode: "root",
     defaultNotFoundComponent: NotFoundPage,
   });
 
+  router.subscribe("onRendered", () => {
+    initialRender = false;
+  });
   return router;
 };
