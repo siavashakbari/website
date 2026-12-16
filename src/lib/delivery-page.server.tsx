@@ -101,8 +101,12 @@ export async function serveDelivery(request: Request) {
       "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
   });
   if (request.method === "POST") {
+    // The reverse proxy may pass an internal HTTP URL to the app.
+    const origin = request.headers.get("origin");
+    const publicOrigin =
+      origin === "https://www.siavashakbari.ir" || origin === "https://siavashakbari.ir";
     if (
-      request.headers.get("origin") !== url.origin ||
+      (!publicOrigin && origin !== url.origin) ||
       !request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") ||
       Number(request.headers.get("content-length")) > 5000
     )
@@ -123,7 +127,7 @@ export async function serveDelivery(request: Request) {
         portal +
         "; Max-Age=" +
         (leaving ? 0 : 86400) +
-        (url.protocol === "https:" ? "; Secure" : ""),
+        (publicOrigin || url.protocol === "https:" ? "; Secure" : ""),
     );
     return new Response(null, { status: 303, headers });
   }

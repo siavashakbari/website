@@ -1,7 +1,7 @@
 # Graph Report - Creative Showcase Studio  (2026-12-16)
 
 ## Corpus Check
-- 221 files · ~253,818 words
+- 221 files · ~253,849 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 23 file(s) not represented in the graph (top: .ttf 9, (none) 4, .css 4)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `adf5ed77`
+- Built from commit: `cb94379b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -99,8 +99,8 @@
 3. `FileRoutesByPath` - 54 edges
 4. `localizedText()` - 53 edges
 5. `react` - 51 edges
-6. `withLocale()` - 36 edges
-7. `normalizeProjectSlug()` - 36 edges
+6. `normalizeProjectSlug()` - 36 edges
+7. `withLocale()` - 36 edges
 8. `currentLocale()` - 35 edges
 9. `isContentReady()` - 35 edges
 10. `ProjectManagementInputError` - 34 edges
@@ -108,14 +108,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `send()` --calls--> `save()`  [EXTRACTED]
   scripts/test-assets-delivery.mjs → src/lib/delivery-store.server.ts
-- `RootShell()` --calls--> `useLocale()`  [EXTRACTED]
-  src/routes/__root.tsx → src/lib/use-locale.ts
-- `VaultMediaView()` --indirect_call--> `subscribeToVaultStore()`  [INFERRED]
-  src/routes/vault.media.tsx → src/lib/vault-store.ts
-- `MediaCoverPickerModal()` --indirect_call--> `subscribeToVaultStore()`  [INFERRED]
-  src/routes/vault.pages.tsx → src/lib/vault-store.ts
-- `VaultPagesView()` --indirect_call--> `subscribeToVaultStore()`  [INFERRED]
-  src/routes/vault.pages.tsx → src/lib/vault-store.ts
+- `browserSnapshot()` --calls--> `isContentReady()`  [EXTRACTED]
+  src/lib/vault-store.ts → src/lib/published-store.ts
+- `getRouter()` --indirect_call--> `NotFoundPage()`  [INFERRED]
+  src/router.tsx → src/components/NotFoundPage.tsx
+- `notifyProjectManagementTask()` --indirect_call--> `fetch()`  [INFERRED]
+  src/lib/project-management-telegram.server.ts → src/server.ts
+- `receiveProjectManagementTelegram()` --indirect_call--> `fetch()`  [INFERRED]
+  src/lib/project-management-telegram.server.ts → src/server.ts
 
 ## Import Cycles
 - None detected.
@@ -413,11 +413,11 @@ Nodes (13): @tailwindcss/vite@^4.2.1, vite-tsconfig-paths@^6.0.2, nitro@3.0.2606
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `@tanstack/react-router` connect `@tanstack/react-router` to `vault.site-content.tsx`, `project-management-export.server.ts`, `sitemap[.]xml.ts`, `ProjectManagementWorkspace.tsx`, `about.tsx`, `CoverTile.tsx`, `package.json`, `$discipline.$specialty.$project.index.tsx`, `published-seo.server.ts`, `delivery-store.server.ts`, `buildMediaLiveDetailUrl`, `project-management-telegram.server.ts`, `lucide-react`, `vault.resources.tsx`, `DisciplinesMarquee.tsx`, `api.project-management.ts`, `studio-store.ts`, `locale.ts`, `InvoiceManager.tsx`, `vault.assets-delivery.tsx`, `vault.media.tsx`, `react`, `brand-discovery.tsx`, `blog-posts.ts`, `api.private-content.ts`, `ProjectManagementInputError`, `seo.ts`, `api.contact.ts`, `package.json`, `$discipline.$specialty.index.tsx`, `ui-types/index.ts`, `api.blob-media.ts`, `vault.pages.tsx`, `__root.tsx`, `DedicatedPhotoView.tsx`, `storage.server.ts`?**
-  _High betweenness centrality (0.143) - this node is a cross-community bridge._
+  _High betweenness centrality (0.114) - this node is a cross-community bridge._
 - **Should `projects.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.006688963210702341 - nodes in this community are weakly interconnected._
 - **Why does `react` connect `react` to `vault.site-content.tsx`, `sitemap[.]xml.ts`, `ProjectManagementWorkspace.tsx`, `about.tsx`, `CoverTile.tsx`, `package.json`, `$discipline.$specialty.$project.index.tsx`, `buildMediaLiveDetailUrl`, `lucide-react`, `vault.resources.tsx`, `DisciplinesMarquee.tsx`, `locale.ts`, `InvoiceManager.tsx`, `published-store.ts`, `cn`, `vault.assets-delivery.tsx`, `vault.media.tsx`, `brand-discovery.tsx`, `blog-posts.ts`, `BinaryBannerCanvas.tsx`, `local-media-db.ts`, `package.json`, `$discipline.$specialty.index.tsx`, `ui-types/index.ts`, `FlowViewport`, `vault.pages.tsx`, `__root.tsx`, `DedicatedPhotoView.tsx`?**
-  _High betweenness centrality (0.093) - this node is a cross-community bridge._
+  _High betweenness centrality (0.082) - this node is a cross-community bridge._
 - **Should `20261208000100_studio.sql` be split into smaller, more focused modules?**
   _Cohesion score 0.06976744186046512 - nodes in this community are weakly interconnected._
 - **Why does `lucide-react` connect `blog-posts.ts` to `sitemap[.]xml.ts`, `ProjectManagementWorkspace.tsx`, `about.tsx`, `package.json`, `$discipline.$specialty.$project.index.tsx`, `buildMediaLiveDetailUrl`, `lucide-react`, `vault.resources.tsx`, `@tanstack/react-router`, `InvoiceManager.tsx`, `cn`, `vault.assets-delivery.tsx`, `vault.media.tsx`, `react`, `brand-discovery.tsx`, `package.json`, `FlowViewport`, `vault.pages.tsx`, `__root.tsx`, `DedicatedPhotoView.tsx`?**
