@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { current, file, login, logout } from "./delivery-store.server";
 import { createHash } from "node:crypto";
-import { colorCodes, portal, type Brand } from "./delivery";
+import { clientCards, colorCodes, downloadNotice, portal, type Brand } from "./delivery";
 const cardScript = `document.addEventListener("click",async event=>{
  const invoice=event.target.closest("a[data-invoice]");
  if(invoice && !event.metaKey && !event.ctrlKey && !event.shiftKey){
@@ -72,7 +72,7 @@ function page(brand?: Brand, error = false) {
                   <h1>{brand.name}</h1>
                 </div>
                 <div className="grid">
-                  {brand.cards.map((c) => (
+                  {clientCards(brand.cards).map((c) => (
                     <article key={c.id}>
                       {c.hex && <div style={{ backgroundColor: c.hex, height: 230 }} />}
                       {c.preview && <img loading="lazy" src={image(c.preview)} alt="" />}
@@ -209,6 +209,12 @@ async function handleDelivery(request: Request) {
   if (id) {
     const response = brand && (await file(brand.id, id));
     if (!response) return new Response("File unavailable", { status: 404, headers });
+    const notice = request.method === "GET" && brand && downloadNotice(brand, id);
+    if (notice) {
+      void import("./project-management-telegram.server")
+        .then(({ notifyDeliveryDownload }) => notifyDeliveryDownload(notice))
+        .catch(() => console.warn("Assets Delivery Telegram notification failed"));
+    }
     if (
       request.headers.get("accept") === "application/pdf" &&
       response.headers.get("content-type") === "application/pdf"

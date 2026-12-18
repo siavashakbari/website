@@ -1,5 +1,5 @@
 import test from "node:test";
-import { colorCodes } from "../src/lib/delivery.ts";
+import { clientCards, colorCodes, downloadNotice } from "../src/lib/delivery.ts";
 import { jsPDF } from "jspdf";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -22,6 +22,20 @@ function send(values) {
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return save(data);
 }
+test("client order preserves upload order within groups and leaves the catalog unchanged", () => {
+  const cards = ["invoice", "color", undefined, "files", "color", "invoice"].map((mode, id) => ({
+    mode,
+    id,
+  }));
+  assert.deepEqual(
+    clientCards(cards).map((card) => card.id),
+    [2, 3, 1, 4, 0, 5],
+  );
+  assert.deepEqual(
+    cards.map((card) => card.id),
+    [0, 1, 2, 3, 4, 5],
+  );
+});
 test("color values handle black, white and a mixed color", () => {
   assert.equal(colorCodes("#000000").CMYK, "0%, 0%, 0%, 100%");
   assert.equal(colorCodes("#FFFFFF").CMYK, "0%, 0%, 0%, 0%");
@@ -51,6 +65,9 @@ test("color and PDF cards validate input and preserve the original invoice", asy
   const original = doc.output("arraybuffer");
   await add({ ...fields, invoice: new File([original], "bill.pdf") });
   const invoice = account().cards[1];
+  assert.equal(downloadNotice(account(), invoice.preview), undefined);
+  assert.equal(downloadNotice(account(), account().logo), undefined);
+  assert.match(downloadNotice(account(), invoice.formats[0].id), /Invoice download.*bill.pdf/s);
   assert.equal(invoice.formats.length, 1);
   assert.equal(invoice.formats[0].label, "Download Invoice");
   const response = await file(brand, invoice.formats[0].id);
@@ -93,6 +110,11 @@ test("brand credentials, session isolation and custom downloads", async () => {
   assert.equal(restored.current(restoredToken).cards.length, 1);
   const saved = current(token).cards[0];
   const id = saved.formats[0].id;
+  assert.equal(downloadNotice(current(other), id), undefined);
+  assert.equal(
+    downloadNotice(current(token), id),
+    "Asset download\nClient: Brand (one)\nItem: Mark\nFile: mark.ai",
+  );
   assert.equal(await file(second, id), undefined);
   const download = await file(first, id);
   assert.match(download.headers.get("content-disposition"), /attachment.*mark.ai/);

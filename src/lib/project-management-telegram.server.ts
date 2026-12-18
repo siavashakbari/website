@@ -33,6 +33,7 @@ import {
   result,
   stagePayment,
   projectManagementRows,
+  projectManagementDb,
   projectManagementWrite,
   table,
   takeRateLimit,
@@ -77,6 +78,15 @@ async function telegram(db: ProjectManagementDb) {
       "Connect your private chat in Project Management Settings.",
     );
   return { botId, chat };
+}
+
+export async function notifyDeliveryDownload(text: string) {
+  const { botId, chat } = await telegram(projectManagementDb());
+  await sendTelegram(botId, "sendMessage", {
+    chat_id: chat,
+    text,
+    link_preview_options: { is_disabled: true },
+  });
 }
 
 async function botApi<T>(
