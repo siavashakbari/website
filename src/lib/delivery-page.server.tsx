@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+import { House } from "lucide-react";
+import { Logo } from "../components/Logo";
 import { renderToStaticMarkup } from "react-dom/server";
 import { current, file, login, logout } from "./delivery-store.server";
 import { createHash } from "node:crypto";
@@ -36,7 +39,14 @@ const cardScript = `document.addEventListener("click",async event=>{
 });`;
 const scriptHash = createHash("sha256").update(cardScript).digest("base64");
 const css = `
-*{box-sizing:border-box}body{margin:0;background:#0b0c0d;color:#fafafa;font:15px/1.5 Arial,sans-serif;min-height:100svh}body,main{display:flex;flex-direction:column}main{flex:1;width:min(1140px,92%);margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}header,footer{padding:21px 4%;border-bottom:1px solid #ffffff20}footer{border:0;border-top:1px solid #ffffff20;color:#aaa;font-size:12px;margin-top:48px}strong,small{font:600 11px/1.5 monospace;letter-spacing:.14em;text-transform:uppercase}small{color:#36e6c3}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.045em;line-height:1.12;margin:14px 0}p{color:#aaa;margin:0 0 24px}button,a,input{font:inherit;color:inherit;border:1px solid #ffffff30;background:transparent;padding:10px 18px;border-radius:32px;text-decoration:none}a,button{cursor:pointer;font-size:13px;font-weight:bold}a:hover,button:hover,:focus-visible{border-color:#36e6c3;color:#36e6c3}input{display:block;width:100%;margin:7px 0 18px;border-radius:10px;background:#0c0d0e;padding:14px}label{font-size:13px}.login,article{background:#151618;border:1px solid #ffffff18;border-radius:20px;overflow:hidden}.login{margin:auto;width:min(100%,416px);padding:clamp(22px,4vw,36px)}.login button{background:#36e6c3;color:#071812;width:100%;padding:14px;margin-top:6px;font-size:15px}main:has(.login){padding-top:48px}.hero{text-align:center;padding:52px 0 38px}.hero img{width:min(360px,80%);height:150px;object-fit:contain;display:block;margin:auto auto 28px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:18px}article{display:flex;flex-direction:column}article img{width:100%;height:230px;object-fit:contain;padding:32px;background:#eee}h2{font-size:18px;margin:20px;overflow-wrap:anywhere}h1,a{overflow-wrap:anywhere}.row{margin:auto 20px 20px;justify-content:start;flex-wrap:wrap;gap:8px}.error{color:#ffb6aa}a:after{content:" ↓";color:#36e6c3}header span{font-size:13px;color:#bbb}
+.wordmark{width:min(38vw,211px);height:auto;min-width:0}
+header form{display:flex;align-items:center;gap:10px;flex-shrink:0}
+header button{min-height:44px}
+.home{display:grid;place-items:center;width:44px;height:44px;padding:0}
+.divider{grid-column:1/-1;display:flex;align-items:center;gap:16px;margin:0;color:#ddd;font:600 13px/1.5 monospace;letter-spacing:.12em;text-transform:uppercase}
+.divider::after{content:"";flex:1;height:1px;background:#ffffff30}
+.divider:not(:first-child){margin-top:24px}
+*{box-sizing:border-box}body{margin:0;background:#0b0c0d;color:#fafafa;font:15px/1.5 Arial,sans-serif;min-height:100svh}body,main{display:flex;flex-direction:column}main{flex:1;width:min(1140px,92%);margin:auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}header,footer{padding:21px 4%;border-bottom:1px solid #ffffff20}footer{border:0;border-top:1px solid #ffffff20;color:#aaa;font-size:12px;margin-top:48px}small{font:600 11px/1.5 monospace;letter-spacing:.14em;text-transform:uppercase}small{color:#36e6c3}h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.045em;line-height:1.12;margin:14px 0}p{color:#aaa;margin:0 0 24px}button,a,input{font:inherit;color:inherit;border:1px solid #ffffff30;background:transparent;padding:10px 18px;border-radius:32px;text-decoration:none}a,button{cursor:pointer;font-size:13px;font-weight:bold}a:hover,button:hover,:focus-visible{border-color:#36e6c3;color:#36e6c3}input{display:block;width:100%;margin:7px 0 18px;border-radius:10px;background:#0c0d0e;padding:14px}label{font-size:13px}.login,article{background:#151618;border:1px solid #ffffff18;border-radius:20px;overflow:hidden}.login{margin:auto;width:min(100%,416px);padding:clamp(22px,4vw,36px)}.login button{background:#36e6c3;color:#071812;width:100%;padding:14px;margin-top:6px;font-size:15px}main:has(.login){padding-top:48px}.hero{text-align:center;padding:52px 0 38px}.hero img{width:min(360px,80%);height:150px;object-fit:contain;display:block;margin:auto auto 28px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:18px}article{display:flex;flex-direction:column}article img{width:100%;height:230px;object-fit:contain;padding:32px;background:#eee}h3{font-size:18px;margin:20px;overflow-wrap:anywhere}h1,a{overflow-wrap:anywhere}.row{margin:auto 20px 20px;justify-content:start;flex-wrap:wrap;gap:8px}.error{color:#ffb6aa}.row a:after{content:" ↓";color:#36e6c3}header span{font-size:13px;color:#bbb}
 `;
 function page(brand?: Brand, error = false) {
   const image = (id: string) => portal + "?file=" + id;
@@ -52,9 +62,12 @@ function page(brand?: Brand, error = false) {
         </head>
         <body>
           <header>
-            <strong>Siavash Akbari</strong>
+            <Logo className="wordmark" />
             {brand ? (
               <form action={portal} method="post">
+                <a className="home" href="/" aria-label="Home" title="Home">
+                  <House size={24} strokeWidth={1.8} aria-hidden="true" />
+                </a>
                 <button name="logout" value="yes">
                   Sign out
                 </button>
@@ -72,37 +85,49 @@ function page(brand?: Brand, error = false) {
                   <h1>{brand.name}</h1>
                 </div>
                 <div className="grid">
-                  {clientCards(brand.cards).map((c) => (
-                    <article key={c.id}>
-                      {c.hex && <div style={{ backgroundColor: c.hex, height: 230 }} />}
-                      {c.preview && <img loading="lazy" src={image(c.preview)} alt="" />}
-                      <h2>{c.title}</h2>
-                      <div className="row">
-                        {c.hex &&
-                          Object.entries(colorCodes(c.hex)).map(([label, value]) => (
-                            <button
-                              key={label}
-                              data-code={value}
-                              data-label={label}
-                              title={value}
-                              aria-live="polite"
+                  {clientCards(brand.cards).map((c, index, cards) => (
+                    <Fragment key={c.id}>
+                      {(index === 0 ||
+                        (cards[index - 1].mode ?? "files") !== (c.mode ?? "files")) && (
+                        <h2 className="divider">
+                          {
+                            { files: "Files", color: "Colors", invoice: "Invoices" }[
+                              c.mode ?? "files"
+                            ]
+                          }
+                        </h2>
+                      )}
+                      <article>
+                        {c.hex && <div style={{ backgroundColor: c.hex, height: 230 }} />}
+                        {c.preview && <img loading="lazy" src={image(c.preview)} alt="" />}
+                        <h3>{c.title}</h3>
+                        <div className="row">
+                          {c.hex &&
+                            Object.entries(colorCodes(c.hex)).map(([label, value]) => (
+                              <button
+                                key={label}
+                                data-code={value}
+                                data-label={label}
+                                title={value}
+                                aria-live="polite"
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          {c.formats.map((f) => (
+                            <a
+                              key={f.id}
+                              href={image(f.id)}
+                              download={f.name}
+                              data-invoice={c.mode === "invoice" ? "" : undefined}
+                              title={f.name}
                             >
-                              {label}
-                            </button>
+                              {f.label}
+                            </a>
                           ))}
-                        {c.formats.map((f) => (
-                          <a
-                            key={f.id}
-                            href={image(f.id)}
-                            download={f.name}
-                            data-invoice={c.mode === "invoice" ? "" : undefined}
-                            title={f.name}
-                          >
-                            {f.label}
-                          </a>
-                        ))}
-                      </div>
-                    </article>
+                        </div>
+                      </article>
+                    </Fragment>
                   ))}
                 </div>
                 {!brand.cards.length && <p>Your files will appear here when available.</p>}
